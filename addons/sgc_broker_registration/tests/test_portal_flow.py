@@ -34,8 +34,11 @@ class TestBrokerPortalFlow(HttpCase):
 
     # -- helpers --------------------------------------------------------
     def _csrf(self, url='/broker/register'):
-        html = self.url_open(url).text
-        match = re.search(r'name="csrf_token"\s+value="([^"]+)"', html)
+        match = None
+        for page in (url, '/broker/register'):
+            match = re.search(r'name="csrf_token"\s+value="([^"]+)"', self.url_open(page).text)
+            if match:
+                break
         self.assertTrue(match, 'no csrf token on %s' % url)
         return match.group(1)
 
@@ -179,11 +182,30 @@ class TestBrokerPortalFlow(HttpCase):
 
     def test_application_page_shows_working_controls(self):
         app = self._verified_app()
-        html = self.url_open('/broker/application/%s' % app.access_token).text
+        url = '/broker/application/%s' % app.access_token
+        html = self.url_open(url).text                       # step 2: the information form comes first
+        self.assertIn('Save and continue', html)
+        self.assertIn('for="f_full_name"', html)
+        self.assertIn('id="f_full_name"', html)
+        self._details(app)
+        html = self.url_open(url).text                       # step 3: documents once the details are complete
         self.assertIn('/broker/application/%s/upload' % app.access_token, html)
-        self.assertIn('Review Application', html)
-        self.assertIn('Save details', html)
+        self.assertIn('Edit details', html)
         self.assertNotIn('disabled="disabled"', html)
+        self.assertIn('Save and continue', self.url_open(url + '?edit=1').text)
+
+    def test_rejected_save_keeps_what_the_applicant_typed(self):
+        app = self._verified_app()
+        res = self._details(app, full_name='Typed Name Kept', company_name='Typed Company Kept', iban='NOT-AN-IBAN')
+        self.assertIn('IBAN', res.text)                      # the error is shown ...
+        for typed in ('Typed Name Kept', 'Typed Company Kept', 'NOT-AN-IBAN', 'TL-998', '12345'):
+            self.assertIn('value="%s"' % typed, res.text)    # ... and the form is not emptied
+        app.invalidate_recordset()
+        self.assertFalse(app.full_name, 'a refused save must not store anything')
+        res = self._details(app, full_name='Typed Name Kept')
+        self.assertIn('/upload', res.text, 'a valid save goes straight on to the documents')
+        app.invalidate_recordset()
+        self.assertEqual(app.full_name, 'Typed Name Kept')
 
     def test_upload_validation(self):
         app = self._verified_app()
@@ -267,13 +289,17 @@ class TestBrokerPortalFlow(HttpCase):
 
     def test_review_gated_until_complete_then_success_page(self):
         app = self._verified_app()
-        res = self.url_open('/broker/application/%s/review' % app.access_token)
-        self.assertIn('Complete all required', res.text)
+        res = self.url_open('/broker/application/%s/review' % app.access_token)   # old link -> application page
+        self.assertIn('Save and continue', res.text)
+        self.assertNotIn('Submit Application', res.text)
         self._details(app)
+        res = self.url_open('/broker/application/%s' % app.access_token)
+        self.assertIn('Still to upload', res.text)
+        self.assertNotIn('Submit Application', res.text)
         self._upload_all_required(app)
         res = self.url_open('/broker/application/%s/review' % app.access_token)
-        self.assertIn('Review your application', res.text)
-        self.assertIn('Email Verified', res.text)
+        self.assertIn('Declaration and submit', res.text)
+        self.assertIn('Submit Application', res.text)
         self._submit(app)
         app.invalidate_recordset()
         self.assertEqual(app.state, 'submitted')
@@ -466,7 +492,7 @@ class TestBrokerPortalFlow(HttpCase):
         self._details(app)
         report = self.env.ref('sgc_broker_registration.action_report_broker_agreement')
         html, _fmt = report._render_qweb_html(report.report_name, app.ids)
-        self.assertIn(b'BROKERAGE COOPERATION AGREEMENT', html)
+        self.assertIn(b'Real Estate Brokerage Collaboration Agreement', html)
         self.assertIn(b'Acme Brokers LLC', html)
         res = self.url_open('/broker/application/%s/agreement' % app.access_token)
         self.assertEqual(res.status_code, 200)
@@ -535,9 +561,10 @@ class TestBrokerPortalFlow(HttpCase):
     def test_output_is_escaped_on_portal_pages(self):
         app = self._verified_app()
         self._details(app, full_name='<script>alert(1)</script>', company_name='<img src=x onerror=alert(2)>')
-        html = self.url_open('/broker/application/%s' % app.access_token).text
-        self.assertNotIn('<script>alert(1)</script>', html)
-        self.assertNotIn('<img src=x onerror=alert(2)>', html)
+        for page in ('', '?edit=1'):                         # documents view and the information form
+            html = self.url_open('/broker/application/%s%s' % (app.access_token, page)).text
+            self.assertNotIn('<script>alert(1)</script>', html)
+            self.assertNotIn('<img src=x onerror=alert(2)>', html)
         self.assertIn('&lt;script&gt;alert(1)&lt;/script&gt;', html)
 
     def test_verify_serialises_through_row_lock_and_caps_guesses(self):

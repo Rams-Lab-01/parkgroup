@@ -68,15 +68,31 @@ class BrokerRegistration(http.Controller):
             'error': error,
         }
 
-    def _application_values(self, app, error=None, info=None, **extra):
+    def _application_values(self, app, error=None, info=None, form=None, mode=None, **extra):
+        """`form` = what the applicant just posted: shown back as typed, so a rejected save never empties the form.
+        `mode` = 'details' (the information form) or 'documents' (uploads, declarations, submit)."""
         applicable = app._applicable_types()
+        can_edit = app.state in EDITABLE_STATES
+        missing_details = app._missing_details()
+        if mode is None or not can_edit:
+            mode = 'details' if can_edit and missing_details else 'documents'
+
+        def shown(key):
+            if form is not None and key in form:
+                return form[key] or ''
+            value = app[key]
+            if key == 'nationality_id':
+                return str(value.id or '')
+            return str(value) if value else ''
         by_type = {}
         for doc in app.document_ids:
             by_type.setdefault(doc.type_id.id, request.env['sgc.broker.application.document'])
             by_type[doc.type_id.id] |= doc
         vals = {
             'app': app, 'types': applicable, 'docs_by_type': by_type,
-            'can_edit': app.state in EDITABLE_STATES, 'error': error, 'info': info,
+            'can_edit': can_edit, 'error': error, 'info': info, 'mode': mode,
+            'missing_details': missing_details,
+            'val': {key: shown(key) for key in DETAIL_FIELDS + DATE_FIELDS},
             'emirates': dict(EMIRATES), 'today': fields.Date.context_today(app),
             'countries': request.env['res.country'].sudo().search([]),
             'max_mb': request.env['sgc.broker.application.document'].sudo()._max_bytes() // (1024 * 1024),
@@ -240,7 +256,8 @@ class BrokerRegistration(http.Controller):
             return request.not_found()
         if not app.email_verified:
             return self._redirect_for(app)
-        return request.render('sgc_broker_registration.application_page', self._application_values(app))
+        return request.render('sgc_broker_registration.application_page',
+                              self._application_values(app, mode='details' if kw.get('edit') else None))
 
     def _editable_app(self, token):
         app = self._app(token)
@@ -286,7 +303,11 @@ class BrokerRegistration(http.Controller):
             app.message_post(body=_('Application details updated.'))
         except (ValidationError, UserError) as exc:
             return request.render('sgc_broker_registration.application_page',
-                                  self._application_values(app, error=_error_text(exc)))
+                                  self._application_values(app, error=_error_text(exc), form=post, mode='details'))
+        missing = app._missing_details()
+        if missing:
+            return request.render('sgc_broker_registration.application_page', self._application_values(
+                app, mode='details', error=_('Saved. Still needed: %s', ', '.join(missing))))
         return request.render('sgc_broker_registration.application_page',
                               self._application_values(app, info=_('Details saved.')))
 
@@ -358,18 +379,7 @@ class BrokerRegistration(http.Controller):
         if app.state not in EDITABLE_STATES:
             return request.render('sgc_broker_registration.application_page',
                                   self._application_values(app, error=_('This application can no longer be changed.')))
-        missing_details = app._missing_details()
-        if app.missing_type_ids or missing_details:
-            parts = []
-            if missing_details:
-                parts.append(_('Missing details: %s', ', '.join(missing_details)))
-            if app.missing_type_ids:
-                parts.append(_('Missing documents: %s', ', '.join(app.missing_type_ids.mapped('name'))))
-            return request.render('sgc_broker_registration.application_page',
-                                  self._application_values(app, error=_('Complete all required information and documents before reviewing. %s', ' '.join(parts))))
-        app.write({'review_opened_at': fields.Datetime.now()})
-        app.message_post(body=_('Review page opened by the applicant.'))
-        return request.render('sgc_broker_registration.review_page', self._application_values(app))
+        return request.redirect('/broker/application/%s' % app.access_token)   # old links keep working
 
     @http.route('/broker/application/<string:token>/submit', type='http', auth='public', website=True,
                 methods=['POST'], sitemap=False)
@@ -378,7 +388,7 @@ class BrokerRegistration(http.Controller):
         if not app:
             return request.not_found()
         if app.state not in EDITABLE_STATES:
-            return request.render('sgc_broker_registration.review_page',
+            return request.render('sgc_broker_registration.application_page',
                                   self._application_values(app, error=_('This application can no longer be changed.')))
         try:
             declared = request.env['sgc.broker.application'].sudo()._clean_vals(
@@ -391,8 +401,8 @@ class BrokerRegistration(http.Controller):
             })
             app.action_submit(ip=self._ip())
         except (ValidationError, UserError) as exc:
-            return request.render('sgc_broker_registration.review_page',
-                                  self._application_values(app, error=_error_text(exc)))
+            return request.render('sgc_broker_registration.application_page',
+                                  self._application_values(app, error=_error_text(exc), mode='documents'))
         return request.redirect('/broker/application/%s/thanks' % app.access_token)
 
     @http.route('/broker/application/<string:token>/thanks', type='http', auth='public', website=True,

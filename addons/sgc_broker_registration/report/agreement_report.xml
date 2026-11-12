@@ -1,5 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- Full-bleed pages: the banners are part of the page body, only the footer uses the page margin. -->
+    <record id="paperformat_broker_documents" model="report.paperformat">
+        <field name="name">A4 - broker agreement / NOC</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">0</field>
+        <field name="margin_bottom">18</field>
+        <field name="margin_left">0</field>
+        <field name="margin_right">0</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="paperformat_broker_noc" model="report.paperformat">
+        <field name="name">A4 - broker NOC</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">0</field>
+        <field name="margin_bottom">30</field>
+        <field name="margin_left">0</field>
+        <field name="margin_right">0</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
     <record id="action_report_broker_agreement" model="ir.actions.report">
         <field name="name">Brokerage Agreement</field>
         <field name="model">sgc.broker.application</field>
@@ -7,89 +34,219 @@
         <field name="report_name">sgc_broker_registration.report_broker_agreement</field>
         <field name="report_file">sgc_broker_registration.report_broker_agreement</field>
         <field name="print_report_name">'Brokerage-Agreement-%s' % (object.name or '').replace('/', '-')</field>
+        <field name="paperformat_id" ref="paperformat_broker_documents"/>
         <field name="binding_model_id" ref="model_sgc_broker_application"/>
         <field name="binding_type">report</field>
     </record>
 
-    <template id="report_broker_agreement_document">
-        <t t-set="o" t-value="doc"/>
-        <t t-call="web.external_layout">
-            <div class="page" style="font-size: 12px;">
-                <h2 class="text-center">BROKERAGE COOPERATION AGREEMENT</h2>
-                <p class="text-center text-muted">Reference <span t-field="doc.name"/> -
-                    Date <span t-out="time.strftime('%d %B %Y')"/></p>
+    <record id="action_report_broker_noc" model="ir.actions.report">
+        <field name="name">Broker NOC</field>
+        <field name="model">sgc.broker.application</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">sgc_broker_registration.report_broker_noc</field>
+        <field name="report_file">sgc_broker_registration.report_broker_noc</field>
+        <field name="print_report_name">'NOC-%s' % (object.name or '').replace('/', '-')</field>
+        <field name="paperformat_id" ref="paperformat_broker_noc"/>
+        <field name="binding_model_id" ref="model_sgc_broker_application"/>
+        <field name="binding_type">report</field>
+    </record>
 
-                <h5>1. Parties</h5>
-                <p><strong>The Company:</strong> <span t-field="doc.company_id.name"/>
-                   (the "Company").</p>
-                <p><strong>The Broker:</strong>
-                    <t t-if="doc.applicant_type == 'company'"><span t-field="doc.company_name"/>, represented by
-                        <span t-field="doc.signatory_name"/> (<span t-field="doc.signatory_title"/>),</t>
-                    <t t-else=""><span t-field="doc.full_name"/>,</t>
-                    Emirates ID <span t-field="doc.emirates_id"/>
-                    (the "Broker").</p>
-                <table class="table table-sm table-bordered">
-                    <tr><td>Regulator / Emirate</td><td><span t-field="doc.emirate"/></td>
-                        <td>Trade licence no.</td><td><span t-field="doc.trade_license_no"/></td></tr>
-                    <tr><td>Brokerage office no. (ORN)</td><td><span t-field="doc.orn"/></td>
-                        <td>Broker registration no. (BRN)</td><td><span t-field="doc.brn"/></td></tr>
-                    <tr><td>VAT TRN</td><td><span t-field="doc.vat_trn"/></td>
-                        <td>goAML ID</td><td><span t-field="doc.goaml_id"/></td></tr>
-                    <tr><td>Address</td><td colspan="3"><span t-field="doc.street"/> <span t-field="doc.city"/>
-                        <span t-field="doc.po_box"/></td></tr>
+    <!-- Shared page frame: body + "Park Group LLC | <title>   Page x of y" footer. All styles inline on purpose,
+         so the PDF looks the same whether or not the PDF engine can reach the site stylesheet. -->
+    <template id="report_broker_layout">
+        <div class="article" t-att-data-oe-model="doc._name" t-att-data-oe-id="doc.id"
+             style="font-family: Helvetica, Arial, sans-serif; font-size: 14.5px; line-height: 1.45; color: #1f2430;">
+            <t t-out="0"/>
+        </div>
+        <div class="footer">
+            <table style="width: 100%; font-family: Helvetica, Arial, sans-serif; font-size: 10px; color: #7a7f8a;"><tr>
+                <td style="width: 9.5%;"/>
+                <td style="border-top: 1px solid #d5d8de; padding-top: 5px;">Park Group LLC &#160;|&#160; <t t-out="footer_title"/></td>
+                <td style="border-top: 1px solid #d5d8de; padding-top: 5px; text-align: right; white-space: nowrap;">Page <span class="page"/> of <span class="topage"/></td>
+                <td style="width: 9.5%;"/>
+            </tr></table>
+        </div>
+    </template>
+
+    <!-- Signature block of the MOU: label column, bold value or a line to sign on. -->
+    <template id="report_broker_signatures">
+        <t t-set="lbl" t-value="'color: #203068; padding: 9px 8px 9px 0; width: 27%; white-space: nowrap;'"/>
+        <t t-set="line" t-value="'border-bottom: 1px solid #8a8fa0;'"/>
+        <table style="width: 100%; margin-top: 18px; page-break-inside: avoid;"><tr>
+            <td style="width: 47%; vertical-align: top;">
+                <div style="font-size: 16px; font-weight: bold; margin-bottom: 34px;" t-out="left_title"/>
+                <table style="width: 100%;">
+                    <tr><td t-att-style="lbl">Signature:</td><td><div t-att-style="line">&#160;</div></td></tr>
+                    <tr><td t-att-style="lbl">Name:</td><td><strong>Osama Jabbar</strong></td></tr>
+                    <tr><td t-att-style="lbl">Designation:</td><td><strong>Head of BDM</strong></td></tr>
+                    <tr><td t-att-style="lbl">Date:</td><td><div t-att-style="line">&#160;</div></td></tr>
                 </table>
+            </td>
+            <td style="width: 6%;"/>
+            <td style="width: 47%; vertical-align: top;">
+                <div style="font-size: 16px; font-weight: bold; margin-bottom: 34px;" t-out="right_title"/>
+                <table style="width: 100%;">
+                    <tr><td t-att-style="lbl">Signature:</td><td><div t-att-style="line">&#160;</div></td></tr>
+                    <tr><td t-att-style="lbl">Name:</td><td><strong t-out="doc.signatory_name or doc.declared_name or doc.full_name or ''"/></td></tr>
+                    <tr><td t-att-style="lbl">Designation:</td><td><strong t-out="doc.signatory_title or ''"/></td></tr>
+                    <tr><td t-att-style="lbl">Date:</td><td><div t-att-style="line">&#160;</div></td></tr>
+                </table>
+            </td>
+        </tr></table>
+    </template>
 
-                <h5>2. Appointment</h5>
-                <p>The Company appoints the Broker, on a non-exclusive basis, to introduce buyers, sellers,
-                   landlords and tenants for the Company's properties and projects, in accordance with the
-                   laws and regulations of the United Arab Emirates and of the emirate in which the
-                   property is located.</p>
-                <h5>3. Regulatory status</h5>
-                <p>The Broker declares that it holds, and will keep valid throughout this agreement, a trade
-                   licence covering real estate brokerage and the registration or card required by the
-                   competent real estate regulator, and that it will notify the Company immediately of any
-                   suspension, expiry or cancellation.</p>
-                <h5>4. Commission</h5>
-                <p>Commission is earned only on transactions introduced by the Broker that are concluded and
-                   paid for in accordance with the Company's commission schedule in force on the date of the
-                   transaction, and is payable only after the Company has received the corresponding
-                   customer payment. Commission is paid to the bank account declared by the Broker. Value
-                   added tax is applied where applicable.</p>
-                <h5>5. Conduct and advertising</h5>
-                <p>The Broker will deal honestly and transparently with all parties, will not make
-                   misleading statements, will not collect payments from customers on behalf of the Company
-                   unless authorised in writing, and will advertise properties only with the permits
-                   required by the regulator.</p>
-                <h5>6. Anti-money laundering and sanctions</h5>
-                <p>The Broker confirms compliance with the UAE anti-money-laundering, counter-terrorist
-                   financing and sanctions laws applicable to real estate brokers, including registration on
-                   the goAML platform and reporting of suspicious transactions, and will cooperate with
-                   the Company's due-diligence requests.</p>
-                <h5>7. Confidentiality and personal data</h5>
-                <p>Each party keeps confidential the information it receives and processes personal data
-                   only for the purposes of this agreement and in accordance with the applicable UAE data
-                   protection law.</p>
-                <h5>8. Term and termination</h5>
-                <p>This agreement starts on signature and continues until terminated by either party with
-                   thirty (30) days' written notice, or immediately by the Company if the Broker breaches
-                   this agreement or loses its licence or registration.</p>
-                <h5>9. Governing law</h5>
-                <p>This agreement is governed by the laws of the United Arab Emirates as applied in the
-                   emirate of <span t-field="doc.emirate"/>, and the competent courts of that emirate have
-                   jurisdiction.</p>
+    <!-- Mirrors Park Group's "Real Estate Brokerage Collaboration Agreement" (MOU) page for page. -->
+    <template id="report_broker_agreement_document">
+        <t t-set="is_company" t-value="doc.applicant_type == 'company'"/>
+        <t t-set="broker_name" t-value="doc.company_name if is_company else doc.full_name"/>
+        <t t-set="agreement_date"
+           t-value="doc.agreement_start.strftime('%d %B %Y') if doc.agreement_start else time.strftime('%d %B %Y')"/>
+        <t t-set="address" t-value="', '.join(filter(None, [doc.street, doc.city, doc.po_box and 'P.O. Box %s' % doc.po_box]))"/>
+        <t t-set="small_banner" t-value="doc._report_image_uri('mou_banner_small.jpg')"/>
+        <t t-set="pad" t-value="'padding: 0 9.5%;'"/>
+        <t t-set="h" t-value="'color: #203068; font-size: 16px; font-weight: bold; border-top: 1px solid #d5d8de; padding-top: 12px; margin: 16px 0 6px 0;'"/>
+        <t t-set="p" t-value="'margin: 0 0 8px 0;'"/>
+        <t t-set="li" t-value="'margin: 0 0 4px 0; padding-left: 20px; text-indent: -20px;'"/>
+        <t t-set="footer_title" t-value="'Real Estate Brokerage Collaboration Agreement'"/>
+        <t t-call="sgc_broker_registration.report_broker_layout">
 
-                <div class="row" style="margin-top: 50px;">
-                    <div class="col-6">
-                        <div style="border-top: 1px solid #000; padding-top: 4px;">
-                            For the Company: <span t-field="doc.company_id.name"/><br/>Name / signature / stamp
-                        </div>
-                    </div>
-                    <div class="col-6">
-                        <div style="border-top: 1px solid #000; padding-top: 4px;">
-                            For the Broker:
-                            <t t-if="doc.applicant_type == 'company'"><span t-field="doc.company_name"/></t>
-                            <t t-else=""><span t-field="doc.full_name"/></t><br/>Name / signature / stamp
-                        </div>
+            <!-- page 1 -->
+            <img t-att-src="doc._report_image_uri('mou_banner_large.jpg')" alt="PARK Group" style="width: 100%; display: block;"/>
+            <div t-att-style="pad">
+                <div style="text-align: center; color: #203068; font-size: 27px; font-weight: bold; margin: 30px 0 8px 0;">Real Estate Brokerage Collaboration Agreement</div>
+                <div style="width: 18%; margin: 0 auto 22px auto; border-top: 2px solid #203068;"/>
+
+                <p t-att-style="p">This Memorandum of Understanding ("MOU") is made and entered into as of
+                    <strong t-out="agreement_date"/>, by and between:</p>
+                <p t-att-style="p"><strong>Park Group LLC</strong>, a real estate development and project owning
+                    company, duly registered in Dubai, United Arab Emirates, having its address at Sultan Business
+                    Centre, Dubai, UAE, P.O. Box 31654, hereinafter referred to as the <strong>"Developer"</strong>,</p>
+                <p t-att-style="p">AND</p>
+                <p t-att-style="p"><strong t-out="broker_name"/>,
+                    <t t-if="is_company">a real estate brokerage</t><t t-else="">a real estate broker</t>
+                    <t t-if="doc.emirate == 'dubai'">licensed by the Real Estate Regulatory Agency (RERA), the
+                        regulatory authority of the Dubai Land Department (DLD),</t>
+                    <t t-else="">licensed by the competent real estate regulator (<span t-field="doc.emirate"/>),</t>
+                    having its registered address at <strong t-out="address or '-'"/>, UAE, holding Commercial
+                    License No.: <strong t-out="doc.trade_license_no or '-'"/>, hereinafter referred to as the
+                    "Broker."</p>
+                <p t-att-style="p">The Developer and the Broker shall hereinafter collectively be referred to as the
+                    <strong>"Parties."</strong></p>
+
+                <div t-att-style="h">1. Purpose</div>
+                <p t-att-style="p">The purpose of this MOU is to appoint the Broker as a non-exclusive real estate
+                    broker to market, promote, and facilitate the sale of real estate projects developed and/or owned
+                    by the Developer, subject to the terms and conditions set out herein.</p>
+
+                <div t-att-style="h">2. Scope of Services</div>
+                <p t-att-style="p">The Broker shall:</p>
+                <p t-att-style="li">a. Market the Developer's projects through lawful and ethical means;</p>
+                <p t-att-style="li">b. Present accurate and approved project information to prospective clients;</p>
+                <p t-att-style="li">c. Coordinate with the Developer's sales team for site visits, reservations, and
+                    execution of sales documents;</p>
+                <p t-att-style="li">d. Collect and forward all required client documents and payments to the
+                    Developer in a timely manner.</p>
+
+                <div t-att-style="h">3. Commission</div>
+                <p t-att-style="li">a. The Broker shall be entitled to a commission on the net sale value of each
+                    unit successfully sold through the Broker's direct efforts. The applicable commission percentage
+                    shall be determined by the specific project and shall be as officially announced for that project
+                    by the Company.</p>
+                <p t-att-style="li">b. The commission shall be payable within forty-five (45) days from the date of
+                    execution of the relevant Sales and Purchase Agreement (SPA).</p>
+                <p t-att-style="li">c. All commissions shall be subject to applicable UAE laws, taxes, and statutory
+                    deductions.</p>
+            </div>
+
+            <!-- page 2 -->
+            <div style="page-break-before: always;">
+                <img t-att-src="small_banner" alt="PARK Group" style="width: 100%; display: block; margin-bottom: 14px;"/>
+                <div t-att-style="pad">
+                    <div t-att-style="h">4. Obligations of the Broker</div>
+                    <p t-att-style="p">The Broker agrees to:</p>
+                    <p t-att-style="li">a. Comply with all regulations of RERA/ ARRA, DLD/ ARRA, and any other
+                        competent authority;</p>
+                    <p t-att-style="li">b. Not make any unauthorized representations, promises, or discounts;</p>
+                    <p t-att-style="li">c. Not reproduce, modify, or distribute any project materials without prior
+                        written approval from the Developer;</p>
+                    <p t-att-style="li">d. Maintain strict confidentiality of all client, financial, and
+                        project-related information.</p>
+
+                    <div t-att-style="h">5. Obligations of the Developer</div>
+                    <p t-att-style="p">The Developer shall:</p>
+                    <p t-att-style="li">a. Provide accurate and updated project details, pricing, availability, and
+                        approved marketing materials;</p>
+                    <p t-att-style="li">b. Support the Broker in client coordination and transaction processing;</p>
+                    <p t-att-style="li">c. Ensure timely payment of commissions in accordance with Clause 3 of this
+                        MOU.</p>
+
+                    <div t-att-style="h">6. Term and Termination</div>
+                    <p t-att-style="li">a. This MOU shall commence from the date of signing and shall continue until
+                        terminated by either Party upon thirty (30) days' prior written notice.</p>
+                    <p t-att-style="li">b. The Developer may terminate this MOU immediately in the event of any
+                        breach, misrepresentation, or misconduct by the Broker.</p>
+
+                    <div t-att-style="h">7. Non-Exclusivity</div>
+                    <p t-att-style="p">This MOU is non-exclusive. The Developer reserves the right to appoint
+                        additional brokers or agencies.</p>
+
+                    <div t-att-style="h">8. Legal Compliance</div>
+                    <p t-att-style="p">Both Parties shall comply with all applicable laws and regulations of the
+                        United Arab Emirates and the Emirate of Dubai, the Emirate of Ajman, including those issued by
+                        RERA / ARRA and the Dubai Land Department as well as the Ajman Land Department.</p>
+
+                    <div t-att-style="h">9. Governing Law and Jurisdiction</div>
+                    <p t-att-style="p">This MOU shall be governed by and construed in accordance with the laws of the
+                        United Arab Emirates and the Emirate of Dubai. Any dispute shall be subject to the exclusive
+                        jurisdiction of the competent courts of Dubai.</p>
+                </div>
+            </div>
+
+            <!-- page 3 -->
+            <div style="page-break-before: always;">
+                <img t-att-src="small_banner" alt="PARK Group" style="width: 100%; display: block; margin-bottom: 14px;"/>
+                <div t-att-style="pad">
+                    <div t-att-style="h">10. Entire Understanding</div>
+                    <p t-att-style="p">This MOU constitutes the entire understanding between the Parties and
+                        supersedes all prior agreements, negotiations, or communications, whether written or oral.</p>
+                    <p t-att-style="p">The NOC will only be provided once this agreement is signed.</p>
+
+                    <p style="border-top: 1px solid #d5d8de; padding-top: 12px; margin: 16px 0 8px 0;">IN WITNESS
+                        WHEREOF, the parties hereto have executed this Agreement as of the day and year first above
+                        written, and the project-wise commission is attached as Annexures which are a part of the
+                        contract.</p>
+                    <t t-call="sgc_broker_registration.report_broker_signatures">
+                        <t t-set="left_title" t-value="'For Park Group :'"/>
+                        <t t-set="right_title" t-value="'For %s' % (broker_name or '')"/>
+                    </t>
+                </div>
+            </div>
+
+            <!-- page 4 -->
+            <div style="page-break-before: always;">
+                <img t-att-src="small_banner" alt="PARK Group" style="width: 100%; display: block; margin-bottom: 26px;"/>
+                <div t-att-style="pad">
+                    <div style="font-size: 17px; font-weight: bold;">ANNEXURE C</div>
+                    <div style="text-align: center; color: #203068; font-size: 26px; font-weight: bold; margin: 22px 8% 30px 8%;">Al Warsan 4 - Park Residency Commission Structure</div>
+                    <t t-set="th" t-value="'border: 1px solid #b9bdc7; background: #e9ecef; padding: 9px 10px; text-align: left;'"/>
+                    <t t-set="td" t-value="'border: 1px solid #b9bdc7; padding: 9px 10px; vertical-align: top;'"/>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr><th t-att-style="th">Project</th><th t-att-style="th">Sales Performance</th>
+                            <th t-att-style="th">Commission Rate</th><th t-att-style="th">Remarks</th></tr>
+                        <tr><td t-att-style="td">Al Warsan 4 - Park Residency</td>
+                            <td t-att-style="td">Each successful sale</td>
+                            <td t-att-style="td"><strong>5%</strong> of net sale value</td>
+                            <td t-att-style="td">Payable as per Clause 3 of the MOU.</td></tr>
+                    </table>
+                    <div style="color: #203068; font-size: 19px; font-weight: bold; margin: 34px 0 12px 0;">General</div>
+                    <p t-att-style="p">Commissions are calculated on the <strong>net sale value</strong> and paid in
+                        accordance with <strong>Clause 3 of the MOU</strong>, subject to applicable UAE laws and
+                        regulations.</p>
+                    <div style="margin-top: 26px;">
+                        <t t-call="sgc_broker_registration.report_broker_signatures">
+                            <t t-set="left_title" t-value="'For Park Group LLC'"/>
+                            <t t-set="right_title" t-value="'For the Broker'"/>
+                        </t>
                     </div>
                 </div>
             </div>
@@ -103,4 +260,108 @@
             </t>
         </t>
     </template>
+
+    <!-- Mirrors Park Group's issued "No Objection Certificate (NOC)" letter. The signature and company stamp are
+         deliberately not printed: the certificate is signed and stamped by hand before it is sent. -->
+    <template id="report_broker_noc">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-set="is_company" t-value="doc.applicant_type == 'company'"/>
+                <t t-set="date_parts" t-value="doc._report_long_date()"/>
+                <t t-set="li" t-value="'margin: 0; padding-left: 9%; text-indent: -4.5%; font-size: 14.5px;'"/>
+                <div class="article" t-att-data-oe-model="doc._name" t-att-data-oe-id="doc.id"
+                     style="font-family: Helvetica, Arial, sans-serif; font-size: 15.5px; line-height: 1.22; color: #000;">
+                    <img t-att-src="doc._report_image_uri('noc_banner.jpg')" alt="PARK Group" style="width: 100%; display: block;"/>
+                    <div style="padding: 0 10.8%;">
+                        <p style="font-family: Helvetica, Arial, sans-serif; margin: 18px 0 22px 0;">Date:
+                            <t t-out="date_parts[0]"/><sup t-out="date_parts[1]"/> <t t-out="date_parts[2]"/></p>
+                        <p style="text-align: center; margin: 0 0 12px 0;">NO OBJECTION CERTIFICATE (NOC)</p>
+                        <p style="margin: 0 0 6px 0;">TO WHOM IT MAY CONCERN,</p>
+                        <p style="margin: 0 0 10px 0;">This is to certify that PARK I N V PROPERTIES LLC, a registered
+                            real estate developer in the United Arab Emirates, hereby issues this No Objection
+                            Certificate (NOC) in favor of the following real estate
+                            <t t-if="is_company">brokerage company</t><t t-else="">broker</t>:</p>
+                        <p style="margin: 0 0 2px 0;">Brokerage Details:</p>
+                        <p t-att-style="li">&#8226;&#160;&#160;&#160;&#160;&#160;&#160;<t t-if="is_company">Company Name</t><t t-else="">Name</t>:
+                            <t t-out="doc.company_name if is_company else doc.full_name"/></p>
+                        <p t-if="doc.trade_license_no" t-att-style="li">&#8226;&#160;&#160;&#160;&#160;&#160;&#160;Trade License No.: <t t-out="doc.trade_license_no"/></p>
+                        <p t-if="doc.orn" t-att-style="li">&#8226;&#160;&#160;&#160;&#160;&#160;&#160;Rera No.: <t t-out="doc.orn"/></p>
+                        <p t-if="doc.brn" t-att-style="li">&#8226;&#160;&#160;&#160;&#160;&#160;&#160;Broker No. (BRN): <t t-out="doc.brn"/></p>
+                        <p style="margin: 10px 0 10px 0;">Park I N V Properties LLC hereby authorizes the above-mentioned
+                            brokerage company to market, advertise, promote, and introduce prospective purchasers for
+                            the real estate projects developed by Park Group, subject to the terms and conditions set
+                            out below:</p>
+                        <p style="margin: 0 0 8px 0;"><strong>Terms and Conditions:</strong></p>
+                        <p t-att-style="li">1.&#160;&#160;&#160;&#160;&#160;The brokerage company shall maintain a valid Trade License and all
+                            required approvals, permits, and registrations issued by the competent authorities in the
+                            United Arab Emirates, including the Real Estate Regulatory Agency (RERA), where
+                            applicable.</p>
+                        <p t-att-style="li">2.&#160;&#160;&#160;&#160;&#160;All marketing, advertising, and promotional activities shall strictly
+                            comply with the applicable laws, regulations, directives, and guidelines issued by the
+                            Dubai Land Department (DLD), RERA, Ajman Real Estate Regulatory Authority (ARRA), and any
+                            other relevant governmental authority.</p>
+                        <p t-att-style="li">3.&#160;&#160;&#160;&#160;&#160;The brokerage company shall not publish, distribute, or advertise any
+                            project-related material without obtaining the necessary approvals and permits required
+                            by the relevant authorities and the project owner/developer.</p>
+                        <p t-att-style="li">4.&#160;&#160;&#160;&#160;&#160;The brokerage company shall represent Park I N V Properties in a
+                            professional, ethical, transparent, and lawful manner at all times.</p>
+                        <p t-att-style="li">5.&#160;&#160;&#160;&#160;&#160;This NOC authorizes the brokerage company to promote the project(s) on
+                            a non-exclusive basis and does not create any agency, partnership, employment, or
+                            exclusive brokerage relationship between the parties.</p>
+                        <p t-att-style="li">6.&#160;&#160;&#160;&#160;&#160;The brokerage company shall not make any representations, warranties,
+                            commitments, or guarantees on behalf of Park Properties unless expressly authorized in
+                            writing.</p>
+                        <p style="margin: 10px 0 12px 0;">This No Objection Certificate is issued upon the request of the
+                            brokerage company and shall remain valid until revoked in writing by Park Properties or
+                            until the expiration of any applicable project authorization, whichever occurs first.</p>
+                        <div style="page-break-inside: avoid;">
+                            <p style="margin: 0;">Sincerely,</p>
+                            <div style="height: 78px; width: 34%; border-bottom: 1px solid #000;"/>
+                            <p style="margin: 6px 0 4px 0;">Osama Jabbar</p>
+                            <p style="margin: 0;">Head of BDM</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="footer">
+                    <div style="padding: 0 6%; font-family: Helvetica, Arial, sans-serif; font-size: 12px; color: #8a8a8a;">
+                        <div style="font-size: 14px; font-weight: bold; color: #000; margin-bottom: 8px;">Park Group</div>
+                        <div style="margin-bottom: 8px;">Office M05A, Gulf Towers Umm Hurair 2, Dubai, United Arab Emirates</div>
+                        <table style="width: 100%; color: #333;"><tr>
+                            <td style="width: 21%;">Tel: 043550019</td>
+                            <td>Email: <span style="color: #0b57d0; text-decoration: underline;">brokers@parkgroup.ae</span></td>
+                            <td style="text-align: right; font-weight: bold; color: #0b57d0;">parkgroup.ae</td>
+                        </tr></table>
+                    </div>
+                </div>
+            </t>
+        </t>
+    </template>
+
+    <!-- Internal hand-off: on approval both documents go to the coordinator, who sends them to the broker. -->
+    <record id="mail_template_approved_internal" model="mail.template">
+        <field name="name">Broker registration: approved - agreement and NOC for sending</field>
+        <field name="model_id" ref="model_sgc_broker_application"/>
+        <field name="subject">Broker approved: {{ object.name }} - {{ object.company_name or object.full_name }} - agreement and NOC for sending</field>
+        <field name="email_from">"PARK GROUP" &lt;parkgroup@sgctech.ai&gt;</field>
+        <field name="email_to">cristine@parkgroup.ae</field>
+        <!-- without this Odoo 19 ignores email_to and writes to the applicant -->
+        <field name="use_default_to" eval="False"/>
+        <field name="report_template_ids" eval="[(6, 0, [ref('action_report_broker_agreement'), ref('action_report_broker_noc')])]"/>
+        <field name="auto_delete" eval="False"/>
+        <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>Hello Cristine,</p>
+    <p>The broker application <strong t-out="object.name"/> has been approved. The Brokerage Agreement and the NOC
+       are attached, filled in with the broker's details, for your final check, signature and sending to the broker.</p>
+    <table style="border-collapse: collapse;">
+        <tr><td style="padding: 2px 12px 2px 0;">Broker</td><td><strong t-out="object.company_name or object.full_name"/></td></tr>
+        <tr><td style="padding: 2px 12px 2px 0;">Contact</td><td><t t-out="object.signatory_name or object.full_name or ''"/></td></tr>
+        <tr><td style="padding: 2px 12px 2px 0;">Email</td><td><t t-out="object.email or ''"/></td></tr>
+        <tr><td style="padding: 2px 12px 2px 0;">Phone</td><td><t t-out="object.phone or ''"/></td></tr>
+        <tr><td style="padding: 2px 12px 2px 0;">Licence / ORN / BRN</td><td><t t-out="' / '.join([object.trade_license_no or '-', object.orn or '-', object.brn or '-'])"/></td></tr>
+        <tr><td style="padding: 2px 12px 2px 0;">Agreement valid</td><td><t t-out="object.agreement_start or ''"/> to <t t-out="object.agreement_expiry or ''"/></td></tr>
+    </table>
+</div>
+        </field>
+    </record>
 </odoo>

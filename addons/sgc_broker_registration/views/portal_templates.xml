@@ -4,8 +4,8 @@
     <template id="broker_steps" name="Broker registration steps">
         <ol class="list-inline small text-muted mb-4">
             <li class="list-inline-item"><span t-attf-class="badge #{'text-bg-primary' if step == 1 else 'text-bg-secondary'}">1</span> Verify email</li>
-            <li class="list-inline-item"><span t-attf-class="badge #{'text-bg-primary' if step == 2 else 'text-bg-secondary'}">2</span> Application &amp; documents</li>
-            <li class="list-inline-item"><span t-attf-class="badge #{'text-bg-primary' if step == 3 else 'text-bg-secondary'}">3</span> Review</li>
+            <li class="list-inline-item"><span t-attf-class="badge #{'text-bg-primary' if step == 2 else 'text-bg-secondary'}">2</span> Your details</li>
+            <li class="list-inline-item"><span t-attf-class="badge #{'text-bg-primary' if step == 3 else 'text-bg-secondary'}">3</span> Documents &amp; submit</li>
             <li class="list-inline-item"><span t-attf-class="badge #{'text-bg-primary' if step == 4 else 'text-bg-secondary'}">4</span> Confirmation</li>
         </ol>
     </template>
@@ -77,16 +77,30 @@
         </t>
     </template>
 
-    <!-- 2. Application -->
+    <!-- One text / date input of the information form. The value is what the applicant last typed (val),
+         so a rejected save never empties the form; label and input are tied by for / id. -->
+    <template id="broker_fields" name="Broker application fields">
+        <t t-foreach="field_list" t-as="f">
+            <div t-attf-class="col-md-#{f[4]}">
+                <label class="form-label" t-attf-for="f_#{f[0]}"><t t-out="f[1]"/><t t-if="f[3]"> *</t></label>
+                <input t-att-type="f[2]" t-att-name="f[0]" t-attf-id="f_#{f[0]}" class="form-control"
+                       t-att-value="val.get(f[0])" t-att-required="'required' if f[3] else None"
+                       t-att-placeholder="f[5] or None" maxlength="200"/>
+            </div>
+        </t>
+    </template>
+
+    <!-- 2 + 3. Application: the information form first, then documents, declarations and submit -->
     <template id="application_page" name="Broker application">
         <t t-call="website.layout">
             <div id="wrap"><div class="container py-5" style="max-width: 960px;">
                 <h1 class="mb-1">Application <t t-out="app.name"/></h1>
                 <p class="text-muted">
-                    <t t-out="app.company_name or app.full_name"/> - <t t-out="emirates.get(app.emirate)"/> -
+                    <t t-if="app.company_name or app.full_name"><t t-out="app.company_name or app.full_name"/> - </t>
+                    <t t-if="app.emirate"><t t-out="emirates.get(app.emirate)"/> - </t>
                     Status: <span class="badge text-bg-info" t-out="dict(app._fields['state'].selection).get(app.state)"/>
                 </p>
-                <t t-call="sgc_broker_registration.broker_steps"><t t-set="step" t-value="2"/></t>
+                <t t-call="sgc_broker_registration.broker_steps"><t t-set="step" t-value="2 if mode == 'details' else 3"/></t>
                 <div t-if="error" class="alert alert-danger" role="alert" style="white-space: pre-line;"><t t-out="error"/></div>
                 <div t-if="info" class="alert alert-success" role="status"><t t-out="info"/></div>
                 <div t-if="app.state == 'needs_info' and app.review_note" class="alert alert-warning">
@@ -107,240 +121,233 @@
                     Your application is with our compliance team. You will be notified by email.
                 </div>
 
-                <!-- Details -->
-                <h3 class="mt-4">1. Applicant / Broker information</h3>
-                <form t-attf-action="/broker/application/#{app.access_token}/details" method="post" class="row g-3">
-                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                    <fieldset class="row g-3 m-0 p-0" t-att-disabled="None if can_edit else 'disabled'">
+                <!-- ============ Your details ============ -->
+                <t t-if="mode == 'details'">
+                    <h3 class="mt-4">Your details</h3>
+                    <p class="text-muted">Fields marked * are required. If a value is refused, what you typed stays on the page: correct it and save again.</p>
+                    <form t-attf-action="/broker/application/#{app.access_token}/details" method="post" class="row g-3">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                         <div class="col-md-6">
-                            <label class="form-label">I am registering as *</label>
-                            <select name="applicant_type" class="form-select">
-                                <option value="company" t-att-selected="app.applicant_type == 'company'">A brokerage company</option>
-                                <option value="individual" t-att-selected="app.applicant_type == 'individual'">An individual broker</option>
+                            <label class="form-label" for="f_applicant_type">I am registering as *</label>
+                            <select name="applicant_type" id="f_applicant_type" class="form-select" required="required">
+                                <option value="company" t-att-selected="val.get('applicant_type') != 'individual'">A brokerage company</option>
+                                <option value="individual" t-att-selected="val.get('applicant_type') == 'individual'">An individual broker</option>
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Regulator / Emirate *</label>
-                            <select name="emirate" class="form-select">
+                            <label class="form-label" for="f_emirate">Regulator / Emirate *</label>
+                            <select name="emirate" id="f_emirate" class="form-select" required="required">
                                 <option value="">Select...</option>
                                 <t t-foreach="emirates.items()" t-as="em">
-                                    <option t-att-value="em[0]" t-att-selected="app.emirate == em[0]"><t t-out="em[1]"/></option>
+                                    <option t-att-value="em[0]" t-att-selected="val.get('emirate') == em[0]"><t t-out="em[1]"/></option>
                                 </t>
                             </select>
                         </div>
-                        <div class="col-md-6" t-if="app.applicant_type == 'company'">
-                            <label class="form-label">Company / trade name</label>
-                            <input type="text" name="company_name" class="form-control" t-att-value="app.company_name"/>
-                        </div>
+
+                        <t t-call="sgc_broker_registration.broker_fields">
+                            <t t-set="field_list" t-value="[
+                                ('full_name', 'Full name (as in passport)', 'text', True, 6, ''),
+                                ('phone', 'Mobile', 'tel', True, 6, '+971 5X XXX XXXX'),
+                                ('emirates_id', 'Emirates ID', 'text', True, 6, '784-YYYY-NNNNNNN-C'),
+                            ]"/>
+                        </t>
                         <div class="col-md-6">
-                            <label class="form-label">Full name</label>
-                            <input type="text" name="full_name" class="form-control" t-att-value="app.full_name"/>
-                        </div>
-                        <div class="col-md-4"><label class="form-label">Mobile</label>
-                            <input type="tel" name="phone" class="form-control" t-att-value="app.phone"/></div>
-                        <div class="col-md-4">
-                            <label class="form-label">Nationality</label>
-                            <select name="nationality_id" class="form-select">
+                            <label class="form-label" for="f_nationality_id">Nationality</label>
+                            <select name="nationality_id" id="f_nationality_id" class="form-select">
                                 <option value="">Select...</option>
                                 <t t-foreach="countries" t-as="c">
-                                    <option t-att-value="c.id" t-att-selected="app.nationality_id.id == c.id"><t t-out="c.name"/></option>
+                                    <option t-att-value="c.id" t-att-selected="val.get('nationality_id') == str(c.id)"><t t-out="c.name"/></option>
                                 </t>
                             </select>
                         </div>
-                        <div class="col-md-4"><label class="form-label">Emirates ID * (784-YYYY-NNNNNNN-C)</label>
-                            <input type="text" name="emirates_id" class="form-control" t-att-value="app.emirates_id"/></div>
-                        <div class="col-md-4" t-if="app.applicant_type == 'individual'"><label class="form-label">Passport no. *</label>
-                            <input type="text" name="passport_no" class="form-control" t-att-value="app.passport_no"/></div>
-                        <t t-if="app.applicant_type == 'company'">
-                            <div class="col-md-4"><label class="form-label">Trade licence no. *</label>
-                                <input type="text" name="trade_license_no" class="form-control" t-att-value="app.trade_license_no"/></div>
-                            <div class="col-md-4"><label class="form-label">Licensing authority</label>
-                                <input type="text" name="trade_license_authority" class="form-control" t-att-value="app.trade_license_authority"/></div>
-                            <div class="col-md-4"><label class="form-label">Licence issue date</label>
-                                <input type="date" name="trade_license_issue_date" class="form-control" t-att-value="app.trade_license_issue_date"/></div>
-                            <div class="col-md-4"><label class="form-label">Licence expiry date *</label>
-                                <input type="date" name="trade_license_expiry" class="form-control" t-att-value="app.trade_license_expiry"/></div>
-                            <div class="col-md-4"><label class="form-label">Brokerage office no. (ORN) *</label>
-                                <input type="text" name="orn" class="form-control" t-att-value="app.orn"/></div>
-                            <div class="col-md-4"><label class="form-label">Authorised signatory *</label>
-                                <input type="text" name="signatory_name" class="form-control" t-att-value="app.signatory_name"/></div>
-                            <div class="col-md-4"><label class="form-label">Signatory title</label>
-                                <input type="text" name="signatory_title" class="form-control" t-att-value="app.signatory_title"/></div>
-                            <div class="col-md-4"><label class="form-label">goAML registration ID</label>
-                                <input type="text" name="goaml_id" class="form-control" t-att-value="app.goaml_id"/></div>
-                        </t>
-                        <t t-if="app.applicant_type == 'individual'">
-                            <div class="col-md-4"><label class="form-label">Broker registration no. (BRN) *</label>
-                                <input type="text" name="brn" class="form-control" t-att-value="app.brn"/></div>
-                        </t>
-                        <div class="col-md-4"><label class="form-label">Regulator card / registration expiry</label>
-                            <input type="date" name="regulator_expiry" class="form-control" t-att-value="app.regulator_expiry"/></div>
-                        <div class="col-md-4"><label class="form-label">VAT TRN (15 digits)</label>
-                            <input type="text" name="vat_trn" class="form-control" t-att-value="app.vat_trn"/></div>
-                        <div class="col-md-6"><label class="form-label">Office address</label>
-                            <input type="text" name="street" class="form-control" t-att-value="app.street"/></div>
-                        <div class="col-md-3"><label class="form-label">City</label>
-                            <input type="text" name="city" class="form-control" t-att-value="app.city"/></div>
-                        <div class="col-md-3"><label class="form-label">P.O. Box</label>
-                            <input type="text" name="po_box" class="form-control" t-att-value="app.po_box"/></div>
-                        <div class="col-md-4"><label class="form-label">Bank name</label>
-                            <input type="text" name="bank_name" class="form-control" t-att-value="app.bank_name"/></div>
-                        <div class="col-md-4"><label class="form-label">IBAN (AE + 21 digits)</label>
-                            <input type="text" name="iban" class="form-control" t-att-value="app.iban"/></div>
-                        <div class="col-md-4"><label class="form-label">Account holder</label>
-                            <input type="text" name="account_holder" class="form-control" t-att-value="app.account_holder"/></div>
-                        <div class="col-12" t-if="can_edit">
-                            <button type="submit" class="btn btn-outline-primary">Save details</button>
+
+                        <!-- only the block matching "I am registering as" is shown and sent -->
+                        <div class="col-12" data-broker-type="company">
+                            <div class="row g-3">
+                                <t t-call="sgc_broker_registration.broker_fields">
+                                    <t t-set="field_list" t-value="[
+                                        ('company_name', 'Company / trade name', 'text', True, 6, ''),
+                                        ('trade_license_no', 'Trade licence no.', 'text', True, 6, ''),
+                                        ('trade_license_authority', 'Licensing authority', 'text', False, 4, ''),
+                                        ('trade_license_issue_date', 'Licence issue date', 'date', False, 4, ''),
+                                        ('trade_license_expiry', 'Licence expiry date', 'date', True, 4, ''),
+                                        ('orn', 'Brokerage office no. (ORN)', 'text', True, 4, ''),
+                                        ('signatory_name', 'Authorised signatory', 'text', True, 4, ''),
+                                        ('signatory_title', 'Signatory title', 'text', False, 4, ''),
+                                        ('goaml_id', 'goAML registration ID', 'text', False, 4, ''),
+                                    ]"/>
+                                </t>
+                            </div>
                         </div>
-                    </fieldset>
-                </form>
+                        <div class="col-12" data-broker-type="individual">
+                            <div class="row g-3">
+                                <t t-call="sgc_broker_registration.broker_fields">
+                                    <t t-set="field_list" t-value="[
+                                        ('brn', 'Broker registration no. (BRN)', 'text', True, 6, ''),
+                                        ('passport_no', 'Passport no.', 'text', True, 6, ''),
+                                    ]"/>
+                                </t>
+                            </div>
+                        </div>
 
-                <!-- Documents -->
-                <h3 class="mt-5">2. Compliance documents</h3>
-                <p class="text-muted">PDF, JPG or PNG, up to <t t-out="max_mb"/> MB each. Documents marked
-                    <span class="text-danger">*</span> are required.</p>
-                <div class="table-responsive">
-                    <table class="table align-middle">
-                        <thead><tr><th>Document</th><th>Uploaded</th><th style="min-width: 320px;">Upload</th></tr></thead>
-                        <tbody>
-                            <t t-foreach="types" t-as="dt">
-                                <tr>
-                                    <td>
-                                        <strong t-out="dt.name"/> <span t-if="dt.required" class="text-danger">*</span>
-                                        <div class="small text-muted" t-out="dt.description"/>
-                                        <a t-if="dt.is_agreement" class="small"
-                                           t-attf-href="/broker/application/#{app.access_token}/agreement" target="_blank">Download agreement to sign</a>
-                                    </td>
-                                    <td>
-                                        <t t-foreach="docs_by_type.get(dt.id, [])" t-as="d">
-                                            <div>
-                                                <a t-attf-href="/broker/application/#{app.access_token}/document/#{d.id}" t-out="d.filename"/>
-                                                <span t-attf-class="badge #{'text-bg-success' if d.state == 'accepted' else ('text-bg-danger' if d.state == 'rejected' else 'text-bg-secondary')}"
-                                                      t-out="dict(d._fields['state'].selection).get(d.state)"/>
-                                                <span t-if="d.expiry_date" class="small text-muted">exp. <t t-out="d.expiry_date"/></span>
-                                                <div t-if="d.remarks" class="small text-danger" t-out="d.remarks"/>
-                                                <form t-if="can_edit and d.state != 'accepted'" method="post" class="d-inline"
-                                                      t-attf-action="/broker/application/#{app.access_token}/delete/#{d.id}">
-                                                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                                    <button type="submit" class="btn btn-link btn-sm text-danger p-0">remove</button>
-                                                </form>
-                                            </div>
-                                        </t>
-                                        <span t-if="not docs_by_type.get(dt.id)" class="text-muted">-</span>
-                                    </td>
-                                    <td>
-                                        <form t-if="can_edit" method="post" enctype="multipart/form-data"
-                                              t-attf-action="/broker/application/#{app.access_token}/upload" class="row g-1">
-                                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                            <input type="hidden" name="type_id" t-att-value="dt.id"/>
-                                            <div class="col-12"><input type="file" name="file" class="form-control form-control-sm"
-                                                   accept=".pdf,.jpg,.jpeg,.png" required="required"/></div>
-                                            <t t-if="dt.has_expiry">
-                                                <div class="col-6"><input type="date" name="issue_date" class="form-control form-control-sm" title="Issue date"/></div>
-                                                <div class="col-6"><input type="date" name="expiry_date" class="form-control form-control-sm" title="Expiry date" required="required"/></div>
-                                            </t>
-                                            <div class="col-12"><button type="submit" class="btn btn-sm btn-outline-primary">Upload</button></div>
-                                        </form>
-                                    </td>
-                                </tr>
-                            </t>
-                        </tbody>
-                    </table>
-                </div>
-                <div t-if="app.missing_type_ids and can_edit" class="alert alert-warning">
-                    Still missing: <t t-out="', '.join(app.missing_type_ids.mapped('name'))"/>
-                </div>
-
-                <!-- Review -->
-                <t t-if="can_edit">
-                    <h3 class="mt-5">3. Review and submit</h3>
-                    <p class="text-muted">When everything is complete, open the review screen to check your information
-                        and documents before submitting.</p>
-                    <a t-attf-href="/broker/application/#{app.access_token}/review" class="btn btn-primary btn-lg">Review Application</a>
-                </t>
-            </div></div>
-        </t>
-    </template>
-
-    <!-- 3. Review -->
-    <template id="review_page" name="Review application">
-        <t t-call="website.layout">
-            <div id="wrap"><div class="container py-5" style="max-width: 960px;">
-                <h1 class="mb-1">Review your application</h1>
-                <p class="text-muted">Application <t t-out="app.name"/> - <t t-out="app.company_name or app.full_name"/></p>
-                <t t-call="sgc_broker_registration.broker_steps"><t t-set="step" t-value="3"/></t>
-                <div t-if="error" class="alert alert-danger" role="alert" style="white-space: pre-line;"><t t-out="error"/></div>
-
-                <h3 class="mt-4">Application information</h3>
-                <table class="table table-borderless table-sm" style="max-width: 720px;">
-                    <tr><th>Applicant type</th><td><t t-out="dict(app._fields['applicant_type'].selection).get(app.applicant_type)"/></td></tr>
-                    <tr><th>Regulator / Emirate</th><td><t t-out="emirates.get(app.emirate)"/></td></tr>
-                    <tr t-if="app.company_name"><th>Company / trade name</th><td><t t-out="app.company_name"/></td></tr>
-                    <tr><th>Full name</th><td><t t-out="app.full_name"/></td></tr>
-                    <tr><th>Email</th><td><t t-out="app.email"/></td></tr>
-                    <tr><th>Mobile</th><td><t t-out="app.phone"/></td></tr>
-                    <tr><th>Trade licence no.</th><td><t t-out="app.trade_license_no or '-'"/></td></tr>
-                    <tr><th>Licensing authority</th><td><t t-out="app.trade_license_authority or '-'"/></td></tr>
-                    <tr><th>Licence expiry</th><td><t t-out="app.trade_license_expiry or '-'"/></td></tr>
-                    <tr><th>ORN</th><td><t t-out="app.orn or '-'"/></td></tr>
-                    <tr><th>BRN</th><td><t t-out="app.brn or '-'"/></td></tr>
-                    <tr><th>Regulator expiry</th><td><t t-out="app.regulator_expiry or '-'"/></td></tr>
-                    <tr><th>Emirates ID</th><td><t t-out="app.emirates_id or '-'"/></td></tr>
-                    <tr><th>Passport no.</th><td><t t-out="app.passport_no or '-'"/></td></tr>
-                    <tr><th>Authorised signatory</th><td><t t-out="app.signatory_name or '-'"/></td></tr>
-                    <tr><th>VAT TRN</th><td><t t-out="app.vat_trn or '-'"/></td></tr>
-                    <tr><th>goAML ID</th><td><t t-out="app.goaml_id or '-'"/></td></tr>
-                    <tr><th>Office address</th><td><t t-out="app.street or '-'"/>, <t t-out="app.city or '-'"/></td></tr>
-                    <tr><th>Bank / IBAN</th><td><t t-out="app.bank_name or '-'"/> / <t t-out="app.iban or '-'"/></td></tr>
-                </table>
-
-                <h3 class="mt-4">Documents</h3>
-                <table class="table align-middle">
-                    <thead><tr><th>Document</th><th>File</th><th>Status</th><th>Expiry</th></tr></thead>
-                    <tbody>
-                        <t t-foreach="types" t-as="dt">
-                            <t t-foreach="docs_by_type.get(dt.id, [])" t-as="d">
-                                <tr>
-                                    <td><t t-out="dt.name"/></td>
-                                    <td><t t-out="d.filename"/></td>
-                                    <td><span t-attf-class="badge #{'text-bg-success' if d.state == 'accepted' else ('text-bg-danger' if d.state == 'rejected' else 'text-bg-secondary')}"
-                                              t-out="dict(d._fields['state'].selection).get(d.state)"/></td>
-                                    <td><t t-out="d.expiry_date or '-'"/></td>
-                                </tr>
-                            </t>
+                        <t t-call="sgc_broker_registration.broker_fields">
+                            <t t-set="field_list" t-value="[
+                                ('regulator_expiry', 'Regulator card / registration expiry', 'date', False, 4, ''),
+                                ('vat_trn', 'VAT TRN', 'text', False, 4, '15 digits'),
+                                ('street', 'Office address', 'text', False, 4, ''),
+                                ('city', 'City', 'text', False, 4, ''),
+                                ('po_box', 'P.O. Box', 'text', False, 4, ''),
+                                ('bank_name', 'Bank name', 'text', False, 4, ''),
+                                ('iban', 'IBAN', 'text', False, 6, 'AE + 21 digits'),
+                                ('account_holder', 'Account holder', 'text', False, 6, ''),
+                            ]"/>
                         </t>
-                    </tbody>
-                </table>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary btn-lg">Save and continue</button>
+                            <a t-if="not missing_details" t-attf-href="/broker/application/#{app.access_token}"
+                               class="btn btn-link">Cancel</a>
+                        </div>
+                    </form>
+                    <script>
+                        (function () {
+                            var sel = document.getElementById('f_applicant_type');
+                            function sync() {
+                                document.querySelectorAll('[data-broker-type]').forEach(function (group) {
+                                    var on = group.getAttribute('data-broker-type') === sel.value;
+                                    group.style.display = on ? '' : 'none';
+                                    group.querySelectorAll('input, select').forEach(function (el) { el.disabled = !on; });
+                                });
+                            }
+                            sel.addEventListener('change', sync);
+                            sync();
+                        })();
+                    </script>
+                </t>
 
-                <h3 class="mt-4">Verification</h3>
-                <p><strong class="text-success">&#10003; Email Verified</strong>
-                   <span class="text-muted small"> (<t t-out="app.verified_at"/>)</span></p>
+                <!-- ============ Documents, declarations, submit ============ -->
+                <t t-else="">
+                    <div class="card mt-3"><div class="card-body d-flex justify-content-between align-items-center flex-wrap">
+                        <div>
+                            <strong t-out="app.company_name or app.full_name or app.email"/>
+                            <div class="small text-muted">
+                                <t t-out="dict(app._fields['applicant_type'].selection).get(app.applicant_type)"/>
+                                <t t-if="app.trade_license_no"> - Licence <t t-out="app.trade_license_no"/></t>
+                                <t t-if="app.orn"> - ORN <t t-out="app.orn"/></t>
+                                <t t-if="app.brn"> - BRN <t t-out="app.brn"/></t>
+                                - <t t-out="app.phone"/> - <t t-out="app.email"/>
+                            </div>
+                        </div>
+                        <a t-if="can_edit" t-attf-href="/broker/application/#{app.access_token}?edit=1"
+                           class="btn btn-sm btn-outline-secondary">Edit details</a>
+                    </div></div>
 
-                <div class="alert alert-info">
-                    Please review your information and documents carefully before submitting your application.
-                </div>
+                    <h3 class="mt-4">Compliance documents</h3>
+                    <p class="text-muted">PDF, JPG or PNG, up to <t t-out="max_mb"/> MB each. Documents marked
+                        <span class="text-danger">*</span> are required. A file uploads as soon as you choose it.</p>
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead><tr><th>Document</th><th>Uploaded</th><th t-if="can_edit" style="min-width: 320px;">Upload</th></tr></thead>
+                            <tbody>
+                                <t t-foreach="types" t-as="dt">
+                                    <tr>
+                                        <td>
+                                            <strong t-out="dt.name"/> <span t-if="dt.required" class="text-danger">*</span>
+                                            <div class="small text-muted" t-out="dt.description"/>
+                                            <a t-if="dt.is_agreement" class="small"
+                                               t-attf-href="/broker/application/#{app.access_token}/agreement" target="_blank">Download agreement to sign</a>
+                                        </td>
+                                        <td>
+                                            <t t-foreach="docs_by_type.get(dt.id, [])" t-as="d">
+                                                <div>
+                                                    <a t-attf-href="/broker/application/#{app.access_token}/document/#{d.id}" t-out="d.filename"/>
+                                                    <span t-attf-class="badge #{'text-bg-success' if d.state == 'accepted' else ('text-bg-danger' if d.state == 'rejected' else 'text-bg-secondary')}"
+                                                          t-out="dict(d._fields['state'].selection).get(d.state)"/>
+                                                    <span t-if="d.expiry_date" class="small text-muted">exp. <t t-out="d.expiry_date"/></span>
+                                                    <div t-if="d.remarks" class="small text-danger" t-out="d.remarks"/>
+                                                    <form t-if="can_edit and d.state != 'accepted'" method="post" class="d-inline"
+                                                          t-attf-action="/broker/application/#{app.access_token}/delete/#{d.id}">
+                                                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                                        <button type="submit" class="btn btn-link btn-sm text-danger p-0">remove</button>
+                                                    </form>
+                                                </div>
+                                            </t>
+                                            <span t-if="not docs_by_type.get(dt.id)" class="text-muted">-</span>
+                                        </td>
+                                        <td t-if="can_edit">
+                                            <form method="post" enctype="multipart/form-data"
+                                                  t-attf-action="/broker/application/#{app.access_token}/upload" class="row g-1">
+                                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                                <input type="hidden" name="type_id" t-att-value="dt.id"/>
+                                                <t t-if="dt.has_expiry">
+                                                    <div class="col-6">
+                                                        <label class="form-label small mb-0" t-attf-for="d_issue_#{dt.id}">Issue date</label>
+                                                        <input type="date" name="issue_date" t-attf-id="d_issue_#{dt.id}" class="form-control form-control-sm"/>
+                                                    </div>
+                                                    <div class="col-6">
+                                                        <label class="form-label small mb-0" t-attf-for="d_expiry_#{dt.id}">Expiry date *</label>
+                                                        <input type="date" name="expiry_date" t-attf-id="d_expiry_#{dt.id}" class="form-control form-control-sm" required="required"/>
+                                                    </div>
+                                                </t>
+                                                <div class="col-12">
+                                                    <label class="visually-hidden" t-attf-for="d_file_#{dt.id}">File for <t t-out="dt.name"/></label>
+                                                    <input type="file" name="file" t-attf-id="d_file_#{dt.id}" class="form-control form-control-sm"
+                                                           accept=".pdf,.jpg,.jpeg,.png" required="required"/>
+                                                </div>
+                                                <noscript><div class="col-12"><button type="submit" class="btn btn-sm btn-outline-primary">Upload</button></div></noscript>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+                    </div>
+                    <script>
+                        // A document uploads as soon as its file (and expiry date, where required) is filled in.
+                        document.querySelectorAll('td form[action*="/upload"]').forEach(function (form) {
+                            form.querySelectorAll('input').forEach(function (input) {
+                                input.addEventListener('change', function () {
+                                    if (form.checkValidity()) {
+                                        form.requestSubmit();
+                                    } else if (input.type === 'file') {
+                                        form.reportValidity();
+                                    }
+                                });
+                            });
+                        });
+                    </script>
 
-                <form t-attf-action="/broker/application/#{app.access_token}/submit" method="post" class="mt-4">
-                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="checkbox" name="accept_terms" id="accept_terms" value="1" t-att-checked="app.accept_terms"/>
-                        <label class="form-check-label" for="accept_terms">I have read and accept the brokerage agreement and I am authorised to bind the broker.</label>
-                    </div>
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="checkbox" name="accept_aml" id="accept_aml" value="1" t-att-checked="app.accept_aml"/>
-                        <label class="form-check-label" for="accept_aml">I confirm compliance with UAE anti-money-laundering and sanctions rules, including goAML registration, and that no owner or signatory is subject to sanctions.</label>
-                    </div>
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" name="accept_accuracy" id="accept_accuracy" value="1" t-att-checked="app.accept_accuracy"/>
-                        <label class="form-check-label" for="accept_accuracy">All information and documents provided are true, complete and valid.</label>
-                    </div>
-                    <div class="mb-3" style="max-width: 420px;">
-                        <label class="form-label" for="declared_name">Type your full name as your electronic signature *</label>
-                        <input type="text" name="declared_name" id="declared_name" class="form-control" t-att-value="app.declared_name" required="required"/>
-                    </div>
-                    <a t-attf-href="/broker/application/#{app.access_token}" class="btn btn-outline-secondary me-2">Back &amp; Edit</a>
-                    <button type="submit" class="btn btn-primary btn-lg">Submit Application</button>
-                </form>
+                    <t t-if="can_edit">
+                        <div t-if="app.missing_type_ids or missing_details" class="alert alert-warning">
+                            <t t-if="missing_details">Missing details: <t t-out="', '.join(missing_details)"/>.
+                                <a t-attf-href="/broker/application/#{app.access_token}?edit=1">Edit details</a><br/></t>
+                            <t t-if="app.missing_type_ids">Still to upload: <t t-out="', '.join(app.missing_type_ids.mapped('name'))"/>.</t>
+                            You can submit once these are complete.
+                        </div>
+                        <t t-else="">
+                            <h3 class="mt-4">Declaration and submit</h3>
+                            <form t-attf-action="/broker/application/#{app.access_token}/submit" method="post">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="accept_terms" id="accept_terms" value="1" t-att-checked="app.accept_terms" required="required"/>
+                                    <label class="form-check-label" for="accept_terms">I have read and accept the brokerage agreement and I am authorised to bind the broker.</label>
+                                </div>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="accept_aml" id="accept_aml" value="1" t-att-checked="app.accept_aml" required="required"/>
+                                    <label class="form-check-label" for="accept_aml">I confirm compliance with UAE anti-money-laundering and sanctions rules, including goAML registration, and that no owner or signatory is subject to sanctions.</label>
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" name="accept_accuracy" id="accept_accuracy" value="1" t-att-checked="app.accept_accuracy" required="required"/>
+                                    <label class="form-check-label" for="accept_accuracy">All information and documents provided are true, complete and valid.</label>
+                                </div>
+                                <div class="mb-3" style="max-width: 420px;">
+                                    <label class="form-label" for="declared_name">Type your full name as your electronic signature *</label>
+                                    <input type="text" name="declared_name" id="declared_name" class="form-control" t-att-value="app.declared_name" required="required"/>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-lg">Submit Application</button>
+                            </form>
+                        </t>
+                    </t>
+                </t>
             </div></div>
         </t>
     </template>

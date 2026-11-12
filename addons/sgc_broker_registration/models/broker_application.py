@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import hmac
 import logging
@@ -9,6 +10,7 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools.misc import file_open
 
 from .document_type import EMIRATES
 
@@ -435,6 +437,17 @@ class SgcBrokerApplication(models.Model):
         self._check_state(('submitted', 'needs_info'))
         self.write({'state': 'in_review', 'reviewer_id': self.env.user.id})
 
+    def _report_image_uri(self, filename):
+        """Banner for the agreement / NOC PDFs, inlined so it does not depend on the report base URL."""
+        with file_open('sgc_broker_registration/static/src/img/%s' % filename, 'rb') as f:
+            return 'data:image/jpeg;base64,%s' % base64.b64encode(f.read()).decode()
+
+    def _report_long_date(self):
+        """(day, ordinal suffix, 'Month YYYY') of the agreement start (today until approval), e.g. 6 / th / November 2026."""
+        day = self.agreement_start or fields.Date.context_today(self)
+        suffix = 'th' if 11 <= day.day % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(day.day % 10, 'th')
+        return day.day, suffix, day.strftime('%B %Y')
+
     def action_approve(self):
         self._check_state(('submitted', 'in_review'))
         for rec in self:
@@ -453,6 +466,9 @@ class SgcBrokerApplication(models.Model):
             rec.message_post(body=_('Registered. Agreement valid until %(date)s. Mapped to contact %(partner)s.',
                                     date=rec.agreement_expiry, partner=partner.display_name))
             rec.activity_unlink(['mail.mail_activity_data_todo'])
+            # hand the filled agreement and NOC to the coordinator for final sending
+            self.env.ref('sgc_broker_registration.mail_template_approved_internal').sudo().send_mail(
+                rec.id, force_send=True, raise_exception=False)
 
     def _grant_portal_access(self):
         """Create a portal user for the approved broker and send credentials."""
@@ -495,7 +511,7 @@ class SgcBrokerApplication(models.Model):
                          '"Reset password" on the login page.</p>' % (
                              self.full_name, self.name, self.email, link),
             'email_to': self.email,
-            'email_from': '"PARK GROUP" <noreply@sgctech.ai>',
+            'email_from': '"PARK GROUP" <parkgroup@sgctech.ai>',
             'auto_delete': True,
         }).send()
         return user
