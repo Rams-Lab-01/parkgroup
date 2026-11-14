@@ -1,0 +1,448 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Sales Offer (booking + property sheet) in the Parkgroup print standard (sgc_report_standard / payment receipt):
+         same data and wording as the property module's templates, only the skin changes.
+         It lives here because this module already depends on both the property module and the standard,
+         and it reuses rcpt_style. The property module's own files stay untouched; uninstalling this
+         module brings the old layout back.
+         Page geometry is set through data_report_* (read by web.html_container) instead of the action's
+         paperformat, so an upgrade of the property module cannot undo it. -->
+
+    <!-- ================================================================= shared parts -->
+    <template id="offer_style">
+        <t t-call="sgc_payment_receipt.rcpt_style"/>
+        <style>
+            .sgc-rcpt .lines tr.rec td { border-bottom: 2px solid #9aa0a6 !important; }
+            .sgc-rcpt .ar { float: right; letter-spacing: 0; font-family: 'Noto Sans Arabic', 'Noto Naskh Arabic', 'DejaVu Sans', sans-serif; }
+            .sgc-rcpt .tot td { border-top: 2px solid #B4945C !important; border-bottom: 0 !important; font-weight: 700; color: #0D2A48; }
+            .sgc-rcpt .tot td.cap { text-transform: uppercase; font-size: 10px; letter-spacing: 1px; }
+            .sgc-rcpt img.fp { display: block; max-width: 100%; margin: 8px auto 0 auto; page-break-inside: avoid; }
+        </style>
+    </template>
+
+    <!-- Letterhead: company left, title + number + date right. Needs: company, ref, date_str. -->
+    <template id="offer_letterhead">
+        <t t-set="cp" t-value="company.partner_id"/>
+        <!-- the stock "Your logo" placeholder is not a logo: print the name only -->
+        <t t-set="logo" t-value="company.logo if company.logo != company._get_logo() else False"/>
+        <t t-set="address" t-value="', '.join([p for p in (cp.street, cp.street2, cp.city, cp.country_id.name) if p])"/>
+        <t t-set="contact" t-value="' | '.join([p for p in (cp.phone and 'Tel: %s' % cp.phone, cp.email, cp.website) if p])"/>
+        <table>
+            <tr>
+                <td style="width: 60%;">
+                    <table>
+                        <tr>
+                            <td t-if="logo" style="width: 150px; vertical-align: middle;">
+                                <img t-att-src="image_data_uri(logo)" alt="Logo" style="max-height: 52px; max-width: 140px;"/>
+                            </td>
+                            <td style="vertical-align: middle;">
+                                <div style="font-size: 14px; line-height: 17px; font-weight: 700; color: #0D2A48; text-transform: uppercase;" t-out="company.name"/>
+                                <div class="mut" style="font-size: 9px; line-height: 12px;" t-if="address" t-out="address"/>
+                                <div class="mut" style="font-size: 9px; line-height: 12px;" t-if="contact" t-out="contact"/>
+                                <div class="mut" style="font-size: 9px; line-height: 12px;" t-if="cp.vat">TRN: <t t-out="cp.vat"/></div>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+                <td style="width: 40%; text-align: right;">
+                    <div style="font-size: 20px; line-height: 24px; font-weight: 700; color: #0D2A48; letter-spacing: 3px; text-transform: uppercase; text-align: right;">Sales Offer</div>
+                    <div class="mut" dir="rtl" style="font-size: 12px; line-height: 16px; text-align: right; font-family: 'Noto Sans Arabic', 'Noto Naskh Arabic', 'DejaVu Sans', sans-serif;">عرض بيع</div>
+                    <table style="margin-top: 4px;">
+                        <tr>
+                            <td class="mut r" style="width: 26%; font-size: 10px;">Offer Ref.</td>
+                            <td class="r" style="font-weight: 600; font-size: 12px; word-wrap: break-word;" t-out="ref"/>
+                        </tr>
+                        <tr>
+                            <td class="mut r" style="font-size: 10px;">Date</td>
+                            <td class="r" style="font-weight: 600;" t-out="date_str"/>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+        <div style="border-top: 2px solid #B4945C; margin-top: 8px;"/>
+    </template>
+
+    <!-- Price block: navy figure + words. Needs: price, mon. Optional body = extra line under the words. -->
+    <template id="offer_price">
+        <table style="margin-top: 10px;">
+            <tr>
+                <td style="width: 36%; background: #0D2A48; color: #ffffff; padding: 8px 12px; vertical-align: middle;">
+                    <div style="font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: #B4945C;">Sale Price</div>
+                    <div style="font-family: 'PRSerif', 'Caladea', 'DejaVu Serif', serif; font-size: 22px; line-height: 26px; font-weight: 700;">
+                        <span t-if="price" t-out="price" t-options="{'widget': 'monetary', 'display_currency': mon}"/>
+                        <t t-else="">N/A</t>
+                    </div>
+                </td>
+                <td style="width: 64%; background: #F1F5F8; border: 1px solid #E2E6EB !important; padding: 8px 12px; vertical-align: middle;">
+                    <t t-if="price">
+                        <div class="lbl">Amount in words</div>
+                        <div style="font-size: 12px; line-height: 16px; font-weight: 700; color: #0D2A48;"><t t-out="mon.amount_to_text(price).replace(' And ', ' and ')"/> only</div>
+                    </t>
+                    <t t-out="0"/>
+                </td>
+            </tr>
+        </table>
+    </template>
+
+    <!-- Fees on top of the price. Needs: fee_prop (property.details), price, mon.
+         Rows come from property.details._sgc_offer_fees(): the unit's Pricing & Fees figures,
+         with the project fee rule (what the contract charges) where the unit has none. -->
+    <template id="offer_fees">
+        <t t-set="fee_rows" t-value="fee_prop._sgc_offer_fees() if fee_prop else []"/>
+        <t t-if="fee_rows">
+            <t t-set="fee_total" t-value="sum([f[2] for f in fee_rows])"/>
+            <!-- Sale Price + fees = what the customer owes in total -->
+            <table class="pay" style="margin-top: 10px; page-break-inside: avoid;">
+                <tr>
+                    <td style="width: 30%;"><div class="lbl">Sale Price</div><div class="val" t-out="price or 0.0" t-options="{'widget': 'monetary', 'display_currency': mon}"/></td>
+                    <td style="width: 30%;"><div class="lbl">Total Fees</div><div class="val" t-out="fee_total" t-options="{'widget': 'monetary', 'display_currency': mon}"/></td>
+                    <td style="width: 40%; background: #E9EEF4;"><div class="lbl" style="color: #0D2A48;">Total Customer Obligation</div><div class="val" style="font-size: 13px; font-weight: 700; color: #0D2A48;" t-out="(price or 0.0) + fee_total" t-options="{'widget': 'monetary', 'display_currency': mon}"/></td>
+                </tr>
+            </table>
+            <!-- the fees stay in their own table, same look as the payment plan table -->
+            <div class="sec">Fees</div>
+            <table class="lines">
+                <thead>
+                    <tr>
+                        <th style="width: 6%;">#</th>
+                        <th style="width: 44%;">Fee</th>
+                        <th style="width: 28%;">Basis</th>
+                        <th class="r" style="width: 22%;">Amount (<t t-out="mon.name"/>)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="fee_rows" t-as="fee">
+                        <td class="mut" t-out="fee_index + 1"/>
+                        <td t-out="fee[0]"/>
+                        <td class="mut" t-out="fee[1] or 'Fixed amount'"/>
+                        <td class="r"><strong t-out="fee[2]" t-options="{'widget': 'float', 'precision': 2}"/></td>
+                    </tr>
+                    <tr class="tot">
+                        <td colspan="3" class="r cap">Total fees</td>
+                        <td class="r" style="font-size: 12px;"><span t-out="fee_total" t-options="{'widget': 'float', 'precision': 2}"/></td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="terms" style="margin-top: 6px;">Fees are payable in addition to the Sale Price; the payment plan below covers the Sale Price only.</div>
+        </t>
+    </template>
+
+    <!-- Payment plan table. Needs: plan (list of dicts), basis, mon, fd, prop_name, schedule_name, plan_note, plan_empty. -->
+    <template id="offer_plan">
+        <div class="sec">Payment Plan Schedule<span class="ar" dir="rtl">جدول خطة السداد</span></div>
+        <t t-if="plan">
+            <div style="margin-bottom: 6px;">
+                <strong>Calculation basis:</strong> all amounts are calculated on the Sale Price of
+                <strong t-out="prop_name"/> -
+                <span t-out="basis" t-options="{'widget': 'monetary', 'display_currency': mon}"/> -
+                using the payment schedule <strong t-out="schedule_name"/>.
+            </div>
+            <table class="lines">
+                <thead>
+                    <tr>
+                        <th style="width: 6%;">#</th>
+                        <th style="width: 44%;">Milestone</th>
+                        <th class="r" style="width: 10%;">%</th>
+                        <th class="r" style="width: 22%;">Amount (<t t-out="mon.name"/>)</th>
+                        <th class="r" style="width: 18%;">Due Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="plan" t-as="line" t-att-class="'rec' if line.get('reconciled') else None">
+                        <td class="mut" t-out="line.get('sequence')"/>
+                        <td t-out="line.get('name') or ''"/>
+                        <td class="r"><t t-if="line.get('percentage')" t-out="'{:.2f}%'.format(line.get('percentage'))"/><t t-else="">-</t></td>
+                        <td class="r"><strong t-out="line.get('amount')" t-options="{'widget': 'float', 'precision': 2}"/></td>
+                        <td class="r" style="white-space: nowrap;" t-out="fd(line.get('due_date'))"/>
+                    </tr>
+                    <tr class="tot">
+                        <td colspan="3" class="r cap">Total scheduled</td>
+                        <td class="r" style="font-size: 12px;"><span t-out="sum([l.get('amount') or 0.0 for l in plan])" t-options="{'widget': 'float', 'precision': 2}"/></td>
+                        <td/>
+                    </tr>
+                    <tr>
+                        <td colspan="3" class="r mut" style="border-bottom: 0 !important;">Sale Price (reference)</td>
+                        <td class="r" style="border-bottom: 0 !important;"><span t-out="basis" t-options="{'widget': 'float', 'precision': 2}"/></td>
+                        <td style="border-bottom: 0 !important;"/>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="terms" style="margin-top: 6px;" t-out="plan_note"/>
+        </t>
+        <div t-else="" style="border: 1px solid #D3D8E0; background: #F1F5F8; padding: 8px 10px;" t-out="plan_empty"/>
+    </template>
+
+    <!-- Project location + clickable Google Maps link. Needs: loc_project (property.project). -->
+    <template id="offer_location_row">
+        <tr t-if="loc_project and (loc_project.address or loc_project.city or loc_project._sgc_map_url())">
+            <td class="k">Location</td>
+            <td class="v">
+                <span t-if="loc_project.address" t-out="loc_project.address"/>
+                <span t-if="loc_project.address and loc_project.city">, </span>
+                <span t-if="loc_project.city" t-out="loc_project.city"/>
+                <t t-if="loc_project._sgc_map_url()">
+                    <span> - </span>
+                    <a t-att-href="loc_project._sgc_map_url()" style="color: #0D2A48; text-decoration: underline;">View on Google Maps</a>
+                </t>
+            </td>
+        </tr>
+    </template>
+
+    <!-- Floor plan (image inline; a PDF plan is appended by the property module). Needs: offer_fp, prop_name, doc_word. -->
+    <template id="offer_floorplan">
+        <t t-if="offer_fp.get('has')">
+            <div class="sec">Floor Plan<span class="ar" dir="rtl">المخطط الطابقي</span></div>
+            <table class="kv">
+                <tr><td class="k">Property</td><td class="v" t-out="prop_name"/></tr>
+                <tr t-if="offer_fp.get('source')"><td class="k">Source</td><td class="v" t-out="offer_fp.get('source')"/></tr>
+            </table>
+            <t t-if="offer_fp.get('kind') == 'image'">
+                <img t-foreach="offer_fp.get('pages')" t-as="page" class="fp"
+                     t-att-src="'data:' + page.get('mime') + ';base64,' + page.get('b64')"
+                     t-att-alt="page.get('filename')"/>
+            </t>
+            <div class="terms" style="margin-top: 6px;" t-if="offer_fp.get('kind') == 'pdf'">
+                The floor plan of this property is a PDF document; it is attached to this
+                <t t-out="doc_word"/> on the pages appended at the end of this file.
+            </div>
+        </t>
+    </template>
+
+    <!-- Unit description typed as 'LAYOUT | Suite .. sqm / .. sqft | ... | KITCHEN 2400 X 2400; ...' is split into
+         its proper places: layout + area breakdown rows in the unit box, room sizes in their own section.
+         Needs: desc (property.details._sgc_offer_description(), None when the text has another shape). -->
+    <template id="offer_unit_rows">
+        <tr t-if="desc and desc['title']"><td class="k">Layout</td><td class="v" t-out="desc['title']"/></tr>
+        <tr t-foreach="desc['areas'] if desc else []" t-as="a">
+            <td class="k"><t t-out="a[0]"/> area</td>
+            <td class="v"><t t-out="a[1]"/> sqm <span class="mut" style="font-weight: 400;">|</span> <t t-out="a[2]"/> sqft</td>
+        </tr>
+    </template>
+
+    <!-- Needs: desc, raw_description (html, printed as typed when desc is None). -->
+    <template id="offer_description">
+        <t t-if="desc and desc['rooms']">
+            <div class="sec">Room Dimensions&#160;<span class="mut" style="font-weight: 400; letter-spacing: 0; text-transform: none;">(mm)</span></div>
+            <table class="pay">
+                <t t-set="per_row" t-value="5"/>
+                <tr t-foreach="range(0, len(desc['rooms']), per_row)" t-as="start">
+                    <td t-foreach="range(per_row)" t-as="i" style="width: 20%;">
+                        <t t-set="room" t-value="desc['rooms'][start + i] if start + i &lt; len(desc['rooms']) else None"/>
+                        <t t-if="room"><div class="lbl" t-out="room[0]"/><div class="val" t-out="room[1]"/></t>
+                    </td>
+                </tr>
+            </table>
+        </t>
+        <t t-if="desc and desc['other']">
+            <div class="sec">Description<span class="ar" dir="rtl">الوصف</span></div>
+            <div t-foreach="desc['other']" t-as="line" t-out="line"/>
+        </t>
+        <t t-if="not desc and raw_description">
+            <div class="sec">Description<span class="ar" dir="rtl">الوصف</span></div>
+            <div t-out="raw_description"/>
+        </t>
+    </template>
+
+    <!-- ================================================================= booking offer (property.vendor) -->
+    <template id="sales_offer" inherit_id="sgc_offplan_rental_property_management.sales_offer_template">
+        <xpath expr="//t[@t-call='web.html_container']" position="before">
+            <t t-set="data_report_margin_top" t-value="8"/>
+            <t t-set="data_report_header_spacing" t-value="0"/>
+            <t t-set="data_report_dpi" t-value="96"/>
+        </xpath>
+        <xpath expr="//t[@t-foreach='docs']" position="replace">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="company" t-value="(o.company_id or env.company).sudo()"/>
+                <t t-set="fd" t-value="lambda d: d.strftime('%d %b %Y') if d else '-'"/>
+                <t t-set="mon" t-value="o.currency_id or company.currency_id"/>
+                <t t-set="prop" t-value="o.property_id"/>
+                <t t-set="cust" t-value="o.customer_id"/>
+                <t t-set="con" t-value="o.sale_contract_id"/>
+                <t t-set="prop_name" t-value="prop.name or 'the property'"/>
+                <t t-set="desc" t-value="prop._sgc_offer_description() if prop else None"/>
+                <t t-set="loc_project" t-value="prop.project_id if prop else None"/>
+
+                <div class="article sgc-rcpt" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+                    <t t-call="sgc_payment_receipt.offer_style"/>
+                    <t t-set="ref" t-value="o.name or o.sold_seq or '-'"/>
+                    <t t-set="date_str" t-value="fd(o.date or o.contract_date)"/>
+                    <t t-call="sgc_payment_receipt.offer_letterhead"/>
+
+                    <!-- Parties + property: header row + body row so both boxes share one height -->
+                    <table style="margin-top: 10px;">
+                        <tr>
+                            <th class="bh" style="width: 49%;">Offered To<span class="ar" dir="rtl">الأطراف</span></th>
+                            <th style="width: 2%;"/>
+                            <th class="bh" style="width: 49%;">Property<span class="ar" dir="rtl">العقار</span></th>
+                        </tr>
+                        <tr>
+                            <td class="bb">
+                                <div style="font-size: 13px; line-height: 17px; font-weight: 700; margin-bottom: 3px;" t-out="cust.name or '-'"/>
+                                <table class="kv">
+                                    <tr t-if="cust.phone"><td class="k">Phone</td><td class="v" t-out="cust.phone"/></tr>
+                                    <tr t-if="cust.email"><td class="k">Email</td><td class="v" t-out="cust.email"/></tr>
+                                    <tr t-if="o.vendor_id"><td class="k">Vendor</td><td class="v" t-out="o.vendor_id.name"/></tr>
+                                    <tr t-if="o.broker_id"><td class="k">Broker</td><td class="v" t-out="o.broker_id.name"/></tr>
+                                </table>
+                            </td>
+                            <td/>
+                            <td class="bb">
+                                <div style="font-size: 13px; line-height: 17px; font-weight: 700; margin-bottom: 3px;" t-out="prop.name or '-'"/>
+                                <table class="kv">
+                                    <tr t-if="prop.project_id"><td class="k">Project</td><td class="v" t-out="prop.project_id.name"/></tr>
+                                    <t t-call="sgc_payment_receipt.offer_location_row"/>
+                                    <tr t-if="prop.property_type"><td class="k">Type</td><td class="v"><span t-field="prop.property_type"/></td></tr>
+                                    <tr t-if="prop.unit_number"><td class="k">Unit No.</td><td class="v" t-out="prop.unit_number"/></tr>
+                                    <tr t-if="prop.unit_type or prop.floor">
+                                        <td class="k">Unit / Floor</td>
+                                        <td class="v"><span t-if="prop.unit_type" t-field="prop.unit_type"/><span t-if="prop.unit_type and prop.floor"> | </span><span t-if="prop.floor">Floor <t t-out="prop.floor"/></span></td>
+                                    </tr>
+                                    <t t-call="sgc_payment_receipt.offer_unit_rows"/>
+                                    <tr t-if="prop.area and not (desc and desc['areas'])"><td class="k">Area</td><td class="v"><t t-out="prop.area" t-options="{'widget': 'float', 'precision': 2}"/> sq.ft</td></tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <t t-set="price" t-value="o.sale_price"/>
+                    <t t-call="sgc_payment_receipt.offer_price">
+                        <div t-if="o.total_commission" style="margin-top: 3px; font-size: 10px;">
+                            <span class="mut">Commission:</span>
+                            <strong t-out="o.total_commission" t-options="{'widget': 'monetary', 'display_currency': mon}"/>
+                        </div>
+                    </t>
+
+                    <t t-set="raw_description" t-value="False"/>
+                    <t t-call="sgc_payment_receipt.offer_description"/>
+
+                    <t t-set="fee_prop" t-value="prop"/>
+                    <t t-call="sgc_payment_receipt.offer_fees"/>
+
+                    <t t-set="plan" t-value="o._report_offer_payment_plan_lines()"/>
+                    <t t-set="basis" t-value="con.sale_price or o.sale_price"/>
+                    <t t-set="schedule" t-value="o.payment_schedule_id or con.payment_schedule_id"/>
+                    <t t-set="schedule_name" t-value="schedule.name or 'selected on the linked sale contract'"/>
+                    <t t-set="plan_note">
+                        <t t-if="plan and plan[0].get('state') == 'projected'">
+                            <em>Indicative payment plan based on the selected payment schedule
+                            (<strong t-out="schedule.name or 'the selected payment plan'"/>).</em>
+                            The definitive installment schedule will be generated from the linked
+                            sale contract and supersedes this projection.
+                        </t>
+                        <t t-else="">
+                            <em>Payment installments generated from the linked sale contract.</em>
+                            Statuses and payment dates are updated as payments are recorded.
+                        </t>
+                        The final row above absorbs the rounding residual so the plan always
+                        adds back to the Sale Price shown; no stored installment value is modified.
+                    </t>
+                    <t t-set="plan_empty">
+                        <strong>Payment plan not specified - select a plan before sending this offer.</strong><br/>
+                        No payment plan has been selected for this offer yet. Open this
+                        booking/offer, choose a payment plan (e.g. on the Pricing &amp; Fees /
+                        Payment section), then print this document again.
+                    </t>
+                    <t t-call="sgc_payment_receipt.offer_plan"/>
+
+                    <t t-set="offer_fp" t-value="prop._report_floor_plan_data() if prop else {}"/>
+                    <t t-set="doc_word" t-value="'offer'"/>
+                    <t t-call="sgc_payment_receipt.offer_floorplan"/>
+
+                    <div class="terms" style="margin-top: 14px;">This is a computer-generated document. No signature required.</div>
+                </div>
+                <t t-call="sgc_report_standard.footer"/>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- ================================================================= property offer sheet (property.details) -->
+    <template id="sales_offer_property" inherit_id="sgc_offplan_rental_property_management.sales_offer_property_template">
+        <xpath expr="//t[@t-call='web.html_container']" position="before">
+            <t t-set="data_report_margin_top" t-value="8"/>
+            <t t-set="data_report_header_spacing" t-value="0"/>
+            <t t-set="data_report_dpi" t-value="96"/>
+        </xpath>
+        <xpath expr="//t[@t-foreach='docs']" position="replace">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="company" t-value="(o.company_id or env.company).sudo()"/>
+                <t t-set="fd" t-value="lambda d: d.strftime('%d %b %Y') if d else '-'"/>
+                <t t-set="mon" t-value="o.currency_id or company.currency_id"/>
+                <t t-set="prop_name" t-value="o.name or 'the property'"/>
+                <t t-set="desc" t-value="o._sgc_offer_description()"/>
+                <t t-set="loc_project" t-value="o.project_id"/>
+
+                <div class="article sgc-rcpt" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+                    <t t-call="sgc_payment_receipt.offer_style"/>
+                    <t t-set="ref" t-value="o.name or '-'"/>
+                    <t t-set="date_str" t-value="fd(datetime.date.today())"/>
+                    <t t-call="sgc_payment_receipt.offer_letterhead"/>
+
+                    <table style="margin-top: 10px;">
+                        <tr>
+                            <th class="bh" style="width: 49%;">Property<span class="ar" dir="rtl">بيانات العقار</span></th>
+                            <th style="width: 2%;"/>
+                            <th class="bh" style="width: 49%;">Unit Details</th>
+                        </tr>
+                        <tr>
+                            <td class="bb">
+                                <div style="font-size: 13px; line-height: 17px; font-weight: 700; margin-bottom: 3px;" t-out="o.name or '-'"/>
+                                <table class="kv">
+                                    <tr t-if="o.project_id"><td class="k">Project</td><td class="v" t-out="o.project_id.name"/></tr>
+                                    <t t-call="sgc_payment_receipt.offer_location_row"/>
+                                    <tr t-if="o.sub_project_id"><td class="k">Sub Project</td><td class="v" t-out="o.sub_project_id.name"/></tr>
+                                    <tr t-if="o.property_type"><td class="k">Type</td><td class="v"><span t-field="o.property_type"/></td></tr>
+                                    <tr t-if="o.city"><td class="k">City</td><td class="v" t-out="o.city"/></tr>
+                                </table>
+                            </td>
+                            <td/>
+                            <td class="bb">
+                                <table class="kv">
+                                    <tr t-if="o.bedrooms"><td class="k">Bedrooms</td><td class="v" t-out="o.bedrooms"/></tr>
+                                    <tr t-if="o.bathrooms"><td class="k">Bathrooms</td><td class="v" t-out="o.bathrooms"/></tr>
+                                    <t t-call="sgc_payment_receipt.offer_unit_rows"/>
+                                    <tr t-if="o.area and not (desc and desc['areas'])"><td class="k">Area</td><td class="v" t-out="'{:,.0f} sq ft'.format(o.area)"/></tr>
+                                    <tr t-if="o.rent_price"><td class="k">Rent Price</td><td class="v"><span t-out="o.rent_price" t-options="{'widget': 'monetary', 'display_currency': mon}"/></td></tr>
+                                    <tr t-if="o.state"><td class="k">Status</td><td class="v"><span t-field="o.state"/></td></tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <t t-set="price" t-value="o.sale_price"/>
+                    <t t-call="sgc_payment_receipt.offer_price"/>
+
+                    <t t-set="raw_description" t-value="o.description"/>
+                    <t t-call="sgc_payment_receipt.offer_description"/>
+
+                    <t t-set="fee_prop" t-value="o"/>
+                    <t t-call="sgc_payment_receipt.offer_fees"/>
+
+                    <t t-set="plan" t-value="o._report_property_payment_plan_lines()"/>
+                    <t t-set="basis" t-value="o.sale_price or 0.0"/>
+                    <t t-set="schedule_name" t-value="o.payment_schedule_id.name or 'selected on the property'"/>
+                    <t t-set="plan_note">
+                        <em>Indicative payment plan based on the selected payment schedule
+                        (<strong t-out="o.payment_schedule_id.name"/>).</em>
+                        The final row above absorbs the rounding residual so the plan always
+                        adds back to the Sale Price shown.
+                    </t>
+                    <t t-set="plan_empty">
+                        <strong>Payment plan not specified.</strong><br/>
+                        No payment plan has been selected for this property yet. Open the
+                        property's Pricing &amp; Fees page, enable the Payment Plan and choose
+                        a schedule, then print this document again.
+                    </t>
+                    <t t-call="sgc_payment_receipt.offer_plan"/>
+
+                    <t t-set="offer_fp" t-value="o._report_floor_plan_data()"/>
+                    <t t-set="doc_word" t-value="'offer sheet'"/>
+                    <t t-call="sgc_payment_receipt.offer_floorplan"/>
+
+                    <div class="terms" style="margin-top: 14px;">This is a computer-generated property offer sheet.</div>
+                </div>
+                <t t-call="sgc_report_standard.footer"/>
+            </t>
+        </xpath>
+    </template>
+</odoo>

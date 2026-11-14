@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The Google Maps link of the project, next to its coordinates (the Sales Offer prints it). -->
+    <record id="property_project_view_form_map_url" model="ir.ui.view">
+        <field name="name">property.project.form.map.url</field>
+        <field name="model">property.project</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.property_project_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='geo_latitude']" position="before">
+                <field name="map_url" placeholder="https://maps.app.goo.gl/..."/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

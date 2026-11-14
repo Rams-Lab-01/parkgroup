@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Pricing & Fees tab of the unit: titled blocks, and the Oqood fee next to the other two fees.
+         These are the figures the Sales Offer prints. -->
+    <record id="property_details_form_view_fees" model="ir.ui.view">
+        <field name="name">property.details.form.fees</field>
+        <field name="model">property.details</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.property_details_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='pricing']//field[@name='sale_price']/.." position="attributes">
+                <attribute name="string">Price</attribute>
+            </xpath>
+            <xpath expr="//page[@name='pricing']//field[@name='registration_fee_percentage']/.." position="attributes">
+                <attribute name="string">Fees (on top of the price)</attribute>
+            </xpath>
+            <!-- one generic label for the government fee, whatever the emirate calls it (DLD, Registration, RAK) -->
+            <xpath expr="//page[@name='pricing']//field[@name='registration_fee_percentage']" position="attributes">
+                <attribute name="string">DLD / Registration Fee %</attribute>
+            </xpath>
+            <xpath expr="//page[@name='pricing']//field[@name='registration_fee']" position="attributes">
+                <attribute name="string">DLD / Registration Fee</attribute>
+            </xpath>
+            <xpath expr="//page[@name='pricing']//field[@name='admin_fee']" position="after">
+                <field name="oqood_fee" widget="monetary"/>
+            </xpath>
+            <xpath expr="//page[@name='pricing']//field[@name='is_payment_plan']/.." position="attributes">
+                <attribute name="string">Payment Plan</attribute>
+            </xpath>
+            <xpath expr="//page[@name='pricing']//field[@name='is_maintenance_service']/.." position="attributes">
+                <attribute name="string">Services &amp; Total</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

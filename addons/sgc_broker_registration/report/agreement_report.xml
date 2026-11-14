@@ -51,20 +51,84 @@
         <field name="binding_type">report</field>
     </record>
 
-    <!-- Shared page frame: body + "Park Group LLC | <title>   Page x of y" footer. All styles inline on purpose,
-         so the PDF looks the same whether or not the PDF engine can reach the site stylesheet. -->
+    <!-- Shared page frame: Park Group branded header + body + navy footer band.
+         The styles are inline on purpose, so the PDF looks the same whether or not the PDF engine
+         can reach the site stylesheet. -->
     <template id="report_broker_layout">
+        <t t-set="company" t-value="doc.env.company.sudo()"/>
+        <t t-set="cp" t-value="company.partner_id"/>
+        <t t-set="brand_addr" t-value="', '.join([p for p in [cp.street, cp.street2, cp.city, cp.country_id.name] if p])"/>
+        <t t-set="brand_contact" t-value="' · '.join([p for p in [cp.phone, cp.email, cp.website] if p])"/>
+        <t t-set="brand_web" t-value="(company.website or '').replace('https://', '').replace('http://', '').rstrip('/')"/>
+
+        <!-- Park Group branded header: logo + company details, gold rule -->
+        <div class="sgc-brand" style="padding: 14px 18px 12px 18px; font-family: 'PRSans','Noto Sans','DejaVu Sans',Arial,sans-serif;">
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                    <td style="width: 58%; vertical-align: middle;">
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <tr>
+                                <td t-if="company.logo" style="width: 170px; padding-right: 14px;">
+                                    <img t-att-src="image_data_uri(company.logo)" alt="Logo" style="max-height: 58px; max-width: 160px; vertical-align: middle;"/>
+                                </td>
+                                <td style="vertical-align: middle;">
+                                    <div style="font-size: 14.5px; line-height: 18px; font-weight: 700; color: #0D2A48; text-transform: uppercase; letter-spacing: .7px;" t-out="company.name"/>
+                                    <div t-if="brand_addr" style="font-size: 9px; line-height: 13px; color: #6E7784; margin-top: 3px;" t-out="brand_addr"/>
+                                    <div t-if="brand_contact" style="font-size: 9px; line-height: 13px; color: #6E7784; margin-top: 3px;" t-out="brand_contact"/>
+                                    <div t-if="cp.vat" style="font-size: 9px; line-height: 13px; color: #6E7784; margin-top: 3px;">TRN: <t t-out="cp.vat"/></div>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                    <td style="width: 42%; text-align: right; vertical-align: middle;">
+                        <div style="font-size: 12.5px; line-height: 16px; font-weight: 700; color: #0D2A48; letter-spacing: 2px; text-transform: uppercase;" t-out="footer_title"/>
+                        <table style="margin-top: 8px; width: 68%; margin-left: auto; background: #FBF9F3; border: 1px solid #B4945C; border-collapse: collapse;">
+                            <tr>
+                                <td style="text-align: right; padding: 5px 4px 5px 12px; color: #8A6D2F; font-size: 8.5px; text-transform: uppercase; letter-spacing: .6px;">Reference</td>
+                                <td style="text-align: right; padding: 5px 12px 5px 4px; font-size: 10.5px; font-weight: 600; color: #1B2B3F;" t-out="doc.name"/>
+                            </tr>
+                            <tr>
+                                <td style="text-align: right; padding: 5px 4px 5px 12px; border-top: 1px solid #E7DCC4; color: #8A6D2F; font-size: 8.5px; text-transform: uppercase; letter-spacing: .6px;">Date</td>
+                                <td style="text-align: right; padding: 5px 12px 5px 4px; font-size: 10.5px; font-weight: 600; color: #1B2B3F;" t-out="doc.agreement_start.strftime('%d %b %Y') if doc.agreement_start else ''"/>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+            <div style="margin-top: 10px; height: 2px; background: #B4945C;"/>
+            <div style="margin-top: 1.5px; height: 1px; background: #0D2A48;"/>
+        </div>
+
         <div class="article" t-att-data-oe-model="doc._name" t-att-data-oe-id="doc.id"
              style="font-family: Helvetica, Arial, sans-serif; font-size: 14.5px; line-height: 1.45; color: #1f2430;">
             <t t-out="0"/>
         </div>
-        <div class="footer">
-            <table style="width: 100%; font-family: Helvetica, Arial, sans-serif; font-size: 10px; color: #7a7f8a;"><tr>
-                <td style="width: 9.5%;"/>
-                <td style="border-top: 1px solid #d5d8de; padding-top: 5px;">Park Group LLC &#160;|&#160; <t t-out="footer_title"/></td>
-                <td style="border-top: 1px solid #d5d8de; padding-top: 5px; text-align: right; white-space: nowrap;">Page <span class="page"/> of <span class="topage"/></td>
-                <td style="width: 9.5%;"/>
-            </tr></table>
+
+        <!-- navy footer band: company, contact, page n / N -->
+        <div class="footer" style="font-family: 'PRSans','Noto Sans','DejaVu Sans',Arial,sans-serif;">
+            <div style="height: 1.5px; background: #B4945C;"/>
+            <div style="background: #0D2A48; padding: 9px 18px 10px 18px;">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <tr>
+                        <td style="vertical-align: middle; width: 40%;">
+                            <div style="color: #FFFFFF; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px;" t-out="company.name"/>
+                            <div style="color: #C9D0DA; letter-spacing: .3px; margin-top: 2px;" t-out="brand_addr"/>
+                        </td>
+                        <td style="vertical-align: middle; text-align: center; width: 32%; color: #C9D0DA; letter-spacing: .3px;">
+                            <span style="color: #B4945C; font-weight: 700;">T</span> <span t-out="cp.phone or ''"/>
+                            <t t-if="cp.email"><span style="color: #B4945C; padding: 0 5px;">·</span><span t-out="cp.email"/></t>
+                            <t t-if="brand_web"><span style="color: #B4945C; padding: 0 5px;">·</span><span t-out="brand_web"/></t>
+                        </td>
+                        <td style="vertical-align: middle; text-align: right; width: 28%; white-space: nowrap;">
+                            <span style="color: #B4945C; text-transform: uppercase; letter-spacing: 1.2px;">Page</span>
+                            <span style="color: #FFFFFF; font-weight: 700; padding: 0 3px;"><span class="page"/></span>
+                            <span style="color: #B4945C;">/</span>
+                            <span style="color: #FFFFFF; font-weight: 700; padding: 0 3px;"><span class="topage"/></span>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+            <div style="height: 2.5px; background: #B4945C;"/>
         </div>
     </template>
 
@@ -261,12 +325,13 @@
         </t>
     </template>
 
-    <!-- Mirrors Park Group's issued "No Objection Certificate (NOC)" letter. The signature and company stamp are
-         deliberately not printed: the certificate is signed and stamped by hand before it is sent. -->
+    <!-- Mirrors Park Group's issued "No Objection Certificate (NOC)" letter, with the signature and the
+         company stamp that are printed on the issued certificate. -->
     <template id="report_broker_noc">
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="doc">
                 <t t-set="is_company" t-value="doc.applicant_type == 'company'"/>
+                <t t-set="company" t-value="doc.company_id.sudo()"/>
                 <t t-set="date_parts" t-value="doc._report_long_date()"/>
                 <t t-set="li" t-value="'margin: 0; padding-left: 9%; text-indent: -4.5%; font-size: 14.5px;'"/>
                 <div class="article" t-att-data-oe-model="doc._name" t-att-data-oe-id="doc.id"
@@ -277,7 +342,7 @@
                             <t t-out="date_parts[0]"/><sup t-out="date_parts[1]"/> <t t-out="date_parts[2]"/></p>
                         <p style="text-align: center; margin: 0 0 12px 0;">NO OBJECTION CERTIFICATE (NOC)</p>
                         <p style="margin: 0 0 6px 0;">TO WHOM IT MAY CONCERN,</p>
-                        <p style="margin: 0 0 10px 0;">This is to certify that PARK I N V PROPERTIES LLC, a registered
+                        <p style="margin: 0 0 10px 0;">This is to certify that <t t-out="company.name"/>, a registered
                             real estate developer in the United Arab Emirates, hereby issues this No Objection
                             Certificate (NOC) in favor of the following real estate
                             <t t-if="is_company">brokerage company</t><t t-else="">broker</t>:</p>
@@ -287,7 +352,7 @@
                         <p t-if="doc.trade_license_no" t-att-style="li">&#8226;&#160;&#160;&#160;&#160;&#160;&#160;Trade License No.: <t t-out="doc.trade_license_no"/></p>
                         <p t-if="doc.orn" t-att-style="li">&#8226;&#160;&#160;&#160;&#160;&#160;&#160;Rera No.: <t t-out="doc.orn"/></p>
                         <p t-if="doc.brn" t-att-style="li">&#8226;&#160;&#160;&#160;&#160;&#160;&#160;Broker No. (BRN): <t t-out="doc.brn"/></p>
-                        <p style="margin: 10px 0 10px 0;">Park I N V Properties LLC hereby authorizes the above-mentioned
+                        <p style="margin: 10px 0 10px 0;"><t t-out="company.name"/> hereby authorizes the above-mentioned
                             brokerage company to market, advertise, promote, and introduce prospective purchasers for
                             the real estate projects developed by Park Group, subject to the terms and conditions set
                             out below:</p>
@@ -303,20 +368,24 @@
                         <p t-att-style="li">3.&#160;&#160;&#160;&#160;&#160;The brokerage company shall not publish, distribute, or advertise any
                             project-related material without obtaining the necessary approvals and permits required
                             by the relevant authorities and the project owner/developer.</p>
-                        <p t-att-style="li">4.&#160;&#160;&#160;&#160;&#160;The brokerage company shall represent Park I N V Properties in a
+                        <p t-att-style="li">4.&#160;&#160;&#160;&#160;&#160;The brokerage company shall represent <t t-out="company.name"/> in a
                             professional, ethical, transparent, and lawful manner at all times.</p>
                         <p t-att-style="li">5.&#160;&#160;&#160;&#160;&#160;This NOC authorizes the brokerage company to promote the project(s) on
                             a non-exclusive basis and does not create any agency, partnership, employment, or
                             exclusive brokerage relationship between the parties.</p>
                         <p t-att-style="li">6.&#160;&#160;&#160;&#160;&#160;The brokerage company shall not make any representations, warranties,
-                            commitments, or guarantees on behalf of Park Properties unless expressly authorized in
+                            commitments, or guarantees on behalf of <t t-out="company.name"/> unless expressly authorized in
                             writing.</p>
                         <p style="margin: 10px 0 12px 0;">This No Objection Certificate is issued upon the request of the
-                            brokerage company and shall remain valid until revoked in writing by Park Properties or
+                            brokerage company and shall remain valid until revoked in writing by <t t-out="company.name"/> or
                             until the expiration of any applicable project authorization, whichever occurs first.</p>
                         <div style="page-break-inside: avoid;">
                             <p style="margin: 0;">Sincerely,</p>
-                            <div style="height: 78px; width: 34%; border-bottom: 1px solid #000;"/>
+                            <table style="border-collapse: collapse; margin-top: 4px;"><tr>
+                                <td style="vertical-align: bottom;"><img t-att-src="doc._report_image_uri('noc_signature.png')" alt="Signature" style="height: 44px; display: block;"/></td>
+                                <td style="padding-left: 12px; vertical-align: bottom;"><img t-att-src="doc._report_image_uri('noc_company_stamp.png')" alt="Company stamp" style="height: 64px; display: block;"/></td>
+                            </tr></table>
+                            <div style="height: 1px; width: 34%; border-bottom: 1px solid #000; margin-top: 2px;"/>
                             <p style="margin: 6px 0 4px 0;">Osama Jabbar</p>
                             <p style="margin: 0;">Head of BDM</p>
                         </div>

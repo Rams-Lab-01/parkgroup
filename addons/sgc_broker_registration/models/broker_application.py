@@ -439,8 +439,9 @@ class SgcBrokerApplication(models.Model):
 
     def _report_image_uri(self, filename):
         """Banner for the agreement / NOC PDFs, inlined so it does not depend on the report base URL."""
+        mime = 'image/png' if filename.lower().endswith('.png') else 'image/jpeg'
         with file_open('sgc_broker_registration/static/src/img/%s' % filename, 'rb') as f:
-            return 'data:image/jpeg;base64,%s' % base64.b64encode(f.read()).decode()
+            return 'data:%s;base64,%s' % (mime, base64.b64encode(f.read()).decode())
 
     def _report_long_date(self):
         """(day, ordinal suffix, 'Month YYYY') of the agreement start (today until approval), e.g. 6 / th / November 2026."""
