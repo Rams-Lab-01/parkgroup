@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Every statement: standard layout (footer band) and the sub-line under the title. -->
+    <template id="report_agedpartnerbalance" inherit_id="accounting_pdf_reports.report_agedpartnerbalance">
+        <xpath expr="//t[@t-call='web.internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <xpath expr="//h2" position="after"><t t-call="sgc_report_standard.subtitle"/></xpath>
+    </template>
+
+    <template id="report_cash_flow" inherit_id="accounting_pdf_reports.report_cash_flow">
+        <xpath expr="//t[@t-call='web.internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <xpath expr="//h2" position="after"><t t-call="sgc_report_standard.subtitle"/></xpath>
+    </template>
+
+    <template id="report_financial" inherit_id="accounting_pdf_reports.report_financial">
+        <xpath expr="//t[@t-call='web.internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <xpath expr="//h2" position="after"><t t-call="sgc_report_standard.subtitle"/></xpath>
+        <xpath expr="(//tr[@t-foreach='get_account_lines'])[1]" position="attributes">
+            <attribute name="t-att-class">'o_sgc_grp' if int(a.get('level', 0)) &lt;= 3 else None</attribute>
+        </xpath>
+        <xpath expr="(//tr[@t-foreach='get_account_lines'])[2]" position="attributes">
+            <attribute name="t-att-class">'o_sgc_grp' if int(a.get('level', 0)) &lt;= 3 else None</attribute>
+        </xpath>
+        <xpath expr="(//tr[@t-foreach='get_account_lines'])[3]" position="attributes">
+            <attribute name="t-att-class">'o_sgc_grp' if int(a.get('level', 0)) &lt;= 3 else None</attribute>
+        </xpath>
+    </template>
+
+    <template id="report_general_ledger" inherit_id="accounting_pdf_reports.report_general_ledger">
+        <xpath expr="//t[@t-call='web.internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <xpath expr="//h2" position="after"><t t-call="sgc_report_standard.subtitle"/></xpath>
+    </template>
+
+    <template id="report_journal" inherit_id="accounting_pdf_reports.report_journal">
+        <xpath expr="//t[@t-call='web.internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <xpath expr="//h2" position="after"><t t-call="sgc_report_standard.subtitle"/></xpath>
+    </template>
+
+    <template id="report_partnerledger" inherit_id="accounting_pdf_reports.report_partnerledger">
+        <xpath expr="//t[@t-call='web.internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <xpath expr="//h2" position="after"><t t-call="sgc_report_standard.subtitle"/></xpath>
+    </template>
+
+    <template id="report_tax" inherit_id="accounting_pdf_reports.report_tax">
+        <xpath expr="//t[@t-call='web.internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <xpath expr="//h2" position="after"><t t-call="sgc_report_standard.subtitle"/></xpath>
+    </template>
+
+    <template id="report_trialbalance" inherit_id="accounting_pdf_reports.report_trialbalance">
+        <xpath expr="//t[@t-call='web.internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <xpath expr="//h2" position="after"><t t-call="sgc_report_standard.subtitle"/></xpath>
+    </template>
+
+    <template id="report_bankbook" inherit_id="om_account_daily_reports.report_bankbook">
+        <xpath expr="//t[@t-call='web.internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <xpath expr="//h2" position="after"><t t-call="sgc_report_standard.subtitle"/></xpath>
+    </template>
+
+    <template id="report_cashbook" inherit_id="om_account_daily_reports.report_cashbook">
+        <xpath expr="//t[@t-call='web.internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <xpath expr="//h2" position="after"><t t-call="sgc_report_standard.subtitle"/></xpath>
+    </template>
+
+    <template id="report_daybook" inherit_id="om_account_daily_reports.report_daybook">
+        <xpath expr="//t[@t-call='web.internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <xpath expr="//h2" position="after"><t t-call="sgc_report_standard.subtitle"/></xpath>
+    </template>
+
+</odoo>

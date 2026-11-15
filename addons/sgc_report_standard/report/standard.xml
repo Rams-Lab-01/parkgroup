@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Design tokens = the Annual Report: navy #0D2A48, gold #B4945C, text #1B2B3F, grey #7E8895,
+         tint #E9EEF4 / #F1F5F8, rule #E2E6EB; Noto Sans body (PRSans), Caladea figures (PRSerif).
+         Sizes are px at the statements' 110 dpi (data_report_dpi), i.e. 12px is about 8pt. -->
+
+    <!-- The statements carry the Park Group letterhead (sgc_brand) in the page header, so the paperformat
+         has to give it room: wkhtmltopdf gives the header margin_top - header_spacing (about 38 mm for the
+         letterhead). Smart shrinking stays on so wide tables (General Ledger, Partner Ledger) still fit. -->
+    <record id="accounting_pdf_reports.paperformat_om_report" model="report.paperformat">
+        <field name="margin_top">46</field>
+        <field name="margin_bottom">18</field>
+        <field name="margin_left">10</field>
+        <field name="margin_right">10</field>
+        <field name="header_spacing">8</field>
+        <field name="disable_shrinking" eval="False"/>
+    </record>
+
+    <!-- Same footer band as the Annual Report: company, location, page n / N. -->
+    <template id="footer">
+        <div class="footer"
+             style="background: #0D2A48; color: #ffffff; padding: 6px 14px; font-size: 11px; line-height: 16px; font-family: 'PRSans', 'Noto Sans', 'DejaVu Sans', sans-serif;">
+            <style t-out="res_company._sgc_font_css()"/>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                    <td style="border: 0; padding: 0; color: #ffffff; text-align: left; font-weight: 600; letter-spacing: 1px; text-transform: uppercase;">
+                        <t t-out="company.name"/>
+                        <span style="font-weight: 400; letter-spacing: 0; text-transform: none;">
+                            <t t-set="loc" t-value="[p for p in [company.partner_id.city, company.partner_id.country_id.name] if p]"/>
+                            <t t-if="loc"> &#183; <t t-out="', '.join(loc)"/></t>
+                        </span>
+                    </td>
+                    <td style="border: 0; padding: 0; width: 70px; color: #ffffff; text-align: right; font-weight: 600;">
+                        <span class="page"/> / <span class="topage"/>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </template>
+
+    <!-- Line under the page title, as on every Annual Report page. -->
+    <template id="subtitle">
+        <div class="o_sgc_sub">
+            <t t-out="res_company.name"/> &#183; Amounts in <t t-out="res_company.currency_id.name"/>
+        </div>
+    </template>
+
+    <template id="report_style" inherit_id="accounting_pdf_reports.report_style">
+        <xpath expr="//style" position="replace">
+            <style t-out="res_company._sgc_font_css()"/>
+            <style>
+                .o_om_report { font-family: 'PRSans', 'Noto Sans', 'DejaVu Sans', sans-serif; color: #1B2B3F; font-size: 12px; }
+
+                /* title block: wide-tracked caps, gold rule, grey sub-line */
+                .o_om_report h2 { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: 8px; text-transform: uppercase;
+                                  color: #0D2A48; margin: 0; padding-bottom: 8px; border-bottom: 2px solid #B4945C; }
+                .o_om_report h3 { font-size: 16px; font-weight: 700; color: #0D2A48; margin: 18px 0 8px 0; }
+                .o_om_report h4 { font-size: 14px; font-weight: 700; color: #0D2A48; margin: 14px 0 6px 0; }
+                .o_om_report .o_sgc_sub { font-size: 14px; color: #7E8895; margin: 8px 0 14px 0; }
+
+                /* parameters block (period / target moves / journals) */
+                .o_om_report #informations, .o_om_report .o_om_info { font-size: 12px; margin: 0 0 12px 0; }
+                .o_om_report #informations strong, .o_om_report .o_om_info strong {
+                    display: block; font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: #7E8895; }
+
+                /* tables: navy head, hairline rows, tinted group rows, gold rule over totals */
+                .o_om_report table { width: 100%; border-collapse: collapse; font-size: 12px; }
+                .o_om_report table th, .o_om_report table td {
+                    border: 0 !important; border-bottom: 1px solid #E2E6EB !important; padding: 4px 6px; vertical-align: top; }
+                .o_om_report table thead th {
+                    background: #0D2A48 !important; color: #ffffff !important; border-bottom: 0 !important;
+                    font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+                    padding: 7px 6px; white-space: nowrap; vertical-align: middle; }
+                .o_om_report table tbody tr:nth-child(even) td { background-color: #F1F5F8; }
+                .o_om_report table th.text-end, .o_om_report table td.text-end { white-space: nowrap; }
+                .o_om_report table tbody tr.o_sgc_grp td { background-color: #E9EEF4 !important; color: #0D2A48; font-weight: 700; }
+                .o_om_report table tbody tr.o_om_total td {
+                    border-top: 2px solid #B4945C !important; border-bottom: 0 !important; font-weight: 700; color: #0D2A48;
+                    background-color: transparent !important; }
+                .o_om_report table tbody tr.o_om_total + tr.o_om_total td { border-top: 0 !important; }
+                .o_om_report .o_om_date, .o_om_report td.o_om_date { white-space: nowrap; }
+                /* the face stops at 700; strong/b inside a bold cell would be 'bolder' = 900 and get faux-bolded (smeared) */
+                .o_om_report strong, .o_om_report b { font-weight: 700; }
+                .o_om_report .text-muted { color: #7E8895 !important; }
+            </style>
+        </xpath>
+    </template>
+</odoo>

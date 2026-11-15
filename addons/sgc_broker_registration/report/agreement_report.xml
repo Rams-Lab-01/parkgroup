@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Full-bleed pages: the banners are part of the page body, only the footer uses the page margin. -->
+    <!-- The broker agreement and the NOC are Park Group letters: they carry the branded letterhead
+         (sgc_brand) in the page header and the navy footer band, both of which repeat on every page.
+         The header band needs room in the paperformat: margin_top - header_spacing is the height
+         wkhtmltopdf gives it (about 38 mm for the letterhead). -->
     <record id="paperformat_broker_documents" model="report.paperformat">
         <field name="name">A4 - broker agreement / NOC</field>
         <field name="format">A4</field>
         <field name="orientation">Portrait</field>
-        <field name="margin_top">0</field>
+        <field name="margin_top">52</field>
         <field name="margin_bottom">18</field>
         <field name="margin_left">0</field>
         <field name="margin_right">0</field>
         <field name="header_line" eval="False"/>
-        <field name="header_spacing">0</field>
+        <field name="header_spacing">8</field>
         <field name="dpi">90</field>
     </record>
 
@@ -18,12 +21,12 @@
         <field name="name">A4 - broker NOC</field>
         <field name="format">A4</field>
         <field name="orientation">Portrait</field>
-        <field name="margin_top">0</field>
+        <field name="margin_top">52</field>
         <field name="margin_bottom">30</field>
         <field name="margin_left">0</field>
         <field name="margin_right">0</field>
         <field name="header_line" eval="False"/>
-        <field name="header_spacing">0</field>
+        <field name="header_spacing">8</field>
         <field name="dpi">90</field>
     </record>
 
@@ -50,124 +53,53 @@
         <field name="binding_model_id" ref="model_sgc_broker_application"/>
         <field name="binding_type">report</field>
     </record>
-
-    <!-- Shared page frame: Park Group branded header + body + navy footer band.
-         The styles are inline on purpose, so the PDF looks the same whether or not the PDF engine
-         can reach the site stylesheet. -->
+    <!-- Page frame of the agreement body. -->
     <template id="report_broker_layout">
-        <t t-set="company" t-value="doc.env.company.sudo()"/>
-        <t t-set="cp" t-value="company.partner_id"/>
-        <t t-set="brand_addr" t-value="', '.join([p for p in [cp.street, cp.street2, cp.city, cp.country_id.name] if p])"/>
-        <t t-set="brand_contact" t-value="' · '.join([p for p in [cp.phone, cp.email, cp.website] if p])"/>
-        <t t-set="brand_web" t-value="(company.website or '').replace('https://', '').replace('http://', '').rstrip('/')"/>
-
-        <!-- Park Group branded header: logo + company details, gold rule -->
-        <div class="sgc-brand" style="padding: 14px 18px 12px 18px; font-family: 'PRSans','Noto Sans','DejaVu Sans',Arial,sans-serif;">
-            <table style="width: 100%; border-collapse: collapse;">
-                <tr>
-                    <td style="width: 58%; vertical-align: middle;">
-                        <table style="width: 100%; border-collapse: collapse;">
-                            <tr>
-                                <td t-if="company.logo" style="width: 170px; padding-right: 14px;">
-                                    <img t-att-src="image_data_uri(company.logo)" alt="Logo" style="max-height: 58px; max-width: 160px; vertical-align: middle;"/>
-                                </td>
-                                <td style="vertical-align: middle;">
-                                    <div style="font-size: 14.5px; line-height: 18px; font-weight: 700; color: #0D2A48; text-transform: uppercase; letter-spacing: .7px;" t-out="company.name"/>
-                                    <div t-if="brand_addr" style="font-size: 9px; line-height: 13px; color: #6E7784; margin-top: 3px;" t-out="brand_addr"/>
-                                    <div t-if="brand_contact" style="font-size: 9px; line-height: 13px; color: #6E7784; margin-top: 3px;" t-out="brand_contact"/>
-                                    <div t-if="cp.vat" style="font-size: 9px; line-height: 13px; color: #6E7784; margin-top: 3px;">TRN: <t t-out="cp.vat"/></div>
-                                </td>
-                            </tr>
-                        </table>
-                    </td>
-                    <td style="width: 42%; text-align: right; vertical-align: middle;">
-                        <div style="font-size: 12.5px; line-height: 16px; font-weight: 700; color: #0D2A48; letter-spacing: 2px; text-transform: uppercase;" t-out="footer_title"/>
-                        <table style="margin-top: 8px; width: 68%; margin-left: auto; background: #FBF9F3; border: 1px solid #B4945C; border-collapse: collapse;">
-                            <tr>
-                                <td style="text-align: right; padding: 5px 4px 5px 12px; color: #8A6D2F; font-size: 8.5px; text-transform: uppercase; letter-spacing: .6px;">Reference</td>
-                                <td style="text-align: right; padding: 5px 12px 5px 4px; font-size: 10.5px; font-weight: 600; color: #1B2B3F;" t-out="doc.name"/>
-                            </tr>
-                            <tr>
-                                <td style="text-align: right; padding: 5px 4px 5px 12px; border-top: 1px solid #E7DCC4; color: #8A6D2F; font-size: 8.5px; text-transform: uppercase; letter-spacing: .6px;">Date</td>
-                                <td style="text-align: right; padding: 5px 12px 5px 4px; font-size: 10.5px; font-weight: 600; color: #1B2B3F;" t-out="doc.agreement_start.strftime('%d %b %Y') if doc.agreement_start else ''"/>
-                            </tr>
-                        </table>
-                    </td>
-                </tr>
-            </table>
-            <div style="margin-top: 10px; height: 2px; background: #B4945C;"/>
-            <div style="margin-top: 1.5px; height: 1px; background: #0D2A48;"/>
-        </div>
-
-        <div class="article" t-att-data-oe-model="doc._name" t-att-data-oe-id="doc.id"
-             style="font-family: Helvetica, Arial, sans-serif; font-size: 14.5px; line-height: 1.45; color: #1f2430;">
+        <div style="font-family: Helvetica, Arial, sans-serif; font-size: 14.5px; line-height: 1.45; color: #1f2430;">
             <t t-out="0"/>
         </div>
-
-        <!-- navy footer band: company, contact, page n / N -->
-        <div class="footer" style="font-family: 'PRSans','Noto Sans','DejaVu Sans',Arial,sans-serif;">
-            <div style="height: 1.5px; background: #B4945C;"/>
-            <div style="background: #0D2A48; padding: 9px 18px 10px 18px;">
-                <table style="width: 100%; border-collapse: collapse;">
-                    <tr>
-                        <td style="vertical-align: middle; width: 40%;">
-                            <div style="color: #FFFFFF; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px;" t-out="company.name"/>
-                            <div style="color: #C9D0DA; letter-spacing: .3px; margin-top: 2px;" t-out="brand_addr"/>
-                        </td>
-                        <td style="vertical-align: middle; text-align: center; width: 32%; color: #C9D0DA; letter-spacing: .3px;">
-                            <span style="color: #B4945C; font-weight: 700;">T</span> <span t-out="cp.phone or ''"/>
-                            <t t-if="cp.email"><span style="color: #B4945C; padding: 0 5px;">·</span><span t-out="cp.email"/></t>
-                            <t t-if="brand_web"><span style="color: #B4945C; padding: 0 5px;">·</span><span t-out="brand_web"/></t>
-                        </td>
-                        <td style="vertical-align: middle; text-align: right; width: 28%; white-space: nowrap;">
-                            <span style="color: #B4945C; text-transform: uppercase; letter-spacing: 1.2px;">Page</span>
-                            <span style="color: #FFFFFF; font-weight: 700; padding: 0 3px;"><span class="page"/></span>
-                            <span style="color: #B4945C;">/</span>
-                            <span style="color: #FFFFFF; font-weight: 700; padding: 0 3px;"><span class="topage"/></span>
-                        </td>
-                    </tr>
-                </table>
-            </div>
-            <div style="height: 2.5px; background: #B4945C;"/>
-        </div>
+    
     </template>
 
-    <!-- Signature block of the MOU: label column, bold value or a line to sign on. -->
+    <!-- Signature blocks: Park Group signs and stamps, the broker signs on the portal. -->
     <template id="report_broker_signatures">
         <t t-set="lbl" t-value="'color: #203068; padding: 9px 8px 9px 0; width: 27%; white-space: nowrap;'"/>
         <t t-set="line" t-value="'border-bottom: 1px solid #8a8fa0;'"/>
+        <t t-set="bsig_att" t-value="doc.env['ir.attachment'].search([('res_model','=','sgc.broker.application'),('res_id','=',doc.id),('name','=','broker_signature.png')], limit=1)"/>
+        <t t-set="signed_doc" t-value="doc.env['sgc.broker.application.document'].search([('application_id','=',doc.id),('type_id.code','=','signed_agreement')], order='create_date desc', limit=1)"/>
+        <t t-set="pg_date" t-value="((doc.reviewed_at or doc.write_date).strftime('%d/%m/%Y') if (doc.reviewed_at or doc.write_date) else False) if doc.state == 'approved' else False"/>
+        <t t-set="broker_date" t-value="signed_doc.create_date.strftime('%d/%m/%Y') if signed_doc else False"/>
         <table style="width: 100%; margin-top: 18px; page-break-inside: avoid;"><tr>
             <td style="width: 47%; vertical-align: top;">
                 <div style="font-size: 16px; font-weight: bold; margin-bottom: 34px;" t-out="left_title"/>
                 <table style="width: 100%;">
-                    <tr><td t-att-style="lbl">Signature:</td><td><div t-att-style="line">&#160;</div></td></tr>
+                    <tr><td t-att-style="lbl">Signature:</td><td><table style="border-collapse: collapse;"><tr><td style="vertical-align: bottom;"><img t-att-src="doc._report_image_uri('pg_signature.png')" style="height: 38px; display: block;"/></td><td style="padding-left: 10px; vertical-align: bottom;"><img t-att-src="doc._report_image_uri('company_stamp.png')" style="height: 52px; display: block;"/></td></tr></table></td></tr>
                     <tr><td t-att-style="lbl">Name:</td><td><strong>Osama Jabbar</strong></td></tr>
                     <tr><td t-att-style="lbl">Designation:</td><td><strong>Head of BDM</strong></td></tr>
-                    <tr><td t-att-style="lbl">Date:</td><td><div t-att-style="line">&#160;</div></td></tr>
+                    <tr><td t-att-style="lbl">Date:</td><td><t t-if="pg_date"><span style="font-weight: bold;" t-out="pg_date"/></t><t t-else=""><div t-att-style="line"> </div></t></td></tr>
                 </table>
             </td>
             <td style="width: 6%;"/>
             <td style="width: 47%; vertical-align: top;">
                 <div style="font-size: 16px; font-weight: bold; margin-bottom: 34px;" t-out="right_title"/>
                 <table style="width: 100%;">
-                    <tr><td t-att-style="lbl">Signature:</td><td><div t-att-style="line">&#160;</div></td></tr>
+                    <tr><td t-att-style="lbl">Signature:</td><td><t t-if="bsig_att"><img t-att-src="'data:image/png;base64,%s' % bsig_att.datas.decode()" style="height: 42px; display: inline-block; vertical-align: bottom;"/></t><t t-else=""><div t-att-style="line"> </div></t></td></tr>
                     <tr><td t-att-style="lbl">Name:</td><td><strong t-out="doc.signatory_name or doc.declared_name or doc.full_name or ''"/></td></tr>
                     <tr><td t-att-style="lbl">Designation:</td><td><strong t-out="doc.signatory_title or ''"/></td></tr>
-                    <tr><td t-att-style="lbl">Date:</td><td><div t-att-style="line">&#160;</div></td></tr>
+                    <tr><td t-att-style="lbl">Date:</td><td><t t-if="broker_date"><span style="font-weight: bold;" t-out="broker_date"/></t><t t-else=""><div t-att-style="line"> </div></t></td></tr>
                 </table>
             </td>
         </tr></table>
+    
     </template>
 
-    <!-- Mirrors Park Group's "Real Estate Brokerage Collaboration Agreement" (MOU) page for page. -->
+    <!-- The agreement itself, page for page. -->
     <template id="report_broker_agreement_document">
         <t t-set="is_company" t-value="doc.applicant_type == 'company'"/>
         <t t-set="broker_name" t-value="doc.company_name if is_company else doc.full_name"/>
-        <t t-set="agreement_date"
-           t-value="doc.agreement_start.strftime('%d %B %Y') if doc.agreement_start else time.strftime('%d %B %Y')"/>
+        <t t-set="agreement_date" t-value="doc.agreement_start.strftime('%d %B %Y') if doc.agreement_start else time.strftime('%d %B %Y')"/>
         <t t-set="address" t-value="', '.join(filter(None, [doc.street, doc.city, doc.po_box and 'P.O. Box %s' % doc.po_box]))"/>
-        <t t-set="small_banner" t-value="doc._report_image_uri('mou_banner_small.jpg')"/>
-        <t t-set="pad" t-value="'padding: 0 9.5%;'"/>
+                <t t-set="pad" t-value="'padding: 0 9.5%;'"/>
         <t t-set="h" t-value="'color: #203068; font-size: 16px; font-weight: bold; border-top: 1px solid #d5d8de; padding-top: 12px; margin: 16px 0 6px 0;'"/>
         <t t-set="p" t-value="'margin: 0 0 8px 0;'"/>
         <t t-set="li" t-value="'margin: 0 0 4px 0; padding-left: 20px; text-indent: -20px;'"/>
@@ -175,8 +107,7 @@
         <t t-call="sgc_broker_registration.report_broker_layout">
 
             <!-- page 1 -->
-            <img t-att-src="doc._report_image_uri('mou_banner_large.jpg')" alt="PARK Group" style="width: 100%; display: block;"/>
-            <div t-att-style="pad">
+                        <div t-att-style="pad">
                 <div style="text-align: center; color: #203068; font-size: 27px; font-weight: bold; margin: 30px 0 8px 0;">Real Estate Brokerage Collaboration Agreement</div>
                 <div style="width: 18%; margin: 0 auto 22px auto; border-top: 2px solid #203068;"/>
 
@@ -224,8 +155,7 @@
 
             <!-- page 2 -->
             <div style="page-break-before: always;">
-                <img t-att-src="small_banner" alt="PARK Group" style="width: 100%; display: block; margin-bottom: 14px;"/>
-                <div t-att-style="pad">
+                                <div t-att-style="pad">
                     <div t-att-style="h">4. Obligations of the Broker</div>
                     <p t-att-style="p">The Broker agrees to:</p>
                     <p t-att-style="li">a. Comply with all regulations of RERA/ ARRA, DLD/ ARRA, and any other
@@ -268,8 +198,7 @@
 
             <!-- page 3 -->
             <div style="page-break-before: always;">
-                <img t-att-src="small_banner" alt="PARK Group" style="width: 100%; display: block; margin-bottom: 14px;"/>
-                <div t-att-style="pad">
+                                <div t-att-style="pad">
                     <div t-att-style="h">10. Entire Understanding</div>
                     <p t-att-style="p">This MOU constitutes the entire understanding between the Parties and
                         supersedes all prior agreements, negotiations, or communications, whether written or oral.</p>
@@ -288,8 +217,7 @@
 
             <!-- page 4 -->
             <div style="page-break-before: always;">
-                <img t-att-src="small_banner" alt="PARK Group" style="width: 100%; display: block; margin-bottom: 26px;"/>
-                <div t-att-style="pad">
+                                <div t-att-style="pad">
                     <div style="font-size: 17px; font-weight: bold;">ANNEXURE C</div>
                     <div style="text-align: center; color: #203068; font-size: 26px; font-weight: bold; margin: 22px 8% 30px 8%;">Al Warsan 4 - Park Residency Commission Structure</div>
                     <t t-set="th" t-value="'border: 1px solid #b9bdc7; background: #e9ecef; padding: 9px 10px; text-align: left;'"/>
@@ -315,18 +243,19 @@
                 </div>
             </div>
         </t>
+    
     </template>
 
     <template id="report_broker_agreement">
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="doc">
-                <t t-call="sgc_broker_registration.report_broker_agreement_document"/>
+                <t t-call="sgc_brand.layout"><t t-call="sgc_broker_registration.report_broker_agreement_document"/></t>
             </t>
         </t>
+    
     </template>
 
-    <!-- Mirrors Park Group's issued "No Objection Certificate (NOC)" letter, with the signature and the
-         company stamp that are printed on the issued certificate. -->
+    <!-- The No Objection Certificate: company name from the record, signature and stamp. -->
     <template id="report_broker_noc">
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="doc">
@@ -334,10 +263,8 @@
                 <t t-set="company" t-value="doc.company_id.sudo()"/>
                 <t t-set="date_parts" t-value="doc._report_long_date()"/>
                 <t t-set="li" t-value="'margin: 0; padding-left: 9%; text-indent: -4.5%; font-size: 14.5px;'"/>
-                <div class="article" t-att-data-oe-model="doc._name" t-att-data-oe-id="doc.id"
-                     style="font-family: Helvetica, Arial, sans-serif; font-size: 15.5px; line-height: 1.22; color: #000;">
-                    <img t-att-src="doc._report_image_uri('noc_banner.jpg')" alt="PARK Group" style="width: 100%; display: block;"/>
-                    <div style="padding: 0 10.8%;">
+                <t t-call="sgc_brand.layout"><div t-att-data-oe-model="doc._name" t-att-data-oe-id="doc.id" style="font-family: Helvetica, Arial, sans-serif; font-size: 15.5px; line-height: 1.22; color: #000;">
+                                        <div style="padding: 0 10.8%;">
                         <p style="font-family: Helvetica, Arial, sans-serif; margin: 18px 0 22px 0;">Date:
                             <t t-out="date_parts[0]"/><sup t-out="date_parts[1]"/> <t t-out="date_parts[2]"/></p>
                         <p style="text-align: center; margin: 0 0 12px 0;">NO OBJECTION CERTIFICATE (NOC)</p>
@@ -347,33 +274,33 @@
                             Certificate (NOC) in favor of the following real estate
                             <t t-if="is_company">brokerage company</t><t t-else="">broker</t>:</p>
                         <p style="margin: 0 0 2px 0;">Brokerage Details:</p>
-                        <p t-att-style="li">&#8226;&#160;&#160;&#160;&#160;&#160;&#160;<t t-if="is_company">Company Name</t><t t-else="">Name</t>:
+                        <p t-att-style="li">•      <t t-if="is_company">Company Name</t><t t-else="">Name</t>:
                             <t t-out="doc.company_name if is_company else doc.full_name"/></p>
-                        <p t-if="doc.trade_license_no" t-att-style="li">&#8226;&#160;&#160;&#160;&#160;&#160;&#160;Trade License No.: <t t-out="doc.trade_license_no"/></p>
-                        <p t-if="doc.orn" t-att-style="li">&#8226;&#160;&#160;&#160;&#160;&#160;&#160;Rera No.: <t t-out="doc.orn"/></p>
-                        <p t-if="doc.brn" t-att-style="li">&#8226;&#160;&#160;&#160;&#160;&#160;&#160;Broker No. (BRN): <t t-out="doc.brn"/></p>
+                        <p t-if="doc.trade_license_no" t-att-style="li">•      Trade License No.: <t t-out="doc.trade_license_no"/></p>
+                        <p t-if="doc.orn" t-att-style="li">•      Rera No.: <t t-out="doc.orn"/></p>
+                        <p t-if="doc.brn" t-att-style="li">•      Broker No. (BRN): <t t-out="doc.brn"/></p>
                         <p style="margin: 10px 0 10px 0;"><t t-out="company.name"/> hereby authorizes the above-mentioned
                             brokerage company to market, advertise, promote, and introduce prospective purchasers for
                             the real estate projects developed by Park Group, subject to the terms and conditions set
                             out below:</p>
                         <p style="margin: 0 0 8px 0;"><strong>Terms and Conditions:</strong></p>
-                        <p t-att-style="li">1.&#160;&#160;&#160;&#160;&#160;The brokerage company shall maintain a valid Trade License and all
+                        <p t-att-style="li">1.     The brokerage company shall maintain a valid Trade License and all
                             required approvals, permits, and registrations issued by the competent authorities in the
                             United Arab Emirates, including the Real Estate Regulatory Agency (RERA), where
                             applicable.</p>
-                        <p t-att-style="li">2.&#160;&#160;&#160;&#160;&#160;All marketing, advertising, and promotional activities shall strictly
+                        <p t-att-style="li">2.     All marketing, advertising, and promotional activities shall strictly
                             comply with the applicable laws, regulations, directives, and guidelines issued by the
                             Dubai Land Department (DLD), RERA, Ajman Real Estate Regulatory Authority (ARRA), and any
                             other relevant governmental authority.</p>
-                        <p t-att-style="li">3.&#160;&#160;&#160;&#160;&#160;The brokerage company shall not publish, distribute, or advertise any
+                        <p t-att-style="li">3.     The brokerage company shall not publish, distribute, or advertise any
                             project-related material without obtaining the necessary approvals and permits required
                             by the relevant authorities and the project owner/developer.</p>
-                        <p t-att-style="li">4.&#160;&#160;&#160;&#160;&#160;The brokerage company shall represent <t t-out="company.name"/> in a
+                        <p t-att-style="li">4.     The brokerage company shall represent <t t-out="company.name"/> in a
                             professional, ethical, transparent, and lawful manner at all times.</p>
-                        <p t-att-style="li">5.&#160;&#160;&#160;&#160;&#160;This NOC authorizes the brokerage company to promote the project(s) on
+                        <p t-att-style="li">5.     This NOC authorizes the brokerage company to promote the project(s) on
                             a non-exclusive basis and does not create any agency, partnership, employment, or
                             exclusive brokerage relationship between the parties.</p>
-                        <p t-att-style="li">6.&#160;&#160;&#160;&#160;&#160;The brokerage company shall not make any representations, warranties,
+                        <p t-att-style="li">6.     The brokerage company shall not make any representations, warranties,
                             commitments, or guarantees on behalf of <t t-out="company.name"/> unless expressly authorized in
                             writing.</p>
                         <p style="margin: 10px 0 12px 0;">This No Objection Certificate is issued upon the request of the
@@ -381,33 +308,21 @@
                             until the expiration of any applicable project authorization, whichever occurs first.</p>
                         <div style="page-break-inside: avoid;">
                             <p style="margin: 0;">Sincerely,</p>
-                            <table style="border-collapse: collapse; margin-top: 4px;"><tr>
-                                <td style="vertical-align: bottom;"><img t-att-src="doc._report_image_uri('noc_signature.png')" alt="Signature" style="height: 44px; display: block;"/></td>
-                                <td style="padding-left: 12px; vertical-align: bottom;"><img t-att-src="doc._report_image_uri('noc_company_stamp.png')" alt="Company stamp" style="height: 64px; display: block;"/></td>
-                            </tr></table>
-                            <div style="height: 1px; width: 34%; border-bottom: 1px solid #000; margin-top: 2px;"/>
+                            <table style="border-collapse: collapse; margin-top: 4px;"><tr><td style="vertical-align: bottom;"><img t-att-src="doc._report_image_uri('pg_signature.png')" style="height: 44px; display: block;"/></td><td style="padding-left: 12px; vertical-align: bottom;"><img t-att-src="doc._report_image_uri('company_stamp.png')" style="height: 64px; display: block;"/></td></tr></table><div style="height: 1px; width: 34%; border-bottom: 1px solid #000; margin-top: 2px;"/>
                             <p style="margin: 6px 0 4px 0;">Osama Jabbar</p>
                             <p style="margin: 0;">Head of BDM</p>
                         </div>
                     </div>
                 </div>
-                <div class="footer">
-                    <div style="padding: 0 6%; font-family: Helvetica, Arial, sans-serif; font-size: 12px; color: #8a8a8a;">
-                        <div style="font-size: 14px; font-weight: bold; color: #000; margin-bottom: 8px;">Park Group</div>
-                        <div style="margin-bottom: 8px;">Office M05A, Gulf Towers Umm Hurair 2, Dubai, United Arab Emirates</div>
-                        <table style="width: 100%; color: #333;"><tr>
-                            <td style="width: 21%;">Tel: 043550019</td>
-                            <td>Email: <span style="color: #0b57d0; text-decoration: underline;">brokers@parkgroup.ae</span></td>
-                            <td style="text-align: right; font-weight: bold; color: #0b57d0;">parkgroup.ae</td>
-                        </tr></table>
-                    </div>
-                </div>
+                
+                </t>
             </t>
         </t>
+    
     </template>
 
     <!-- Internal hand-off: on approval both documents go to the coordinator, who sends them to the broker. -->
-    <record id="mail_template_approved_internal" model="mail.template">
+<record id="mail_template_approved_internal" model="mail.template">
         <field name="name">Broker registration: approved - agreement and NOC for sending</field>
         <field name="model_id" ref="model_sgc_broker_application"/>
         <field name="subject">Broker approved: {{ object.name }} - {{ object.company_name or object.full_name }} - agreement and NOC for sending</field>

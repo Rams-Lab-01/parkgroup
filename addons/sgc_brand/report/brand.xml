@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The Park Group print standard. One owner for the letterhead, the footer band and the
+         colour / type tokens, so every printable document (broker agreement and NOC, accounting
+         statements, sales offer, payment receipt) looks the same. -->
+    <!-- Park Group print tokens: fonts (PRSans / PRSerif), navy #0D2A48, gold #B4945C, tints. -->
+    <template id="sgc_brand.styles">
+    <style t-out="company._sgc_font_css()"/>
+    <style>
+        .sgc-brand { font-family: 'PRSans','Noto Sans','DejaVu Sans',Arial,sans-serif; font-size: 10px; line-height: 14px; color: #1B2B3F; }
+        .sgc-brand table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .sgc-brand td, .sgc-brand th { border: 0; padding: 0; vertical-align: middle; text-align: left; }
+        .sgc-brand .sgc-logo { max-height: 58px; max-width: 160px; vertical-align: middle; }
+        .sgc-brand .sgc-cn { font-size: 14.5px; line-height: 18px; font-weight: 700; color: #0D2A48; text-transform: uppercase; letter-spacing: .7px; }
+        .sgc-brand .sgc-mut { font-size: 9px; line-height: 13px; color: #6E7784; letter-spacing: .2px; }
+        .sgc-brand .sgc-rule { border-top: 2px solid #B4945C; margin-top: 10px; }
+        .sgc-brand .sgc-doc { font-size: 12.5px; line-height: 16px; font-weight: 700; color: #0D2A48; letter-spacing: 2px; text-transform: uppercase; }
+        .sgc-brand .sgc-k { font-size: 8.5px; color: #7E8895; text-transform: uppercase; letter-spacing: .6px; }
+        .sgc-brand .sgc-v { font-size: 10.5px; font-weight: 600; color: #1B2B3F; }
+        .sgc-brand .sgc-fbar { background: #0D2A48; color: #FFFFFF; padding: 5px 10px; font-size: 9px; letter-spacing: .4px; }
+        .sgc-brand .sgc-fbar .sgc-fn { font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+        .sgc-brand .sgc-fbar .sgc-fm { font-weight: 400; text-transform: none; }
+    </style>
+    </template>
+
+    <!-- Park Group letterhead: logo + company details on the left, document title and reference on the right, gold + navy rules. Rendered in the page header region, so it repeats on every page. -->
+    <template id="sgc_brand.letterhead">
+        <t t-if="not company">
+            <t t-if="o and o.company_id"><t t-set="company" t-value="o.company_id.sudo()"/></t>
+            <t t-elif="company_id"><t t-set="company" t-value="company_id"/></t>
+            <t t-else=""><t t-set="company" t-value="env.company"/></t>
+        </t>
+    <div class="header sgc-brand" style="padding: 14px 18px 12px 18px;"><style>html, body { margin: 0 !important; padding: 0 !important; height: auto !important; }#minimal_layout_report_headers, #minimal_layout_report_footers { margin: 0 !important; padding: 0 !important; }</style>
+        <t t-call="sgc_brand.styles"/>
+        <t t-set="brand_addr" t-value="', '.join([p for p in [company.street, company.street2, company.city, (company.state_id.name if company.state_id else ''), company.zip, (company.country_id.name if company.country_id else '')] if p])"/>
+        <t t-set="brand_contact" t-value="' · '.join([p for p in [company.phone, company.email, company.website] if p])"/>
+        <table style="border: 2px solid #FFFFFF; border-collapse: collapse;">
+            <tr>
+                <td style="width: 58%; border: 2px solid #FFFFFF;">
+                    <table>
+                        <tr>
+                            <td t-if="company.logo" style="width: 170px; padding-right: 14px; border: none;">
+                                <img class="sgc-logo" t-att-src="image_data_uri(company.logo)" alt="Logo"/>
+                            </td>
+                            <td>
+                                <div class="sgc-cn" t-out="company.name"/>
+                                <div class="sgc-mut" t-if="brand_addr" t-out="brand_addr" style="margin-top: 3px;"/>
+                                <div class="sgc-mut" t-if="brand_contact" t-out="brand_contact" style="margin-top: 3px;"/>
+                                <div class="sgc-mut" t-if="company.partner_id and company.partner_id.vat" style="margin-top: 3px;">TRN: <t t-out="company.partner_id.vat"/></div>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+                <td style="width: 42%; text-align: right; border: 2px solid #FFFFFF;">
+                    <div class="sgc-doc" t-out="layout_document_title or ''"/>
+                    <table style="margin-top: 8px; width: 68%; margin-left: auto; background: #FBF9F3; border: 1px solid #B4945C;">
+                        <tr>
+                            <td class="sgc-k" style="text-align: right; padding: 5px 4px 5px 12px; color: #8A6D2F;">Reference</td>
+                            <td class="sgc-v" style="text-align: right; padding: 5px 12px 5px 4px;" t-out="o.display_name if o else ''"/>
+                        </tr>
+                        <tr t-if="o and o._fields.get('date')">
+                            <td class="sgc-k" style="text-align: right; padding: 5px 4px 5px 12px; border-top: 1px solid #E7DCC4; color: #8A6D2F;">Date</td>
+                            <td class="sgc-v" style="text-align: right; padding: 5px 12px 5px 4px;"><span t-field="o.date" t-options="{'format': 'dd MMM yyyy'}"/></td>
+                        </tr>
+                        <tr t-elif="o and o._fields.get('invoice_date')">
+                            <td class="sgc-k" style="text-align: right; padding: 5px 4px 5px 12px; border-top: 1px solid #E7DCC4; color: #8A6D2F;">Date</td>
+                            <td class="sgc-v" style="text-align: right; padding: 5px 12px 5px 4px;"><span t-field="o.invoice_date" t-options="{'format': 'dd MMM yyyy'}"/></td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+        <div style="margin-top: 10px; height: 2px; background: #B4945C;"/>
+        <div style="margin-top: 1.5px; height: 1px; background: #0D2A48;"/>
+    </div>
+    </template>
+
+    <!-- Navy footer band: company, contact, page n / N. -->
+    <template id="sgc_brand.footer">
+        <t t-if="not company">
+            <t t-if="o and o.company_id"><t t-set="company" t-value="o.company_id.sudo()"/></t>
+            <t t-elif="company_id"><t t-set="company" t-value="company_id"/></t>
+            <t t-else=""><t t-set="company" t-value="env.company"/></t>
+        </t>
+    <div class="footer sgc-brand"><style>html, body { margin: 0 !important; padding: 0 !important; height: auto !important; }#minimal_layout_report_headers, #minimal_layout_report_footers { margin: 0 !important; padding: 0 !important; }</style>
+        <t t-set="sgc_web" t-value="(company.website or '').replace('https://','').replace('http://','').rstrip('/')"/>
+        <t t-set="sgc_addr" t-value="', '.join([p for p in [company.street, company.city, (company.country_id.name if company.country_id else '')] if p])"/>
+        <div style="height: 1.5px; background: #B4945C;"/>
+        <div style="background: #0D2A48; padding: 9px 18px 10px 18px; font-family: 'PRSans','Noto Sans','DejaVu Sans',Arial,sans-serif; font-size: 8.5px; line-height: 12.5px;">
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                    <td style="vertical-align: middle; width: 40%;">
+                        <div style="color: #FFFFFF; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px;" t-out="company.name"/>
+                        <div style="color: #C9D0DA; letter-spacing: .3px; margin-top: 2px;" t-out="sgc_addr"/>
+                    </td>
+                    <td style="vertical-align: middle; text-align: center; width: 32%; color: #C9D0DA; letter-spacing: .3px;">
+                        <span style="color: #B4945C; font-weight: 700;">T</span> <span t-out="company.phone or ''"/>
+                        <t t-if="company.email"><span style="color: #B4945C; padding: 0 5px;">·</span><span t-out="company.email"/></t>
+                        <t t-if="sgc_web"><span style="color: #B4945C; padding: 0 5px;">·</span><span t-out="sgc_web"/></t>
+                    </td>
+                    <td style="vertical-align: middle; text-align: right; width: 28%; white-space: nowrap;">
+                        <span style="color: #B4945C; text-transform: uppercase; letter-spacing: 1.2px;">Page</span>
+                        <span style="color: #FFFFFF; font-weight: 700; padding: 0 3px;"><span class="page"/></span>
+                        <span style="color: #B4945C;">/</span>
+                        <span style="color: #FFFFFF; font-weight: 700; padding: 0 3px;"><span class="topage"/></span>
+                    </td>
+                </tr>
+            </table>
+        </div>
+        <div style="height: 2.5px; background: #B4945C;"/>
+    </div>
+    </template>
+
+    <!-- Report frame: letterhead + body + footer band. Every Park Group document calls this. -->
+    <template id="sgc_brand.layout">
+        <t t-if="not o" t-set="o" t-value="doc"/>
+        <t t-if="not company">
+            <t t-if="o and o.company_id"><t t-set="company" t-value="o.company_id.sudo()"/></t>
+            <t t-elif="company_id"><t t-set="company" t-value="company_id"/></t>
+            <t t-else=""><t t-set="company" t-value="env.company"/></t>
+        </t>
+    <t t-call="sgc_brand.letterhead"/>
+    <div class="article" t-att-data-oe-model="o and o._name" t-att-data-oe-id="o and o.id" t-att-data-oe-lang="o and o.env.context.get('lang')">
+        <t t-out="0"/>
+    </div>
+    <t t-call="sgc_brand.footer"/>
+    </template>
+
+    <!-- Odoo's default A4 gives the page header no room at all (margin_top 52 / header_spacing 52), so the
+         Park Group letterhead was silently dropped from every report that uses it: invoices, AML dossiers,
+         commission statements. 52 - 8 leaves the letterhead its ~38 mm; the body still starts at 52 mm. -->
+    <record id="base.paperformat_euro" model="report.paperformat">
+        <field name="header_spacing">8</field>
+    </record>
+
+</odoo>
