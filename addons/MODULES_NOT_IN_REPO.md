@@ -2,7 +2,8 @@
 
 Snapshot of `/opt/odoo/deploy/sgc-rent-mt/addons` on prod (`sgc_mt_parkgroup`), 28 Nov 2026.
 Every SGC module that is installed there is mirrored in `addons/`. The modules below are not, on purpose:
-third-party code is not republished in this public repo (some of it is proprietary, e.g. `eh_ai`, OPL-1),
+third-party code is not republished in this public repo (some of it is proprietary, e.g. `eh_ai`, OPL-1;
+the exception is `om_access_manager` + `om_user_audit`, LGPL-3, added on the owner's request),
 and the uninstalled SGC modules do not run. Get them from their vendors or from the server.
 
 | Module | Version | Author | Licence | State on prod |
