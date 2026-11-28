@@ -1,0 +1,82 @@
+== PGRE fetch (read-only) 2026-11-27
+batches 35 (28 confirmed, 6 cancel, 1 draft) | lines 63
+
+== pdc_import.py first commit run (pdc_test = r1_clone copy)
+RES batch created 25
+RES batch skipped (cancelled) 6
+RES cheque REVIEW (payment cancelled in PGRE, not imported) 7
+RES cheque created 35
+RES cheque skipped (cancelled in PGRE) 14
+RES linked clearing entry 3
+RES linked holding entry 10
+RES linked payment 2
+RES pgre entry not mirrored (confirm) 10
+RES pgre entry not mirrored (due) 1
+RES pgre payment not mirrored 25
+RES state cleared 24
+RES state draft 5
+RES state registered 6
+RES REVIEW pgre line ids [3, 4, 5, 7, 9, 10, 59]
+RES REVIEW no matching company/partner in Odoo (not imported) [('batch', 29, 'partner'), ('batch', 16, 'partner'), ('batch', 15, 'partner'), ('batch', 12, 'partner'), ('cheque', 37, 'partner'), ('cheque', 36, 'partner'), ('cheque', 54, 'partner'), ('cheque', 31, 'partner'), ('cheque', 32, 'partner'), ('cheque', 33, 'partner'), ('cheque', 34, 'partner')]
+RES ERRORS []
+RES totals: mirrored cheques 35 | batches 25
+RES COMMITTED
+
+== rerun (idempotent)
+RES batch updated 25
+RES cheque updated 35
+RES ERRORS []
+RES totals: mirrored cheques 35 | batches 25
+RES COMMITTED
+
+== tests
+odoo.tests.result: 0 failed, 0 error(s) of 32 tests when loading database 'pdc_test' 
+32
+
+=== 28 Nov, after review fixes: tests ===
+2026-11-27 21:56:07,235 1 INFO pdc_test odoo.service.server: 35 post-tests in 40.74s, 7969 queries 
+=== import re-run (COMMIT=1) ===
+RES batch skipped (cancelled) 6
+RES batch updated 25
+RES cheque REVIEW (payment cancelled in PGRE, not imported) 7
+RES cheque skipped (cancelled in PGRE) 14
+RES cheque updated 35
+RES linked clearing entry 3
+RES linked holding entry 10
+RES linked payment 2
+RES pgre entry not mirrored (confirm) 10
+RES pgre entry not mirrored (due) 1
+RES pgre payment not mirrored 25
+RES state cleared 24
+RES state draft 5
+RES state registered 6
+RES REVIEW pgre line ids [3, 4, 5, 7, 9, 10, 59]
+RES REVIEW mirrored cheques no longer in PGRE (left as is, check by hand) []
+RES ERRORS []
+RES totals: mirrored cheques 35 | batches 25
+RES ROLLED BACK
+holding payments / reversals / entries created in the last 2h:
+0|0|0
+
+=== 28 Nov, after round-2 review fixes (reviewer: APPROVE) ===
+2026-11-27 22:10:02,043 1 INFO pdc_test odoo.service.server: 36 post-tests in 32.25s, 8468 queries 
+RES batch skipped (cancelled) 6
+RES batch updated 25
+RES cheque REVIEW (payment cancelled in PGRE, not imported) 7
+RES cheque skipped (cancelled in PGRE) 14
+RES cheque updated 35
+RES linked clearing entry 3
+RES linked holding entry 10
+RES linked payment 2
+RES pgre entry not mirrored (confirm) 10
+RES pgre entry not mirrored (due) 1
+RES pgre payment not mirrored 25
+RES state cleared 24
+RES state draft 5
+RES state registered 6
+RES REVIEW pgre line ids [3, 4, 5, 7, 9, 10, 59]
+RES REVIEW mirrored cheques no longer in PGRE (left as is, check by hand) []
+RES ERRORS []
+RES totals: mirrored cheques 35 | batches 25
+RES COMMITTED
+holding payments 0 | mirrors not alerting upcoming 35 of 35

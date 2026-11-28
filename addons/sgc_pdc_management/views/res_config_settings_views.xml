@@ -10,14 +10,34 @@
                     <button string="Save" type="object" name="execute" class="oe_highlight"/>
                     <button string="Cancel" special="cancel"/>
                 </header>
+                <field name="company_id" invisible="1"/>
+                <group string="Accounting (per company)">
+                    <field name="pdc_receivable_account_id" options="{'no_create': True}"/>
+                    <field name="pdc_payable_account_id" options="{'no_create': True}"/>
+                </group>
+                <div class="text-muted mb-4">
+                    Leave both empty to book the payment only when a cheque clears. With a holding account set,
+                    registering a cheque posts it to that account (cheques in hand / issued), clearing moves it to
+                    the bank and settles the invoice, and a bounce or return removes the holding entry. The
+                    account must allow reconciliation. Cheques mirrored from PGRE never post: PGRE does.
+                </div>
                 <group string="Cheque alerts">
                     <field name="sgc_pdc_upcoming_days"/>
                     <field name="sgc_pdc_extra_notify_emails" placeholder="accounts@company.com, cfo@company.com"/>
                 </group>
-                <div class="text-muted">
+                <div class="text-muted mb-4">
                     A daily job alerts the responsible user (Odoo inbox, to-do activity and email) for
                     cheques maturing within the window above, and for cheques that have matured but are
                     still in hand or deposited.
+                </div>
+                <group string="Cheque printing (per company)">
+                    <field name="pdc_cheque_ac_payee"/>
+                    <field name="pdc_cheque_offset_top"/>
+                    <field name="pdc_cheque_offset_left"/>
+                </group>
+                <div class="text-muted">
+                    Print one test cheque on plain paper, hold it against a blank leaf and adjust the offsets
+                    (in millimetres) until the date, payee, words and figures sit on their lines.
                 </div>
             </form>
         </field>

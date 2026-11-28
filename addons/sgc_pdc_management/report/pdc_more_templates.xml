@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================================================================ Batch acknowledgement -->
+    <template id="report_pdc_batch_document">
+        <t t-set="is_in" t-value="doc.direction == 'inbound'"/>
+        <t t-call="web.external_layout">
+            <div class="page" style="font-size: 12px;">
+                <div class="text-center mb-3">
+                    <h2 class="mb-0" style="letter-spacing: 1px;">
+                        <t t-if="is_in">ACKNOWLEDGEMENT OF CHEQUES RECEIVED</t>
+                        <t t-else="">SCHEDULE OF CHEQUES ISSUED</t>
+                    </h2>
+                </div>
+                <table class="table table-sm table-borderless mb-2">
+                    <tr>
+                        <td style="width: 50%;"><strong>Reference:</strong> <span t-field="doc.name"/></td>
+                        <td class="text-end"><strong>Date:</strong> <span t-field="doc.received_date"/></td>
+                    </tr>
+                    <tr>
+                        <td><strong><t t-if="is_in">Received from</t><t t-else="">Paid to</t>:</strong>
+                            <span t-field="doc.partner_id.name"/></td>
+                        <td class="text-end"><t t-if="doc.sale_contract_id"><strong>Contract:</strong>
+                            <span t-field="doc.sale_contract_id.name"/></t></td>
+                    </tr>
+                    <tr t-if="doc.property_id or doc.memo">
+                        <td><t t-if="doc.property_id"><strong>Unit:</strong> <span t-field="doc.property_id.display_name"/></t></td>
+                        <td class="text-end"><span t-field="doc.memo"/></td>
+                    </tr>
+                </table>
+                <t t-set="lines" t-value="doc.cheque_ids.filtered(lambda c: c.state != 'cancelled').sorted('cheque_date')"/>
+                <table class="table table-sm table-bordered">
+                    <thead style="background-color: #f0f0f0;">
+                        <tr>
+                            <th class="text-center" style="width: 5%;">#</th>
+                            <th>Cheque No.</th>
+                            <th>Drawee Bank</th>
+                            <th>Cheque Date</th>
+                            <th>In Respect Of</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="lines" t-as="c">
+                            <td class="text-center"><t t-out="c_index + 1"/></td>
+                            <td><span t-field="c.cheque_number"/></td>
+                            <td><span t-field="c.bank_name"/></td>
+                            <td><span t-field="c.cheque_date"/></td>
+                            <td><t t-out="c.installment_id.name or c.memo or ', '.join((c.invoice_id | c.extra_invoice_ids).mapped('name')) or ''"/></td>
+                            <td class="text-end"><span t-field="c.amount"
+                                t-options='{"widget": "monetary", "display_currency": c.currency_id}'/></td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="5" class="text-end"><strong>Total (<t t-out="len(lines)"/> cheques)</strong></td>
+                            <td class="text-end"><strong><span t-out="sum(lines.mapped('amount'))"
+                                t-options='{"widget": "monetary", "display_currency": doc.currency_id}'/></strong></td>
+                        </tr>
+                    </tfoot>
+                </table>
+                <p><strong>Amount in words:</strong>
+                    <span t-out="doc.currency_id.amount_to_text(sum(lines.mapped('amount')))"/></p>
+                <p class="small text-muted" style="border-top: 1px solid #ddd; padding-top: 6px;">
+                    <t t-if="is_in">This acknowledges receipt of the post-dated cheques listed above. It is not a
+                        receipt for payment: each amount is credited only when its cheque is honoured by the bank.
+                        A dishonoured cheque leaves its amount due.</t>
+                    <t t-else="">This schedule records the cheques issued above. Each payment is complete only when its
+                        cheque is presented and honoured by the bank.</t>
+                </p>
+                <div class="row" style="margin-top: 40px;">
+                    <div class="col-4"><div style="border-top: 1px solid #000; padding-top: 4px; margin-right: 10mm;">
+                        <t t-if="is_in">Received by</t><t t-else="">Prepared by</t>
+                        <t t-if="doc.user_id"> (<span t-out="doc.user_id.name"/>)</t></div></div>
+                    <div class="col-4"><div style="border-top: 1px solid #000; padding-top: 4px; margin-right: 10mm;">
+                        <t t-if="is_in">Customer signature</t><t t-else="">Payee signature</t></div></div>
+                    <div class="col-4"><div style="border-top: 1px solid #000; padding-top: 4px; margin-right: 10mm;">Company stamp</div></div>
+                </div>
+            </div>
+        </t>
+    </template>
+    <template id="report_pdc_batch">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-set="doc" t-value="doc.with_context(lang=doc.partner_id.lang or user.lang)"/>
+                <t t-call="sgc_pdc_management.report_pdc_batch_document"/>
+            </t>
+        </t>
+    </template>
+
+    <!-- ================================================================ Deposit slip -->
+    <template id="report_pdc_deposit">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="web.external_layout">
+                    <div class="page" style="font-size: 12px;">
+                        <div class="text-center mb-3">
+                            <h2 class="mb-0" style="letter-spacing: 1px;">CHEQUE DEPOSIT SLIP</h2>
+                        </div>
+                        <table class="table table-sm table-borderless mb-2">
+                            <tr>
+                                <td style="width: 50%;"><strong>Slip No.:</strong> <span t-field="doc.name"/></td>
+                                <td class="text-end"><strong>Deposit date:</strong> <span t-field="doc.date"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Bank:</strong> <span t-out="doc.journal_id.bank_id.name or doc.journal_id.name"/></td>
+                                <td class="text-end"><t t-if="doc.bank_account_id"><strong>Account No.:</strong>
+                                    <span t-field="doc.bank_account_id.acc_number"/></t></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Account name:</strong> <span t-field="doc.company_id.name"/></td>
+                                <td class="text-end"><strong>Currency:</strong> <span t-field="doc.currency_id.name"/></td>
+                            </tr>
+                        </table>
+                        <table class="table table-sm table-bordered">
+                            <thead style="background-color: #f0f0f0;">
+                                <tr>
+                                    <th class="text-center" style="width: 5%;">#</th>
+                                    <th>Cheque No.</th>
+                                    <th>Drawee Bank</th>
+                                    <th>Drawer</th>
+                                    <th>Cheque Date</th>
+                                    <th class="text-end">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="doc.cheque_ids.sorted('cheque_date')" t-as="c">
+                                    <td class="text-center"><t t-out="c_index + 1"/></td>
+                                    <td><span t-field="c.cheque_number"/></td>
+                                    <td><span t-field="c.bank_name"/></td>
+                                    <td><span t-field="c.partner_id.name"/></td>
+                                    <td><span t-field="c.cheque_date"/></td>
+                                    <td class="text-end"><span t-field="c.amount"
+                                        t-options='{"widget": "monetary", "display_currency": c.currency_id}'/></td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="5" class="text-end"><strong>Total (<t t-out="doc.cheque_count"/> cheques)</strong></td>
+                                    <td class="text-end"><strong><span t-field="doc.total_amount"
+                                        t-options='{"widget": "monetary", "display_currency": doc.currency_id}'/></strong></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                        <p><strong>Amount in words:</strong>
+                            <span t-out="doc.currency_id.amount_to_text(doc.total_amount)"/></p>
+                        <div class="row" style="margin-top: 40px;">
+                            <div class="col-4"><div style="border-top: 1px solid #000; padding-top: 4px; margin-right: 10mm;">
+                                Deposited by<t t-if="doc.user_id"> (<span t-out="doc.user_id.name"/>)</t></div></div>
+                            <div class="col-4"><div style="border-top: 1px solid #000; padding-top: 4px; margin-right: 10mm;">Authorised signatory</div></div>
+                            <div class="col-4"><div style="border-top: 1px solid #000; padding-top: 4px; margin-right: 10mm;">Bank stamp / teller</div></div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <!-- ================================================================ Cheque leaf -->
+    <template id="report_pdc_cheque_print">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-set="co" t-value="doc.company_id"/>
+                <t t-set="dy" t-value="co.pdc_cheque_offset_top or 0.0"/>
+                <t t-set="dx" t-value="co.pdc_cheque_offset_left or 0.0"/>
+                <t t-set="words" t-value="doc.currency_id.with_context(lang='en_US').amount_to_text(doc.amount)"/>
+                <div class="page" t-attf-style="position: relative; width: 176mm; height: 72mm; overflow: hidden;
+                                         font-family: Arial, sans-serif; font-size: 12pt;
+                                         {{ '' if doc_last else 'page-break-after: always;' }}">
+                    <div t-if="co.pdc_cheque_ac_payee"
+                         t-attf-style="position: absolute; top: {{ 6 + dy }}mm; left: {{ 8 + dx }}mm; font-size: 9pt;
+                                       font-weight: bold; border-top: 1px solid #000; border-bottom: 1px solid #000; white-space: nowrap;
+                                       padding: 1px 4mm; -webkit-transform: rotate(-18deg); transform: rotate(-18deg);">
+                        A/C PAYEE ONLY
+                    </div>
+                    <div t-attf-style="position: absolute; top: {{ 9 + dy }}mm; left: {{ 133 + dx }}mm;
+                                       letter-spacing: 3.2mm; font-size: 12pt;">
+                        <t t-out="doc.cheque_date.strftime('%d%m%Y') if doc.cheque_date else ''"/>
+                    </div>
+                    <div t-attf-style="position: absolute; top: {{ 23 + dy }}mm; left: {{ 20 + dx }}mm; width: 125mm;
+                                       white-space: nowrap; overflow: hidden;">
+                        <t t-out="doc.partner_id.name"/>
+                    </div>
+                    <div t-attf-style="position: absolute; top: {{ 32 + dy }}mm; left: {{ 20 + dx }}mm; width: 115mm;
+                                       line-height: 8mm; font-size: 11pt;">
+                        <t t-out="words"/> Only
+                    </div>
+                    <div t-attf-style="position: absolute; top: {{ 39 + dy }}mm; left: {{ 140 + dx }}mm; width: 34mm;
+                                       text-align: right; font-weight: bold;">
+                        **<t t-out="'{:,.2f}'.format(doc.amount)"/>**
+                    </div>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

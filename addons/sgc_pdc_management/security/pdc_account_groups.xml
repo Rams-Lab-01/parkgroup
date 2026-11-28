@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Accounting users work the cheque register: Invoicing users are PDC Users, accounting
+         Administrators are PDC Managers. Kept updatable so an upgrade re-applies it. -->
+    <record id="account.group_account_invoice" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('sgc_pdc_management.group_pdc_user'))]"/>
+    </record>
+    <record id="account.group_account_manager" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('sgc_pdc_management.group_pdc_manager'))]"/>
+    </record>
+</odoo>
