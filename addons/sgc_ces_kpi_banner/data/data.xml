@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Log these on the RM's lead and mark them done: the done activity is what counts. -->
+        <record id="activity_type_site_visit" model="mail.activity.type">
+            <field name="name">Site Visit</field>
+            <field name="icon">fa-building</field>
+            <field name="res_model">crm.lead</field>
+            <field name="summary">Site visit with the client</field>
+        </record>
+        <record id="activity_type_brokerage_presentation" model="mail.activity.type">
+            <field name="name">Brokerage Presentation</field>
+            <field name="icon">fa-desktop</field>
+            <field name="res_model">crm.lead</field>
+            <field name="summary">Project presentation to the brokerage</field>
+        </record>
+        <record id="mail_activity_type_ces_gate_review" model="mail.activity.type">
+            <field name="name">Salesperson Gate Review</field>
+            <field name="icon">fa-flag-checkered</field>
+            <field name="res_model">sgc.salesperson.scorecard</field>
+            <field name="summary">Pass or fail the salesperson's gate</field>
+        </record>
+
+        <record id="param_banner_enabled" model="ir.config_parameter">
+            <field name="key">sgc_ces_kpi_banner.banner_enabled</field>
+            <field name="value">True</field>
+        </record>
+        <record id="param_stale_days" model="ir.config_parameter">
+            <field name="key">sgc_ces_kpi_banner.stale_days</field>
+            <field name="value">14</field>
+        </record>
+
+        <!-- Idempotent: a month already closed is skipped, so a missed run catches up. -->
+        <record id="cron_close_last_month" model="ir.cron">
+            <field name="name">Salesperson KPI: close last month</field>
+            <field name="model_id" ref="model_sgc_salesperson_scorecard"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_close_last_month()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active">True</field>
+        </record>
+    </data>
+</odoo>

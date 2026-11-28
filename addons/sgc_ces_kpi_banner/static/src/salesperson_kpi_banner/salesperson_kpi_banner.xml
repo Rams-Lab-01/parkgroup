@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="sgc_ces_kpi_banner.SalespersonKpiBanner">
+        <div t-if="state.data" class="o_sgc_spkpi">
+            <button t-if="state.collapsed" class="o_sgc_spkpi_tab btn btn-primary" t-on-click="toggle"
+                    aria-expanded="false" title="My KPIs this month">
+                My KPIs: <t t-esc="state.data.kpis_met"/> met
+            </button>
+            <section t-else="" class="o_sgc_spkpi_panel" role="region" aria-label="My KPIs this month">
+                <header class="o_sgc_spkpi_head">
+                    <strong>My KPIs - <t t-esc="state.data.month"/></strong>
+                    <button class="btn btn-link btn-sm" t-on-click="toggle" aria-label="Collapse">&#215;</button>
+                </header>
+                <table class="table table-sm mb-2">
+                    <thead><tr><th>KPI</th><th class="text-end">This month</th><th class="text-end">Target</th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="state.data.kpis" t-as="kpi" t-key="kpi.id"
+                            t-att-class="kpi.status === 'met' ? 'text-success' : (kpi.status === 'missed' ? 'text-danger' : 'text-muted')">
+                            <td t-esc="kpi.label"/>
+                            <td class="text-end" t-esc="kpi.actual"/>
+                            <td class="text-end" t-esc="kpi.target"/>
+                        </tr>
+                    </tbody>
+                </table>
+                <div t-foreach="state.data.gates" t-as="gate" t-key="gate.id" class="o_sgc_spkpi_gate">
+                    <span t-esc="gate.name"/>
+                    <span class="badge"
+                          t-att-class="gate.state === 'passed' ? 'text-bg-success' : (gate.state === 'failed' ? 'text-bg-danger' : (gate.ready ? 'text-bg-info' : 'text-bg-secondary'))">
+                        <t t-if="gate.state === 'open'"><t t-esc="gate.months_on_target"/> / <t t-esc="gate.months_required"/> months</t>
+                        <t t-else="" t-esc="gate.state === 'passed' ? 'Passed' : 'Failed'"/>
+                    </span>
+                </div>
+            </section>
+        </div>
+    </t>
+</templates>

@@ -1,0 +1,26 @@
+.o_sgc_spkpi {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 1050;
+}
+.o_sgc_spkpi_tab {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.o_sgc_spkpi_panel {
+    width: 22rem;
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 0.75rem;
+    background: var(--body-bg, #fff);
+    border: 1px solid var(--border-color, #dee2e6);
+    border-radius: 0.5rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+.o_sgc_spkpi_head,
+.o_sgc_spkpi_gate {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.25rem;
+}

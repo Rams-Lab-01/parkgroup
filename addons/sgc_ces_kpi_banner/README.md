@@ -1,185 +1,62 @@
-# SGC - CES KPI & Gate Banner (`sgc_ces_kpi_banner`)
+# SGC - Salesperson KPI & Gates (`sgc_ces_kpi_banner`)
 
-Odoo 19 addon. Gives Customer Engagement Specialists (CES) a floating,
-collapsible KPI banner showing gate progress, daily/monthly KPI targets and a
-deterministic "next recommended action", plus a fully configurable, versioned
-gate framework and a manager review workflow.
+Odoo 19. One scorecard per salesperson (RM): a monthly target per KPI, the
+results of every closed month, and a short list of gates. A floating banner
+shows a logged-in salesperson their own month.
 
----
+The technical name stays `sgc_ces_kpi_banner` (other modules install it by
+that name); everything users see says Salesperson KPI.
 
-## 1. Purpose
+## How it works
 
-CES ramp performance is currently invisible until someone runs a report. This
-module makes it continuously visible to the specialist, reviewable by their
-manager, and configurable by an administrator - without changing how anyone
-uses the CRM.
+1. **CRM > Salesperson KPIs > Scorecards > New**, pick the RM. The scorecard
+   starts with a target for every KPI and three gates (1, 3 and 6 months on
+   target). Change the numbers per RM.
+2. Work is counted on the CRM leads where the RM is the **Salesperson**,
+   whoever keys it. Log meetings, site visits and brokerage presentations as
+   activities on the lead and **mark them done**: the done activity counts.
+3. A daily job freezes each finished month (finished = 2 days after it ends,
+   so a lead given on the last evening keeps its 24h for first contact).
+   A missed run catches up; **Close Finished Months** on the scorecard does it
+   at once. A closed month is never re-measured, so a payment matched or a
+   contract date back-filled later does not change it.
+4. A gate is **ready** when every KPI was met for its number of closed months
+   in a row. The manager gets a To-Do and presses **Pass** or **Fail**.
 
-**v1 is informational only.** It never blocks a CRM write, a stage change or a
-login; it never auto-sets Won/Lost; it never touches quotations, invoices or
-payments; it sends no email unless email is explicitly enabled.
+## KPIs
 
-## 2. What is installed
-
-| Model | Purpose |
+| KPI | Measured as |
 |---|---|
-| `sgc.ces.gate.plan` | Versioned plan; one active default plan per company (no routing); freeze-on-assign |
-| `sgc.ces.gate.template` | One gate's schedule and outcome policy |
-| `sgc.ces.gate.requirement` | Generic metric + comparator + target + window |
-| `sgc.ces.gate.assignment` | Employee to plan binding (draft by default) |
-| `sgc.ces.gate.instance` | Snapshotted per-employee gate occurrence |
-| `sgc.ces.gate.requirement.result` | Snapshotted definition + live measurement |
-| `sgc.ces.gate.review` | Manager review record and decision |
-| `sgc.ces.gate.consideration` | Additive waiver / extension / target adjustment |
-| `sgc.ces.kpi.target` | Daily and monthly KPI targets |
-| `sgc.ces.kpi.service` | Central server-side calculation and RPC surface |
-| `sgc.ces.identity` | CES identity, manager and stage resolution |
-| `sgc.ces.metric.*` | Metric providers, dispatched by explicit code lookup |
+| First contact within 24h | % of the leads given to the RM in the month (assignment date, else creation) that got a done activity or a sent message within 24h (n/a when no new lead) |
+| Meetings held | Done *Meeting* activities on the RM's leads |
+| Site visits | Done *Site Visit* activities |
+| Presentations to the brokerage | Done *Brokerage Presentation* activities |
+| EOIs | `sale.contract` on the RM's lead with an EOI amount, by `eoi_date` (that date defaults to the creation day, so the amount is required); cancelled excluded, refunded EOIs still count |
+| Reservations / SPAs signed | Same contracts by `booking_date` / `spa_signed_date`; cancelled and refunded excluded |
+| Weighted pipeline | Expected revenue x probability of open opportunities, on the day measured |
+| Stale leads | Open leads with no stage move and nothing logged for N days (Settings, default 14); the target is a ceiling |
+| Collections | Money settled in the month on the price invoices of the RM's contracts by a payment or a bank statement line; fee invoices (DLD, Oqood, admin) and journal entries are left out |
 
-## 3. Safety properties
+A month is on target when no KPI is missed and at least one is met. Weighted
+pipeline and stale leads are the state on the day measured; a month closed more
+than 7 days after it ended scores them n/a. Month boundaries follow the RM's
+time zone (else the company's).
 
-* **No dynamic evaluation.** Configuration never stores an expression, a
-  domain or SQL. Metrics are dispatched through the explicit
-  `METRIC_DISPATCH` table in `models/metric_registry.py`. A test performs a
-  static source scan of the whole metric layer to enforce this.
-* **No hard-coded production ids.** The CES `hr.job` and every CRM stage are
-  resolved through `ir.config_parameter`, then XML-ID, then name, and degrade
-  to an empty result. Same pattern `sgc_sales_playbook` already uses.
-* **Accounting non-disclosure.** The payment metric returns aggregates only;
-  its drill-down targets `sale.order`, never `account.move`.
-* **Server-side only.** The JS layer contains no formula and builds no domain;
-  drill-down actions are generated server side and whitelisted to
-  `crm.lead` / `sale.order`.
-* **Namespacing.** Model names `sgc.ces.*`, XML-IDs under this module, CSS
-  prefix `.o_sgc_ces_kpi_`, JS service key `sgc_ces_kpi_service`, main
-  component key `sgc_ces_kpi_banner.Banner`. Nothing collides with
-  `sgc_sales_playbook`, `sgc_lead_scoring`, `sgc_executive_dashboard`,
-  `sgc_crm_dashboard`, `crm_executive_dashboard`, `sgc_app_home`,
-  `sgc_crm_outreach_popup`, `sgc_crm_fields` or Gamification.
+## Security
 
-## 4. Gate scheduling formula
+* **Salesperson: own scorecard**: reads their own scorecard and banner.
+* **Sales manager: all scorecards**: edits targets and gates, closes months, passes or fails gates.
+  Only a member of this group can be set as a scorecard's manager. Manager notes are hidden from the RM.
 
-```
-anchor        = CES start date (per the plan's start-date strategy)
-period_start  = anchor + relativedelta(months = offset_months)
-period_end    = anchor + relativedelta(months = offset_months + duration_months)
-due_date      = period_end                     (or last day of that month)
-due_date      = working_day_adjust(due_date)   (none | next | previous)
-review_date   = due_date - review_lead_days
-```
+## Upgrade from 19.0.1.x (CES gate framework)
 
-`relativedelta` clamps day overflow, so 31 Jan + 1 month is 28 Feb (29 Feb in
-a leap year), never 3 March. Working-day adjustment moves Saturday/Sunday to
-the next or previous weekday; public holidays are not modelled.
+`migrations/19.0.2.0.0` moves the old Administrator group's members to
+Manager, removes the old crons, settings and seed plan, renames the review
+activity type, and drops the `sgc_ces_*` tables. Before this version nothing
+was configured on prod (0 targets, 0 assignments), so no data is lost.
 
-## 5. Metric definitions
-
-| Code | Definition |
-|---|---|
-| `pipeline_qualified_value` | `SUM(expected_revenue)` of the user's open opportunities excluding configured dead-end and Won stages |
-| `pipeline_qualified_count` | Same population, counted |
-| `staleness_stale_count` | Opportunities whose source date is strictly older than `stale_days` |
-| `staleness_stale_ratio` | `stale / (total - unknown) * 100` |
-| `signed_proposal_count` | `sale.order` owned by the user with `signed_on` set |
-| `paid_deal_count` | `sale.order` owned by the user reachable from a posted invoice in a qualifying `payment_state` via `sale_order_line_invoice_rel` |
-| `activity_*` | Opportunities touched / stage advances / logged messages in the window |
-
-Day-boundary rule for staleness: an opportunity last touched *exactly*
-`stale_days` ago is **not** stale; one more day and it is.
-
-## 6. Manager resolution
-
-1. `hr.version.hr_responsible_id` of the current version
-2. `hr.employee.parent_id.user_id`
-3. `hr.department.manager_id.user_id`
-4. `ir.config_parameter` `sgc_ces_kpi_banner.fallback_manager_uid`
-5. Empty - the gate simply has no reviewer, nothing raises
-
-"Current version" is `MAX(date_version) WHERE date_version <= today`, applied
-generically so multi-version employee histories work.
-
-## 7. Review alerts
-
-An hourly `ir.cron` creates a review at `due_date - review_lead_days`.
-
-* Idempotent on `(instance, alert_type, alert_scheduled_date)` - enforced by a
-  database unique constraint as well as by a pre-check.
-* Catch-up safe: a review date that passed during downtime still fires once.
-* Bounded batch, per-record `try/except`, rollback on failure.
-* Waived gates raise no alert.
-* Overdue escalation is a separate, equally idempotent alert type.
-
-The notification includes the gate, the specialist, the due date, the days
-remaining, the requirement list with target/current/met, and the score. It
-excludes customer names, deal names, invoice numbers, payment references and
-any contract or salary data.
-
-## 8. Considerations
-
-Waivers, extensions and target adjustments are **additive**. The instance's
-`due_date` and the result's `original_target` are never rewritten; the
-effective values are computed by layering approved considerations on top.
-Approved considerations are immutable - revoke and create a new one.
-
-## 9. Security
-
-Three groups, each implying the previous one:
-
-* **CES KPI User** - own banner, own gates, read-only configuration.
-* **CES KPI Manager** - additionally the gates and summaries of the
-  specialists whose resolved manager they are, plus reviews and
-  consideration approval.
-* **CES KPI Administrator** - full configuration.
-
-Record rules scope gate instances, results, reviews, considerations and
-assignments to the specialist or their resolved reviewer, with a separate
-global multi-company rule on every model that carries `company_id`.
-`get_ces_kpi_summary(user_id)` re-checks manager scope server side, so the RPC
-cannot be used to read another rep's numbers.
-
-## 10. Install / upgrade / test
+## Test
 
 ```bash
-# install (staging)
-docker exec odoo19-sgc-staging odoo -d sgc_staging \
-  --db_host=postgres-prod --db_user="$DB_USER" "--db_password=$DB_PASSWORD" \
-  --addons-path=/mnt/staging-addons,/mnt/extra-addons \
-  -i sgc_ces_kpi_banner --stop-after-init --no-http
-
-# upgrade
-... -u sgc_ces_kpi_banner --stop-after-init --no-http
-
-# test
-... -u sgc_ces_kpi_banner --test-enable --test-tags /sgc_ces_kpi_banner \
-    --stop-after-init --http-port=8099
+odoo -d <db> -u sgc_ces_kpi_banner --test-enable --test-tags /sgc_ces_kpi_banner --stop-after-init
 ```
-
-## 11. Rollback
-
-```bash
-# 1. uninstall through the UI (Apps > CES KPI & Gate Banner > Uninstall) or:
-docker exec odoo19-sgc-staging odoo shell -d sgc_staging ... \
-  -c "env['ir.module.module'].search([('name','=','sgc_ces_kpi_banner')]).button_immediate_uninstall()"
-# 2. remove the folder from the addons path
-rm -rf /opt/staging/odoo19-sgc-feature/sgc_ces_kpi_banner
-# 3. restart the container
-```
-
-Uninstalling drops only this module's own tables and its three groups. It
-never touches `crm.lead`, `sale.order`, `account.move` or any other module's
-data, because the module only ever reads them.
-
-## 12. Known limitations
-
-1. **Signed-proposal and paid-deal metrics read ~0 today.** No sale order in
-   the estate has `signed_on` set, and only ~7% of orders carry
-   `opportunity_id`. The external envelope fields on `crm.lead` are labelled
-   for Zoho Sign in `sgc_crm_fields` and have no write-back code anywhere.
-   Until the business decides between Zoho Sign and DocuSeal and a real
-   webhook is built, these gates cannot measure anything. The configuration
-   health check surfaces this explicitly.
-2. **Staleness defaults to `date_last_stage_update`**, not
-   `x_last_activity_date` (only written by enrichment crons, so it means
-   "last enrichment run"). `x_days_since_activity` is excluded entirely - it
-   is declared but never written by any code path.
-3. **No production deployment.** This module has been installed and tested on
-   staging (`odoo19-sgc-staging` / `sgc_staging`) only.
