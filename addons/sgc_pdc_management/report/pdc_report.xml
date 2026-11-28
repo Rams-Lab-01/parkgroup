@@ -10,4 +10,54 @@
         <field name="binding_model_id" ref="model_sgc_pdc_cheque"/>
         <field name="binding_type">report</field>
     </record>
+
+    <!-- Cheque leaf: page = the cheque itself; fine-tune per bank with the offsets in PDC settings -->
+    <record id="paperformat_pdc_cheque" model="report.paperformat">
+        <field name="name">PDC Cheque Leaf (178 x 83 mm)</field>
+        <field name="format">custom</field>
+        <field name="page_width">178</field>
+        <field name="page_height">83</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">0</field>
+        <field name="margin_bottom">0</field>
+        <field name="margin_left">0</field>
+        <field name="margin_right">0</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="disable_shrinking" eval="True"/>
+        <field name="dpi">96</field>
+    </record>
+    <record id="action_report_pdc_cheque_print" model="ir.actions.report">
+        <field name="name">Print Cheque (Leaf)</field>
+        <field name="model">sgc.pdc.cheque</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">sgc_pdc_management.report_pdc_cheque_print</field>
+        <field name="report_file">sgc_pdc_management.report_pdc_cheque_print</field>
+        <field name="print_report_name">'Cheque-%s' % (object.cheque_number or object.name or '').replace('/', '-')</field>
+        <field name="paperformat_id" ref="paperformat_pdc_cheque"/>
+        <field name="binding_model_id" ref="model_sgc_pdc_cheque"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <record id="action_report_pdc_batch" model="ir.actions.report">
+        <field name="name">Cheques Acknowledgement</field>
+        <field name="model">sgc.pdc.batch</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">sgc_pdc_management.report_pdc_batch</field>
+        <field name="report_file">sgc_pdc_management.report_pdc_batch</field>
+        <field name="print_report_name">'PDC-Batch-%s' % (object.name or '').replace('/', '-')</field>
+        <field name="binding_model_id" ref="model_sgc_pdc_batch"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <record id="action_report_pdc_deposit" model="ir.actions.report">
+        <field name="name">Deposit Slip</field>
+        <field name="model">sgc.pdc.deposit</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">sgc_pdc_management.report_pdc_deposit</field>
+        <field name="report_file">sgc_pdc_management.report_pdc_deposit</field>
+        <field name="print_report_name">'Deposit-Slip-%s' % (object.name or '').replace('/', '-')</field>
+        <field name="binding_model_id" ref="model_sgc_pdc_deposit"/>
+        <field name="binding_type">report</field>
+    </record>
 </odoo>

@@ -1,0 +1,47 @@
+diff -ru '--exclude=__pycache__' costing_prod_orig/__manifest__.py addons/sgc_project_costing/__manifest__.py
+--- costing_prod_orig/__manifest__.py	2026-11-17 18:32:34.138709547 +0100
++++ addons/sgc_project_costing/__manifest__.py	2026-11-28 00:26:06.809649623 +0100
+@@ -27,7 +27,7 @@
+     "company": "SGC TECH AI",
+     "website": "https://sgctech.ai",
+     "category": "Real Estate",
+-    "version": "19.0.3.1.0",
++    "version": "19.0.3.1.1",
+     "license": "LGPL-3",
+     "depends": [
+         "account",
+diff -ru '--exclude=__pycache__' costing_prod_orig/models/account_account.py addons/sgc_project_costing/models/account_account.py
+--- costing_prod_orig/models/account_account.py	2026-11-17 15:44:41.616897782 +0100
++++ addons/sgc_project_costing/models/account_account.py	2026-11-28 00:29:03.926322831 +0100
+@@ -122,6 +122,6 @@
+         Never a sign test -- revenue credit notes are debits to income accounts.
+         """
+         self.ensure_one()
+-        return bool(self.is_project_cost_account) or (
++        return bool(self.sudo().is_project_cost_account) or (
+             self.account_type in PROJECT_COST_EXPENSE_TYPES
+         )
+diff -ru '--exclude=__pycache__' costing_prod_orig/models/account_move_line.py addons/sgc_project_costing/models/account_move_line.py
+--- costing_prod_orig/models/account_move_line.py	2026-11-17 15:44:41.617897782 +0100
++++ addons/sgc_project_costing/models/account_move_line.py	2026-11-28 00:29:03.917322898 +0100
+@@ -53,7 +53,7 @@
+     def _compute_requires_analytic_distribution(self):
+         for line in self:
+             line.requires_analytic_distribution = bool(
+-                line.account_id.is_project_cost_account
++                line.account_id.sudo().is_project_cost_account
+             )
+ 
+     # ------------------------------------------------------------------
+diff -ru '--exclude=__pycache__' costing_prod_orig/models/analytic_guard.py addons/sgc_project_costing/models/analytic_guard.py
+--- costing_prod_orig/models/analytic_guard.py	2026-11-17 15:51:08.189805332 +0100
++++ addons/sgc_project_costing/models/analytic_guard.py	2026-11-28 00:29:03.921322868 +0100
+@@ -78,7 +78,7 @@
+     for line in lines:
+         # Purchase order lines carry no GL account, hence the defensive lookup.
+         account = getattr(line, 'account_id', None)
+-        is_cost_account = bool(account and account.is_project_cost_account)
++        is_cost_account = bool(account and account.sudo().is_project_cost_account)
+         if not is_cost_account and line.id not in reasons:
+             continue
+ 

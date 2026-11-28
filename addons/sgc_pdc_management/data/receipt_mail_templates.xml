@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="mail_template_pdc_receipt" model="mail.template">
+            <field name="name">PDC: cheque receipt to party</field>
+            <field name="model_id" ref="model_sgc_pdc_cheque"/>
+            <field name="subject">{{ object.company_id.name }} - cheque receipt {{ object.name }}</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="report_template_ids" eval="[(4, ref('sgc_pdc_management.action_report_pdc_receipt'))]"/>
+            <field name="auto_delete" eval="True"/>
+            <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>Dear <t t-out="object.partner_id.name or ''"/>,</p>
+    <p t-if="object.direction == 'inbound'">Please find attached our receipt for your cheque
+        <b t-out="object.cheque_number or ''"/> dated <t t-out="object.cheque_date or ''"/>.
+        The amount is credited to your account once the cheque is honoured by the bank.</p>
+    <p t-else="">Please find attached the voucher for our cheque <b t-out="object.cheque_number or ''"/>
+        dated <t t-out="object.cheque_date or ''"/>.</p>
+    <p>Best regards,<br/><t t-out="object.company_id.name or ''"/></p>
+</div>
+            </field>
+        </record>
+        <record id="mail_template_pdc_batch" model="mail.template">
+            <field name="name">PDC: batch acknowledgement to party</field>
+            <field name="model_id" ref="model_sgc_pdc_batch"/>
+            <field name="subject">{{ object.company_id.name }} - acknowledgement of cheques {{ object.name }}</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="report_template_ids" eval="[(4, ref('sgc_pdc_management.action_report_pdc_batch'))]"/>
+            <field name="auto_delete" eval="True"/>
+            <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>Dear <t t-out="object.partner_id.name or ''"/>,</p>
+    <p>Please find attached our acknowledgement of the <t t-out="object.cheque_count"/> cheque(s) listed in it.
+        Each amount is credited to your account once its cheque is honoured by the bank.</p>
+    <p>Best regards,<br/><t t-out="object.company_id.name or ''"/></p>
+</div>
+            </field>
+        </record>
+    </data>
+</odoo>

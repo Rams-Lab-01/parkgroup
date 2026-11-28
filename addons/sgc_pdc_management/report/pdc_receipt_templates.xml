@@ -73,7 +73,7 @@
                     <span t-out="doc.currency_id.amount_to_text(doc.amount)"/></p>
 
                 <!-- Purpose / references -->
-                <t t-if="doc.installment_id or doc.sale_contract_id or doc.tenancy_id or doc.rent_invoice_id or doc.invoice_id or doc.property_id">
+                <t t-if="doc.installment_id or doc.sale_contract_id or doc.tenancy_id or doc.rent_invoice_id or doc.invoice_id or doc.property_id or doc.memo or doc.batch_id">
                     <div style="font-weight: bold; border-bottom: 1px solid #999; margin-bottom: 4px;">IN RESPECT OF</div>
                     <table class="table table-sm table-borderless mb-3">
                         <tr t-if="doc.property_id"><td style="width: 30%;">Property / Unit</td>
@@ -87,7 +87,11 @@
                         <tr t-if="doc.rent_invoice_id"><td>Rent invoice</td>
                             <td><span t-field="doc.rent_invoice_id.display_name"/></td></tr>
                         <tr t-if="doc.invoice_id"><td>Invoice / bill</td>
-                            <td><span t-field="doc.invoice_id.name"/></td></tr>
+                            <td><span t-field="doc.invoice_id.name"/><t t-foreach="doc.extra_invoice_ids" t-as="x">, <span t-field="x.name"/></t></td></tr>
+                        <tr t-if="doc.batch_id"><td>Batch</td>
+                            <td><span t-field="doc.batch_id.name"/></td></tr>
+                        <tr t-if="doc.memo"><td>Purpose</td>
+                            <td><span t-field="doc.memo"/></td></tr>
                     </table>
                 </t>
 
@@ -128,18 +132,18 @@
                 <!-- Signatures -->
                 <div class="row" style="margin-top: 40px;">
                     <div class="col-4">
-                        <div style="border-top: 1px solid #000; padding-top: 4px;">
+                        <div style="border-top: 1px solid #000; padding-top: 4px; margin-right: 10mm;">
                             <t t-if="is_in">Received by</t><t t-else="">Prepared by</t>
                             <t t-if="doc.user_id"> (<span t-out="doc.user_id.name"/>)</t>
                         </div>
                     </div>
                     <div class="col-4">
-                        <div style="border-top: 1px solid #000; padding-top: 4px;">
+                        <div style="border-top: 1px solid #000; padding-top: 4px; margin-right: 10mm;">
                             <t t-if="is_in">Customer signature</t><t t-else="">Payee signature</t>
                         </div>
                     </div>
                     <div class="col-4">
-                        <div style="border-top: 1px solid #000; padding-top: 4px;">Company stamp</div>
+                        <div style="border-top: 1px solid #000; padding-top: 4px; margin-right: 10mm;">Company stamp</div>
                     </div>
                 </div>
             </div>

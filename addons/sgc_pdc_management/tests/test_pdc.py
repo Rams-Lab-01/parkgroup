@@ -152,7 +152,9 @@ class TestPdcCheque(TransactionCase):
             chq.unlink()   # users cannot delete
 
     def test_navigation_links_from_contract_objects(self):
-        contract = self.env['sale.contract'].create({'name': 'SC-1', 'buyer_id': self.partner.id})
+        unit = self.env['property.details'].search([], limit=1)   # some databases require a unit on contracts
+        contract = self.env['sale.contract'].create({'name': 'SC-1', 'buyer_id': self.partner.id,
+                                                     'property_id': unit.id, 'sale_price': 10000})
         inst = self.env['sale.contract.installment'].create({
             'contract_id': contract.id, 'name': 'Inst 1',
             'due_date': self.today + timedelta(days=10), 'amount': 2500})
@@ -194,7 +196,7 @@ class TestPdcCheque(TransactionCase):
 
         with patch.object(type(up), '_notify_one', spy):
             self.env['sgc.pdc.cheque']._cron_notify_cheques()
-        self.assertEqual(order, [mat.id, up.id])
+        self.assertEqual([i for i in order if i in (up | mat).ids], [mat.id, up.id])   # other cheques may share the backlog
 
     def test_administrator_gets_manager_rights_on_install(self):
         admin = self.env.ref('base.user_admin')

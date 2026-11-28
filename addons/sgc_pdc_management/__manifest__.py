@@ -1,10 +1,10 @@
 {
     "name": "SGC PDC & Cheque Management",
-    "version": "19.0.1.0.0",
+    "version": "19.0.2.2.0",
     "category": "Accounting/Property Management",
-    "summary": "Post-dated cheque (PDC) register integrated with property sales, "
-               "tenancies and rent invoices, with Odoo + email alerts for "
-               "upcoming and matured cheques.",
+    "summary": "Post-dated cheque (PDC) register for accounting and property teams: received and issued "
+               "cheques, PDC holding-account accounting, batches per contract, deposit slips, bulk "
+               "receipts (ZIP / email), cheque-leaf printing and maturity alerts.",
     "author": "SGC TECH AI",
     "license": "OPL-1",
     "depends": [
@@ -14,6 +14,7 @@
     ],
     "data": [
         "security/pdc_groups.xml",
+        "security/pdc_account_groups.xml",
         "security/ir.model.access.csv",
         "security/pdc_rules.xml",
         "data/mail_templates.xml",
@@ -21,8 +22,12 @@
         "data/ir_cron.xml",
         "report/pdc_report.xml",
         "report/pdc_receipt_templates.xml",
+        "report/pdc_more_templates.xml",
+        "data/receipt_mail_templates.xml",
+        "data/server_actions.xml",
         "wizard/pdc_bounce_wizard_views.xml",
         "views/pdc_cheque_views.xml",
+        "views/pdc_batch_deposit_views.xml",
         "views/res_config_settings_views.xml",
         "views/integration_views.xml",
         "views/menus.xml",

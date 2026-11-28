@@ -1,0 +1,20 @@
+RES batch created 25
+RES batch skipped (cancelled) 6
+RES cheque REVIEW (payment cancelled in PGRE, not imported) 7
+RES cheque created 42
+RES cheque skipped (cancelled in PGRE) 14
+RES linked clearing entry 1
+RES linked holding entry 17
+RES linked payment 27
+RES pgre entry not mirrored (confirm) 6
+RES pgre entry not mirrored (due) 3
+RES pgre payment not mirrored 7
+RES state cleared 28
+RES state draft 5
+RES state registered 9
+RES REVIEW pgre line ids [3, 4, 5, 7, 9, 10, 59]
+RES REVIEW no matching company/partner in Odoo (not imported) [('batch', 29, 'partner'), ('batch', 16, 'partner'), ('batch', 15, 'partner'), ('batch', 12, 'partner')]
+RES REVIEW mirrored cheques no longer in PGRE (left as is, check by hand) []
+RES ERRORS []
+RES totals: mirrored cheques 42 | batches 25
+RES COMMITTED

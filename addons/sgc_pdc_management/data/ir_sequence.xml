@@ -7,5 +7,17 @@
             <field name="prefix">PDC/%(year)s/</field>
             <field name="padding">5</field>
         </record>
+        <record id="seq_sgc_pdc_batch" model="ir.sequence">
+            <field name="name">PDC Batch</field>
+            <field name="code">sgc.pdc.batch</field>
+            <field name="prefix">PDCB/%(year)s/</field>
+            <field name="padding">4</field>
+        </record>
+        <record id="seq_sgc_pdc_deposit" model="ir.sequence">
+            <field name="name">PDC Deposit Slip</field>
+            <field name="code">sgc.pdc.deposit</field>
+            <field name="prefix">PDCD/%(year)s/</field>
+            <field name="padding">4</field>
+        </record>
     </data>
 </odoo>

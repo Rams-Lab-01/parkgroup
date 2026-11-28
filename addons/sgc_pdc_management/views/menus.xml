@@ -1,17 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <menuitem id="menu_sgc_pdc_root" name="Cheques (PDC)"
-              parent="sgc_offplan_rental_property_management.main_menu_rental_management"
-              sequence="45"
-              groups="group_pdc_user,sgc_offplan_rental_property_management.property_rental_manager"/>
+    <!-- Accounting / Invoicing app: top menu "Cheques (PDC)" between Vendors and Accounting.
+         Invoicing users get PDC User rights through security/pdc_account_groups.xml. -->
+    <menuitem id="menu_sgc_pdc_root" name="Cheques (PDC)" parent="account.menu_finance" sequence="3"
+              groups="group_pdc_user"/>
     <menuitem id="menu_sgc_pdc_attention" name="Needing Attention" parent="menu_sgc_pdc_root"
               action="action_sgc_pdc_cheque_attention" sequence="1"/>
-    <menuitem id="menu_sgc_pdc_receivable" name="Receivable" parent="menu_sgc_pdc_root"
+    <menuitem id="menu_sgc_pdc_receivable" name="Received Cheques" parent="menu_sgc_pdc_root"
               action="action_sgc_pdc_cheque_receivable" sequence="10"/>
-    <menuitem id="menu_sgc_pdc_payable" name="Payable" parent="menu_sgc_pdc_root"
+    <menuitem id="menu_sgc_pdc_payable" name="Issued Cheques" parent="menu_sgc_pdc_root"
               action="action_sgc_pdc_cheque_payable" sequence="20"/>
     <menuitem id="menu_sgc_pdc_all" name="All Cheques" parent="menu_sgc_pdc_root"
               action="action_sgc_pdc_cheque_all" sequence="30"/>
+    <menuitem id="menu_sgc_pdc_batch" name="Cheque Batches" parent="menu_sgc_pdc_root"
+              action="action_sgc_pdc_batch" sequence="40"/>
+    <menuitem id="menu_sgc_pdc_deposit" name="Deposit Slips" parent="menu_sgc_pdc_root"
+              action="action_sgc_pdc_deposit" sequence="50"/>
+    <menuitem id="menu_sgc_pdc_analysis" name="Cheque Analysis" parent="menu_sgc_pdc_root"
+              action="action_sgc_pdc_cheque_analysis" sequence="60"/>
     <menuitem id="menu_sgc_pdc_settings" name="Settings" parent="menu_sgc_pdc_root"
               action="action_sgc_pdc_settings" sequence="90" groups="group_pdc_manager"/>
+
+    <!-- Same register from the property app for the property team -->
+    <menuitem id="menu_sgc_pdc_property" name="Cheques (PDC)"
+              parent="sgc_offplan_rental_property_management.main_menu_rental_management"
+              action="action_sgc_pdc_cheque_all" sequence="45"
+              groups="group_pdc_user,sgc_offplan_rental_property_management.property_rental_manager"/>
 </odoo>

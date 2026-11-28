@@ -4,32 +4,45 @@
         <field name="name">sgc.pdc.cheque.list</field>
         <field name="model">sgc.pdc.cheque</field>
         <field name="arch" type="xml">
-            <list string="Post-Dated Cheques"
+            <list string="Post-Dated Cheques" multi_edit="1"
                   decoration-danger="maturity_status == 'matured'"
                   decoration-warning="maturity_status == 'upcoming' and days_to_maturity &lt;= 7"
                   decoration-success="state == 'cleared'"
                   decoration-muted="state in ('cancelled', 'returned')">
-                <field name="name"/>
-                <field name="direction" optional="show"/>
-                <field name="partner_id"/>
-                <field name="property_id" optional="show"/>
-                <field name="cheque_number"/>
-                <field name="bank_name" optional="show"/>
-                <field name="received_date" optional="show"/>
-                <field name="cheque_date"/>
+                <field name="name" readonly="1"/>
+                <field name="direction" optional="show" readonly="1"/>
+                <field name="partner_type" optional="show" readonly="1"/>
+                <field name="counterpart_account_id" optional="hide" readonly="1"/>
+                <field name="partner_id" readonly="1"/>
+                <field name="property_id" optional="show" readonly="1"/>
+                <field name="sale_contract_id" optional="hide" readonly="1"/>
+                <field name="installment_id" optional="hide" readonly="1"/>
+                <field name="cheque_number" readonly="1"/>
+                <field name="bank_name" optional="show" readonly="1"/>
+                <field name="received_date" optional="hide" readonly="1"/>
+                <field name="cheque_date" readonly="1"/>
+                <field name="days_to_maturity" optional="show" readonly="1"/>
+                <field name="journal_id" optional="hide" readonly="state in ('cleared', 'cancelled')"/>
+                <field name="batch_id" optional="hide" readonly="1"/>
+                <field name="deposit_id" optional="hide"/>
                 <field name="deposit_date" optional="hide"/>
                 <field name="clear_date" optional="hide"/>
                 <field name="bounce_date" optional="hide"/>
-                <field name="days_to_maturity" optional="show"/>
-                <field name="amount" sum="Total"/>
+                <field name="invoice_id" optional="hide" readonly="1"/>
+                <field name="payment_id" optional="hide"/>
+                <field name="company_id" optional="hide" groups="base.group_multi_company" readonly="1"/>
+                <field name="amount" sum="Total" readonly="1"/>
                 <field name="currency_id" column_invisible="True"/>
-                <field name="maturity_status" widget="badge" optional="hide"/>
+                <field name="maturity_status" widget="badge" optional="hide"
+                       decoration-danger="maturity_status == 'matured'" decoration-info="maturity_status == 'upcoming'"/>
                 <field name="state" widget="badge"
                        decoration-info="state == 'registered'"
                        decoration-warning="state == 'deposited'"
                        decoration-success="state == 'cleared'"
                        decoration-danger="state == 'bounced'"/>
+                <field name="is_mirror" string="PGRE" optional="hide"/>
                 <field name="user_id" widget="many2one_avatar_user" optional="hide"/>
+                <field name="activity_ids" widget="list_activity" optional="hide"/>
             </list>
         </field>
     </record>
@@ -40,25 +53,28 @@
         <field name="arch" type="xml">
             <form string="Post-Dated Cheque">
                 <header>
+                    <button name="action_register" string="Register (In Hand)" type="object" class="btn-primary"
+                            invisible="state != 'draft' or is_mirror"/>
+                    <button name="action_deposit" string="Deposit" type="object" class="btn-primary"
+                            invisible="state != 'registered' or is_mirror"/>
+                    <button name="action_clear" string="Mark Cleared" type="object" class="btn-primary"
+                            invisible="state not in ('registered', 'deposited') or is_mirror"
+                            confirm="This books the money in the selected bank journal. Continue?"/>
+                    <button name="action_bounce" string="Bounced" type="object"
+                            invisible="state not in ('registered', 'deposited') or is_mirror"/>
+                    <button name="action_return" string="Return to Party" type="object"
+                            invisible="state not in ('registered', 'bounced') or is_mirror"/>
                     <button name="action_print_receipt" string="Print Receipt" type="object"
                             invisible="state == 'draft'"/>
-                    <button name="action_register" string="Register (In Hand)" type="object"
-                            class="btn-primary" invisible="state != 'draft'"/>
-                    <button name="action_deposit" string="Deposit" type="object"
-                            class="btn-primary" invisible="state != 'registered'"/>
-                    <button name="action_clear" string="Mark Cleared" type="object"
-                            class="btn-primary" invisible="state not in ('registered', 'deposited')"
-                            confirm="This books the payment in the selected journal. Continue?"/>
-                    <button name="action_bounce" string="Bounced" type="object"
-                            invisible="state not in ('registered', 'deposited')"/>
-                    <button name="action_return" string="Return to Party" type="object"
-                            invisible="state not in ('registered', 'bounced')"/>
+                    <button name="action_print_cheque" string="Print Cheque" type="object"
+                            invisible="direction != 'outbound' or state in ('cancelled', 'cleared')"/>
+                    <button name="action_email_receipts" string="Email Receipt" type="object"
+                            invisible="state == 'draft'"/>
                     <button name="action_cancel" string="Cancel" type="object"
-                            invisible="state not in ('draft', 'registered', 'bounced', 'returned')"/>
+                            invisible="state not in ('draft', 'registered', 'bounced', 'returned') or is_mirror"/>
                     <button name="action_reset_draft" string="Reset to Draft" type="object"
-                            invisible="state not in ('cancelled', 'bounced', 'returned')"/>
-                    <field name="state" widget="statusbar"
-                           statusbar_visible="draft,registered,deposited,cleared"/>
+                            invisible="state not in ('cancelled', 'bounced', 'returned') or is_mirror"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,registered,deposited,cleared"/>
                 </header>
                 <sheet>
                     <div name="button_box" class="oe_button_box">
@@ -68,53 +84,115 @@
                         </button>
                         <button name="action_open_payment" type="object" class="oe_stat_button"
                                 icon="fa-money" invisible="not payment_id">
-                            <div class="o_stat_info"><span class="o_stat_text">Payment</span></div>
+                            <div class="o_stat_info">
+                                <span class="o_stat_text">Payment</span>
+                                <span class="o_stat_value"><field name="payment_state" readonly="1"/></span>
+                            </div>
+                        </button>
+                        <button name="action_open_moves" type="object" class="oe_stat_button"
+                                icon="fa-bars" invisible="not move_count">
+                            <field name="move_count" widget="statinfo" string="Entries"/>
                         </button>
                     </div>
                     <widget name="web_ribbon" title="Matured" bg_color="text-bg-danger"
                             invisible="maturity_status != 'matured'"/>
+                    <widget name="web_ribbon" title="Bounced" bg_color="text-bg-danger" invisible="state != 'bounced'"/>
+                    <widget name="web_ribbon" title="Cleared" bg_color="text-bg-success" invisible="state != 'cleared'"/>
                     <div class="oe_title">
-                        <h1><field name="name"/></h1>
+                        <label for="name" string="Cheque Reference"/>
+                        <h1><field name="name" readonly="1"/></h1>
+                        <field name="direction" widget="radio" options="{'horizontal': true}"
+                               readonly="state != 'draft' or installment_id or is_mirror"/>
+                    </div>
+                    <div class="alert alert-info mb-2" role="status" invisible="not is_mirror">
+                        Mirrored from PGRE (cheque <field name="pgre_id" readonly="1" class="oe_inline"/>).
+                        PGRE posts its accounting and status; this record is for monitoring only.
                     </div>
                     <group>
                         <group string="Cheque">
-                            <field name="direction" readonly="state != 'draft'"/>
-                            <field name="partner_id" readonly="state != 'draft'"/>
-                            <field name="cheque_number" readonly="state != 'draft'"/>
-                            <field name="bank_name" readonly="state != 'draft'"/>
-                            <field name="received_date" readonly="state not in ('draft', 'registered')"/>
-                            <field name="cheque_date" readonly="state in ('cleared', 'cancelled')"/>
-                            <field name="amount" readonly="state != 'draft'"/>
-                            <field name="currency_id" readonly="state != 'draft'"/>
+                            <field name="partner_id" readonly="state != 'draft' or is_mirror"/>
+                            <field name="partner_type" widget="radio" options="{'horizontal': true}"
+                                   readonly="state != 'draft' or is_mirror"/>
+                            <field name="cheque_number" readonly="state != 'draft' or is_mirror"/>
+                            <field name="bank_name" readonly="state != 'draft' or is_mirror" placeholder="e.g. Emirates NBD"/>
+                            <label for="amount"/>
+                            <div class="o_row">
+                                <field name="amount" readonly="state != 'draft' or is_mirror"/>
+                                <field name="currency_id" readonly="state != 'draft' or is_mirror" groups="base.group_multi_currency"/>
+                            </div>
+                            <field name="memo" readonly="state in ('cleared', 'cancelled') or is_mirror"
+                                   placeholder="e.g. Instalment 4 of unit 1203"/>
                         </group>
-                        <group string="Processing">
-                            <field name="journal_id" required="state in ('deposited')"
-                                   readonly="state in ('cleared', 'cancelled')"/>
-                            <field name="user_id" widget="many2one_avatar_user"/>
-                            <field name="company_id" groups="base.group_multi_company"/>
-                            <field name="days_to_maturity"
-                                   invisible="state not in ('registered', 'deposited')"/>
-                            <field name="maturity_status" widget="badge" invisible="maturity_status == 'na'"/>
+                        <group string="Dates">
+                            <field name="received_date" readonly="state not in ('draft', 'registered') or is_mirror"/>
+                            <field name="cheque_date" readonly="state in ('cleared', 'cancelled') or is_mirror"/>
+                            <field name="days_to_maturity" invisible="state not in ('registered', 'deposited')"/>
+                            <field name="maturity_status" widget="badge" invisible="maturity_status == 'na'"
+                                   decoration-danger="maturity_status == 'matured'"
+                                   decoration-info="maturity_status == 'upcoming'"/>
                             <field name="deposit_date" invisible="not deposit_date"/>
                             <field name="clear_date" invisible="not clear_date"/>
                             <field name="bounce_date" invisible="not bounce_date"/>
                             <field name="returned_date" invisible="not returned_date"/>
-                            <field name="bounce_reason" invisible="not bounce_reason"/>
                         </group>
                     </group>
-                    <group string="Linked Records">
-                        <group>
-                            <field name="installment_id" readonly="state != 'draft'"/>
-                            <field name="sale_contract_id" readonly="state != 'draft'"/>
-                            <field name="tenancy_id" readonly="state != 'draft'"/>
-                        </group>
-                        <group>
-                            <field name="rent_invoice_id" readonly="state != 'draft'"/>
-                            <field name="property_id" readonly="state != 'draft'"/>
-                            <field name="invoice_id" readonly="state in ('cleared', 'cancelled')"/>
-                        </group>
-                    </group>
-                    <field name="notes" placeholder="Notes..."/>
+                    <notebook>
+                        <page string="In Respect Of" name="links">
+                            <group>
+                                <group string="Settles">
+                                    <field name="invoice_id" readonly="state in ('cleared', 'cancelled') or is_mirror or counterpart_account_id"
+                                           options="{'no_create': True}"/>
+                                    <field name="extra_invoice_ids" widget="many2many_tags" invisible="not invoice_id"
+                                           readonly="state in ('cleared', 'cancelled') or is_mirror"
+                                           options="{'no_create': True}"/>
+                                    <field name="counterpart_account_id"
+                                           readonly="state != 'draft' or is_mirror or invoice_id or installment_id"
+                                           options="{'no_create': True}"
+                                           placeholder="Party receivable / payable"/>
+                                    <field name="batch_id" readonly="state != 'draft' or is_mirror" options="{'no_create': True}"/>
+                                </group>
+                                <group string="Property (optional)">
+                                    <field name="installment_id" readonly="state != 'draft' or is_mirror or counterpart_account_id"
+                                           options="{'no_create': True}"/>
+                                    <field name="sale_contract_id" readonly="state != 'draft' or is_mirror"
+                                           options="{'no_create': True}"/>
+                                    <field name="property_id" readonly="state != 'draft' or is_mirror" options="{'no_create': True}"/>
+                                    <field name="tenancy_id" readonly="state != 'draft' or is_mirror" options="{'no_create': True}"/>
+                                    <field name="rent_invoice_id" readonly="state != 'draft' or is_mirror"
+                                           options="{'no_create': True}"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Accounting" name="accounting">
+                            <group>
+                                <group>
+                                    <field name="journal_id" readonly="state in ('cleared', 'cancelled') or is_mirror"
+                                           required="state == 'deposited'" options="{'no_create': True}"/>
+                                    <field name="holding_account_id"/>
+                                    <field name="company_id" groups="base.group_multi_company"
+                                           readonly="state != 'draft' or is_mirror"/>
+                                    <field name="user_id" widget="many2one_avatar_user"/>
+                                </group>
+                                <group>
+                                    <field name="payment_id"/>
+                                    <field name="register_move_id"/>
+                                    <field name="clear_move_id"/>
+                                    <field name="deposit_id"/>
+                                </group>
+                            </group>
+                            <div class="text-muted small">
+                                With a PDC holding account set in PDC Settings, registering posts the cheque to that
+                                account and clearing moves it to the bank and settles the invoice. Without one, the
+                                payment is booked when the cheque clears.
+                            </div>
+                        </page>
+                        <page string="Bounce" name="bounce" invisible="not bounce_reason">
+                            <field name="bounce_reason" readonly="1"/>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="notes" placeholder="Internal notes..."/>
+                        </page>
+                    </notebook>
                 </sheet>
                 <chatter/>
             </form>
@@ -125,37 +203,95 @@
         <field name="name">sgc.pdc.cheque.search</field>
         <field name="model">sgc.pdc.cheque</field>
         <field name="arch" type="xml">
-            <search string="Cheques">
-                <field name="name"/>
-                <field name="cheque_number"/>
+            <search string="Post-Dated Cheques">
+                <field name="name" filter_domain="['|', ('name', 'ilike', self), ('cheque_number', 'ilike', self)]"
+                       string="Reference / Cheque No."/>
                 <field name="partner_id"/>
                 <field name="property_id"/>
+                <field name="sale_contract_id"/>
                 <field name="bank_name"/>
-                <field name="deposit_date"/>
-                <field name="clear_date"/>
-                <filter name="f_receivable" string="Receivable" domain="[('direction', '=', 'inbound')]"/>
-                <filter name="f_payable" string="Payable" domain="[('direction', '=', 'outbound')]"/>
+                <field name="batch_id"/>
+                <field name="deposit_id"/>
+                <field name="journal_id"/>
+                <field name="amount"/>
+                <filter name="f_receivable" string="Received" domain="[('direction', '=', 'inbound')]"/>
+                <filter name="f_payable" string="Issued" domain="[('direction', '=', 'outbound')]"/>
                 <separator/>
+                <filter name="f_draft" string="Draft" domain="[('state', '=', 'draft')]"/>
                 <filter name="f_in_hand" string="In Hand" domain="[('state', '=', 'registered')]"/>
                 <filter name="f_deposited" string="Deposited" domain="[('state', '=', 'deposited')]"/>
                 <filter name="f_cleared" string="Cleared" domain="[('state', '=', 'cleared')]"/>
                 <filter name="f_bounced" string="Bounced" domain="[('state', '=', 'bounced')]"/>
+                <filter name="f_open" string="Open (in hand or deposited)"
+                        domain="[('state', 'in', ('registered', 'deposited'))]"/>
                 <separator/>
                 <filter name="f_matured" string="Matured (action needed)"
                         domain="[('maturity_status', '=', 'matured')]"/>
                 <filter name="f_upcoming" string="Upcoming (next 7 days)"
                         domain="[('state', 'in', ('registered', 'deposited')),
                                  ('cheque_date', '&gt;', context_today().strftime('%Y-%m-%d')),
-                                 ('cheque_date', '&lt;=', (context_today() + datetime.timedelta(days=7)).strftime('%Y-%m-%d'))]"/>
+                                 ('cheque_date', '&lt;=', (context_today() + relativedelta(days=7)).strftime('%Y-%m-%d'))]"/>
+                <filter name="f_maturity" string="Maturity Date" date="cheque_date"/>
+                <separator/>
+                <filter name="f_no_journal" string="No Bank Journal" domain="[('journal_id', '=', False)]"/>
+                <filter name="f_mirror" string="Mirrored from PGRE" domain="[('is_mirror', '=', True)]"/>
+                <filter name="f_odoo" string="Created in Odoo" domain="[('is_mirror', '=', False)]"/>
                 <filter name="f_mine" string="My Cheques" domain="[('user_id', '=', uid)]"/>
+                <separator/>
+                <filter name="activities_overdue" string="Late Activities" invisible="1"
+                        domain="[('my_activity_date_deadline', '&lt;', context_today().strftime('%Y-%m-%d'))]"/>
                 <group>
                     <filter name="g_state" string="Status" context="{'group_by': 'state'}"/>
                     <filter name="g_direction" string="Direction" context="{'group_by': 'direction'}"/>
                     <filter name="g_partner" string="Party" context="{'group_by': 'partner_id'}"/>
+                    <filter name="g_partner_type" string="Party Role" context="{'group_by': 'partner_type'}"/>
+                    <filter name="g_account" string="Booked Against" context="{'group_by': 'counterpart_account_id'}"/>
                     <filter name="g_property" string="Property" context="{'group_by': 'property_id'}"/>
+                    <filter name="g_bank" string="Drawee Bank" context="{'group_by': 'bank_name'}"/>
+                    <filter name="g_journal" string="Bank Journal" context="{'group_by': 'journal_id'}"/>
+                    <filter name="g_batch" string="Batch" context="{'group_by': 'batch_id'}"/>
+                    <filter name="g_company" string="Company" context="{'group_by': 'company_id'}"
+                            groups="base.group_multi_company"/>
                     <filter name="g_month" string="Maturity Month" context="{'group_by': 'cheque_date:month'}"/>
                 </group>
             </search>
+        </field>
+    </record>
+
+    <record id="sgc_pdc_cheque_kanban" model="ir.ui.view">
+        <field name="name">sgc.pdc.cheque.kanban</field>
+        <field name="model">sgc.pdc.cheque</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" class="o_kanban_small_column" quick_create="false"
+                    group_create="false" group_delete="false" group_edit="false" records_draggable="false">
+                <field name="currency_id"/>
+                <field name="maturity_status"/>
+                <progressbar field="maturity_status" colors='{"matured": "danger", "upcoming": "info", "na": "muted"}'
+                             sum_field="amount"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex justify-content-between">
+                            <field name="partner_id" class="fw-bold"/>
+                            <field name="amount" widget="monetary" class="fw-bold"/>
+                        </div>
+                        <div class="text-muted">
+                            <field name="cheque_number"/> · <field name="bank_name"/>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span><i class="fa fa-calendar me-1" title="Maturity"/><field name="cheque_date"/></span>
+                            <field name="direction" widget="badge"/>
+                        </div>
+                        <div class="text-muted small"><field name="property_id"/></div>
+                        <footer>
+                            <field name="name" class="small text-muted"/>
+                            <div class="ms-auto d-flex align-items-center">
+                                <field name="activity_ids" widget="kanban_activity"/>
+                                <field name="user_id" widget="many2one_avatar_user" class="ms-1"/>
+                            </div>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
         </field>
     </record>
 
@@ -163,10 +299,13 @@
         <field name="name">sgc.pdc.cheque.calendar</field>
         <field name="model">sgc.pdc.cheque</field>
         <field name="arch" type="xml">
-            <calendar string="Cheque Maturity" date_start="cheque_date" color="state" mode="month">
+            <calendar string="Cheque Maturities" date_start="cheque_date" color="state" mode="month"
+                      event_open_popup="true" quick_create="false">
                 <field name="partner_id"/>
                 <field name="amount"/>
-                <field name="state"/>
+                <field name="cheque_number"/>
+                <field name="state" filters="1"/>
+                <field name="direction" filters="1"/>
             </calendar>
         </field>
     </record>
@@ -175,7 +314,7 @@
         <field name="name">sgc.pdc.cheque.pivot</field>
         <field name="model">sgc.pdc.cheque</field>
         <field name="arch" type="xml">
-            <pivot string="Cheque Analysis">
+            <pivot string="Cheque Analysis" sample="1">
                 <field name="cheque_date" interval="month" type="row"/>
                 <field name="state" type="col"/>
                 <field name="amount" type="measure"/>
@@ -183,24 +322,60 @@
         </field>
     </record>
 
+    <record id="sgc_pdc_cheque_graph" model="ir.ui.view">
+        <field name="name">sgc.pdc.cheque.graph</field>
+        <field name="model">sgc.pdc.cheque</field>
+        <field name="arch" type="xml">
+            <graph string="Cheques by Maturity" type="bar" stacked="1" sample="1">
+                <field name="cheque_date" interval="month"/>
+                <field name="state"/>
+                <field name="amount" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="sgc_pdc_cheque_activity" model="ir.ui.view">
+        <field name="name">sgc.pdc.cheque.activity</field>
+        <field name="model">sgc.pdc.cheque</field>
+        <field name="arch" type="xml">
+            <activity string="Cheques">
+                <templates>
+                    <div t-name="activity-box">
+                        <div class="d-flex flex-column">
+                            <field name="partner_id" class="fw-bold"/>
+                            <span><field name="cheque_number"/> · <field name="amount" widget="monetary"/></span>
+                            <field name="cheque_date" class="text-muted"/>
+                        </div>
+                    </div>
+                </templates>
+                <field name="currency_id"/>
+            </activity>
+        </field>
+    </record>
+
     <record id="action_sgc_pdc_cheque_all" model="ir.actions.act_window">
         <field name="name">Post-Dated Cheques</field>
         <field name="res_model">sgc.pdc.cheque</field>
-        <field name="view_mode">list,form,calendar,pivot</field>
+        <field name="view_mode">list,kanban,form,calendar,pivot,graph,activity</field>
         <field name="search_view_id" ref="sgc_pdc_cheque_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Register a post-dated cheque</p>
+            <p>Track every cheque received or issued (buyers, tenants, brokers, vendors, contractors), from in hand to
+                deposited and cleared, with maturity alerts.</p>
+        </field>
     </record>
     <record id="action_sgc_pdc_cheque_receivable" model="ir.actions.act_window">
-        <field name="name">Receivable Cheques</field>
+        <field name="name">Received Cheques</field>
         <field name="res_model">sgc.pdc.cheque</field>
-        <field name="view_mode">list,form,calendar,pivot</field>
+        <field name="view_mode">list,kanban,form,calendar,pivot,graph,activity</field>
         <field name="domain">[('direction', '=', 'inbound')]</field>
         <field name="context">{'default_direction': 'inbound'}</field>
         <field name="search_view_id" ref="sgc_pdc_cheque_search"/>
     </record>
     <record id="action_sgc_pdc_cheque_payable" model="ir.actions.act_window">
-        <field name="name">Payable Cheques</field>
+        <field name="name">Issued Cheques</field>
         <field name="res_model">sgc.pdc.cheque</field>
-        <field name="view_mode">list,form,calendar,pivot</field>
+        <field name="view_mode">list,kanban,form,calendar,pivot,graph,activity</field>
         <field name="domain">[('direction', '=', 'outbound')]</field>
         <field name="context">{'default_direction': 'outbound'}</field>
         <field name="search_view_id" ref="sgc_pdc_cheque_search"/>
@@ -208,8 +383,15 @@
     <record id="action_sgc_pdc_cheque_attention" model="ir.actions.act_window">
         <field name="name">Cheques Needing Attention</field>
         <field name="res_model">sgc.pdc.cheque</field>
-        <field name="view_mode">list,form,calendar</field>
+        <field name="view_mode">list,kanban,form,calendar</field>
         <field name="context">{'search_default_f_matured': 1}</field>
+        <field name="search_view_id" ref="sgc_pdc_cheque_search"/>
+    </record>
+    <record id="action_sgc_pdc_cheque_analysis" model="ir.actions.act_window">
+        <field name="name">Cheque Analysis</field>
+        <field name="res_model">sgc.pdc.cheque</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="context">{'search_default_f_open': 1}</field>
         <field name="search_view_id" ref="sgc_pdc_cheque_search"/>
     </record>
 </odoo>
