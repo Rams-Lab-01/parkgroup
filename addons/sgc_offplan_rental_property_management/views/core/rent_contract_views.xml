@@ -15,6 +15,10 @@
                 <field name="landlord_id"/>
                 <field name="start_date"/>
                 <field name="end_date"/>
+                <field name="payment_frequency" optional="show"/>
+                <field name="security_deposit" widget="monetary" sum="Total" optional="hide"/>
+                <field name="total_rent" widget="monetary" sum="Total" optional="hide"/>
+                <field name="company_id" optional="hide" groups="base.group_multi_company"/>
                 <field name="currency_id" column_invisible="1"/>
                 <field name="rent_amount" widget="monetary" sum="Total"/>
                 <field name="state" widget="badge"
@@ -255,6 +259,25 @@
     </record>
 
     <!-- ═══════════════════════════════════════════════════════════════════
+         Pivot view
+    ═══════════════════════════════════════════════════════════════════ -->
+    <record id="view_rent_contract_pivot" model="ir.ui.view">
+        <field name="name">rent.contract.pivot</field>
+        <field name="model">rent.contract</field>
+        <field name="arch" type="xml">
+            <pivot string="Rent Contracts" sample="1">
+                <field name="property_id" type="row"/>
+                <field name="company_id" type="row"/>
+                <field name="state" type="col"/>
+                <field name="payment_frequency" type="col"/>
+                <field name="rent_amount" type="measure"/>
+                <field name="security_deposit" type="measure"/>
+                <field name="total_rent" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
          Search view
     ═══════════════════════════════════════════════════════════════════ -->
     <record id="view_rent_contract_search" model="ir.ui.view">
@@ -263,8 +286,11 @@
         <field name="arch" type="xml">
             <search string="Search Rent Contracts">
                 <field name="name" string="Contract Reference"/>
-                <field name="property_id"/>
+                <field name="property_id"
+                       string="Unit"
+                       filter_domain="['|', '|', ('property_id.unit_number', 'ilike', self), ('property_id.name', 'ilike', self), ('property_id.property_code', 'ilike', self)]"/>
                 <field name="tenant_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
                 <filter string="Draft"
                         name="filter_draft"
                         domain="[('state', '=', 'draft')]"/>
@@ -280,9 +306,16 @@
                 <filter string="Status"
                         name="group_state"
                         context="{'group_by': 'state'}"/>
-                <filter string="Property"
+                <filter string="Unit"
                         name="group_property"
                         context="{'group_by': 'property_id'}"/>
+                <filter string="Tenant"
+                        name="group_tenant"
+                        context="{'group_by': 'tenant_id'}"/>
+                <filter string="Company"
+                        name="group_company"
+                        context="{'group_by': 'company_id'}"
+                        groups="base.group_multi_company"/>
             </search>
         </field>
     </record>
@@ -293,7 +326,7 @@
     <record id="action_rent_contract" model="ir.actions.act_window">
         <field name="name">Rent Contracts</field>
         <field name="res_model">rent.contract</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,pivot,form</field>
         <field name="search_view_id" ref="view_rent_contract_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">

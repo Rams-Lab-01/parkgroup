@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <odoo>
         <record id="agreement_template_view_form" model="ir.ui.view">
             <field name="name">agreement.template.view.form</field>
@@ -16,6 +16,10 @@
                         <group>
                             <field name="company_id" required="1"/>
                             <field name="model" readonly="1" force_save="1" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="project_ids" widget="many2many_tags"/>
+                            <field name="sub_project_ids" widget="many2many_tags"/>
                         </group>
                         <div class="font-italic text-muted">
                             To use a dynamic template, you must specify variables like {{1}}. In the 'Variable' tab, you

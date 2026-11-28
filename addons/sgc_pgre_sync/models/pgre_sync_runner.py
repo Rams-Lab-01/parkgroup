@@ -272,7 +272,7 @@ class PgreSyncRunner(models.Model):
         inside a web worker; running it there has been observed to kill the
         worker. Invoke it from a separate process instead:
 
-            docker exec -i sgc_rent_mt odoo shell -d sgc_mt_parkgroup --no-http
+            docker exec -i sgc_rent_mt odoo shell -d <tenant-db> --no-http
             >>> env['pgre.sync.runner'].run_post_test()
         """
         self.ensure_one()

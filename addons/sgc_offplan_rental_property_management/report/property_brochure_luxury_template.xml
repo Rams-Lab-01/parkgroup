@@ -13,7 +13,6 @@
             <t t-foreach="docs" t-as="property">
                 <div class="article" t-att-data-oe-model="property._name" t-att-data-oe-id="property.id">
                 <t t-set="currency" t-value="property.company_id.currency_id"/>
-                <t t-set="currency_symbol" t-value="currency.symbol or 'AED'"/>
                 <t t-set="region" t-value="property.region_id.name or ''"/>
                 <t t-set="project" t-value="property.project_id.name or ''"/>
                 <t t-set="sub_project" t-value="property.sub_project_id.name or ''"/>
@@ -280,7 +279,7 @@
                         text-transform: uppercase;
                         color: #c9a961;
                         text-align: center;
-                        margin: 8mm 0 4mm 0;
+                        margin: 5mm 0 3mm 0;
                     }
                     .features {
                         width: 100%;
@@ -288,7 +287,7 @@
                     }
                     .features td {
                         width: 50%;
-                        padding: 2.6mm 4mm;
+                        padding: 1.3mm 4mm;
                         font-family: Arial, sans-serif;
                         font-size: 9.5px;
                         color: #ded7c7;
@@ -300,12 +299,19 @@
                         font-size: 7px;
                         margin-right: 7px;
                     }
+                    .features img {
+                        width: 20px;
+                        height: 20px;
+                        vertical-align: middle;
+                        margin-right: 8px;
+                        border-radius: 3px;
+                    }
                     .nearby {
                         width: 100%;
                         border-collapse: collapse;
                     }
                     .nearby td {
-                        padding: 2.6mm 3mm;
+                        padding: 1.6mm 3mm;
                         border-bottom: 1px solid #22334d;
                         vertical-align: middle;
                         font-family: Arial, sans-serif;
@@ -313,7 +319,7 @@
                         color: #ded7c7;
                     }
                     .nearby .ic { width: 9mm; }
-                    .nearby .ic img { width: 15px; height: 15px; display: inline-block; }
+                    .nearby .ic img { width: 20px; height: 20px; display: inline-block; border-radius: 3px; }
 
                     /* ── FACTS ── */
                     .facts {
@@ -323,7 +329,7 @@
                     }
                     .facts td {
                         width: 50%;
-                        padding: 3.2mm 4mm;
+                        padding: 2.4mm 4mm;
                         border-bottom: 1px solid #22334d;
                         vertical-align: top;
                     }
@@ -488,10 +494,10 @@
                                     <div class="cv-stat-label">Price</div>
                                     <div class="cv-stat-value is-gold">
                                         <t t-if="property.sale_price">
-                                            <t t-out="currency_symbol"/> <t t-out="'{:,.0f}'.format(property.sale_price)"/>
+                                            <t t-out="property.sale_price" t-options="{'widget': 'monetary', 'display_currency': currency}"/>
                                         </t>
                                         <t t-elif="property.rent_price">
-                                            <t t-out="currency_symbol"/> <t t-out="'{:,.0f}'.format(property.rent_price)"/>/yr
+                                            <t t-out="property.rent_price" t-options="{'widget': 'monetary', 'display_currency': currency}"/>/yr
                                         </t>
                                     </div>
                                 </td>
@@ -553,10 +559,12 @@
                                 <t t-foreach="range(0, len(amenities), 2)" t-as="i">
                                     <tr>
                                         <td>
-                                            <span class="diamond">&#9670;</span><t t-out="amenities[i].title"/>
+                                            <img t-if="amenities[i].image" t-att-src="image_data_uri(amenities[i].image)" t-att-alt="amenities[i].title"/>
+                                            <span t-else="" class="diamond">&#9670;</span><t t-out="amenities[i].title"/>
                                         </td>
                                         <td t-if="i + 1 &lt; len(amenities)">
-                                            <span class="diamond">&#9670;</span><t t-out="amenities[i + 1].title"/>
+                                            <img t-if="amenities[i + 1].image" t-att-src="image_data_uri(amenities[i + 1].image)" t-att-alt="amenities[i + 1].title"/>
+                                            <span t-else="" class="diamond">&#9670;</span><t t-out="amenities[i + 1].title"/>
                                         </td>
                                         <td t-else=""/>
                                     </tr>
@@ -588,12 +596,16 @@
                         <t t-if="nearby">
                             <div class="subhead">Lifestyle &amp; Location</div>
                             <table class="nearby">
-                                <t t-foreach="nearby" t-as="n">
+                                <!-- two per row so a long list stays clear of the page footer -->
+                                <t t-foreach="range(0, len(nearby), 2)" t-as="i">
                                     <tr>
-                                        <td class="ic">
-                                            <img t-att-src="'%s%s' % (base_url, n.icon_url)" t-att-alt="n.name"/>
-                                        </td>
-                                        <td t-out="n.name"/>
+                                        <t t-foreach="nearby[i:i + 2]" t-as="n">
+                                            <td class="ic">
+                                                <img t-att-src="image_data_uri(n.image) if n.image else '%s%s' % (base_url, n.icon_url)" t-att-alt="n.name"/>
+                                            </td>
+                                            <td t-out="n.name"/>
+                                        </t>
+                                        <t t-if="len(nearby[i:i + 2]) == 1"><td class="ic"/><td/></t>
                                     </tr>
                                 </t>
                             </table>

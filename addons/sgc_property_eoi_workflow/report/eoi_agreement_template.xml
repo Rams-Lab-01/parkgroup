@@ -3,52 +3,38 @@
     <template id="eoi_agreement_template">
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="o">
-                <div class="article" style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #1e293b; line-height: 1.4; padding: 10px 15px;">
+                <t t-set="company" t-value="o.company_id or env.company"/>
+                <t t-set="layout_document_title" t-value="'Expression of Interest'"/>
+                <t t-set="report_ref" t-value="o.name or ''"/>
+                <t t-set="report_date" t-value="o.eoi_date or o.contract_date or o.create_date"/>
+                <t t-call="sgc_brand.letterhead"/>
+                <div class="article" style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #1B2B3F; line-height: 1.4; padding: 10px 15px;">
                     
                     <!-- ─── PAGE 1: PARTICULARS ──────────────────────────────────────── -->
                     
-                    <!-- Header -->
-                    <table style="width: 100%; margin-bottom: 25px; border-collapse: collapse;">
-                        <tr>
-                            <td style="vertical-align: middle; width: 65%;">
-                                <div style="background-color: #bcd4f2; color: #0f2438; font-weight: 800; font-size: 14pt; padding: 10px 18px; letter-spacing: 0.5px; border-radius: 2px;">
-                                    EXPRESSION OF INTEREST "EOI"
-                                </div>
-                            </td>
-                            <td style="vertical-align: middle; text-align: right; width: 35%;">
-                                <div style="font-family: Georgia, serif; font-size: 26pt; font-weight: 900; color: #1b3a57; line-height: 0.9; letter-spacing: 2px;">
-                                    PARK
-                                </div>
-                                <div style="font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 10pt; font-weight: 700; color: #64748b; letter-spacing: 4px; margin-top: 3px;">
-                                    GROUP
-                                </div>
-                            </td>
-                        </tr>
-                    </table>
-
                     <!-- SECTION 1: SELLER'S DETAILS -->
-                    <div style="background-color: #bcd4f2; color: #0f2438; font-weight: 800; font-size: 10pt; padding: 6px 12px; letter-spacing: 0.5px; margin-bottom: 0;">
+                    <div style="background-color: #E9EEF4; color: #0D2A48; font-weight: 800; font-size: 10pt; padding: 6px 12px; letter-spacing: 0.5px; margin-bottom: 0;">
                         SELLER'S DETAILS
                     </div>
-                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; border: 1px solid #cbd5e1;">
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="width: 32%; padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; border: 1px solid #E2E6EB;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="width: 32%; padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">
                                 Name of the Seller
                             </td>
                             <td style="padding: 7px 10px; font-weight: 600;">
                                 <span t-esc="o.seller_company_name or o.company_id.name or 'PARK RESIDENCY REAL ESTATE DEVELOPMENT LLC'"/>
                             </td>
                         </tr>
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">
                                 Registration Number
                             </td>
                             <td style="padding: 7px 10px;">
                                 <span t-esc="o.seller_registration_no or '114030 / RERA-9992'"/>
                             </td>
                         </tr>
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">
                                 Address
                             </td>
                             <td style="padding: 7px 10px;">
@@ -56,64 +42,64 @@
                             </td>
                         </tr>
                         <tr>
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">
                                 Telephone Number
                             </td>
                             <td style="padding: 7px 10px;">
-                                <span t-esc="o.seller_telephone or '+971 4 222 9992'"/>
+                                <span t-esc="o.seller_telephone or ''"/>
                             </td>
                         </tr>
                     </table>
 
                     <!-- SECTION 2: PURCHASER DETAILS -->
-                    <div style="background-color: #bcd4f2; color: #0f2438; font-weight: 800; font-size: 10pt; padding: 6px 12px; letter-spacing: 0.5px; margin-bottom: 0;">
+                    <div style="background-color: #E9EEF4; color: #0D2A48; font-weight: 800; font-size: 10pt; padding: 6px 12px; letter-spacing: 0.5px; margin-bottom: 0;">
                         PURCHASER DETAILS
                     </div>
-                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; border: 1px solid #cbd5e1;">
-                        <tr style="background-color: #f1f5f9; border-bottom: 1px solid #cbd5e1; text-align: center; font-weight: 800;">
-                            <td style="width: 25%; padding: 7px 10px; border-right: 1px solid #cbd5e1;"></td>
-                            <td style="width: 37.5%; padding: 7px 10px; border-right: 1px solid #cbd5e1;">Purchaser</td>
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; border: 1px solid #E2E6EB;">
+                        <tr style="background-color: #F1F5F8; border-bottom: 1px solid #E2E6EB; text-align: center; font-weight: 800;">
+                            <td style="width: 25%; padding: 7px 10px; border-right: 1px solid #E2E6EB;"></td>
+                            <td style="width: 37.5%; padding: 7px 10px; border-right: 1px solid #E2E6EB;">Purchaser</td>
                             <td style="width: 37.5%; padding: 7px 10px;">Joint Purchaser (If applicable)</td>
                         </tr>
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">Name</td>
-                            <td style="padding: 7px 10px; border-right: 1px solid #cbd5e1; font-weight: 600;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">Name</td>
+                            <td style="padding: 7px 10px; border-right: 1px solid #E2E6EB; font-weight: 600;">
                                 <span t-esc="o.buyer_name or o.buyer_id.name or ''"/>
                             </td>
                             <td style="padding: 7px 10px;">
                                 <span t-esc="o.joint_buyer_name or o.joint_buyer_id.name or ''"/>
                             </td>
                         </tr>
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">Address</td>
-                            <td style="padding: 7px 10px; border-right: 1px solid #cbd5e1;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">Address</td>
+                            <td style="padding: 7px 10px; border-right: 1px solid #E2E6EB;">
                                 <span t-esc="o.buyer_address or o.buyer_id.contact_address or o.buyer_id.country_id.name or ''"/>
                             </td>
                             <td style="padding: 7px 10px;">
                                 <span t-esc="o.joint_buyer_address or o.joint_buyer_id.contact_address or ''"/>
                             </td>
                         </tr>
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">Mobile</td>
-                            <td style="padding: 7px 10px; border-right: 1px solid #cbd5e1;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">Mobile</td>
+                            <td style="padding: 7px 10px; border-right: 1px solid #E2E6EB;">
                                 <span t-esc="o.buyer_mobile or o.buyer_id.phone or ''"/>
                             </td>
                             <td style="padding: 7px 10px;">
                                 <span t-esc="o.joint_buyer_mobile or o.joint_buyer_id.phone or ''"/>
                             </td>
                         </tr>
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">Email</td>
-                            <td style="padding: 7px 10px; border-right: 1px solid #cbd5e1;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">Email</td>
+                            <td style="padding: 7px 10px; border-right: 1px solid #E2E6EB;">
                                 <span t-esc="o.buyer_email or o.buyer_id.email or ''"/>
                             </td>
                             <td style="padding: 7px 10px;">
                                 <span t-esc="o.joint_buyer_email or o.joint_buyer_id.email or ''"/>
                             </td>
                         </tr>
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">Nationality</td>
-                            <td style="padding: 7px 10px; border-right: 1px solid #cbd5e1;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">Nationality</td>
+                            <td style="padding: 7px 10px; border-right: 1px solid #E2E6EB;">
                                 <span t-esc="o.buyer_nationality_id.name or o.buyer_id.country_id.name or ''"/>
                             </td>
                             <td style="padding: 7px 10px;">
@@ -121,8 +107,8 @@
                             </td>
                         </tr>
                         <tr>
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">Passport No. / EID</td>
-                            <td style="padding: 7px 10px; border-right: 1px solid #cbd5e1;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">Passport No. / EID</td>
+                            <td style="padding: 7px 10px; border-right: 1px solid #E2E6EB;">
                                 <span t-esc="o.buyer_passport_no or o.buyer_emirates_id or ''"/>
                             </td>
                             <td style="padding: 7px 10px;">
@@ -132,28 +118,28 @@
                     </table>
 
                     <!-- SECTION 3: DETAILS OF UNIT -->
-                    <div style="background-color: #bcd4f2; color: #0f2438; font-weight: 800; font-size: 10pt; padding: 6px 12px; letter-spacing: 0.5px; margin-bottom: 0;">
+                    <div style="background-color: #E9EEF4; color: #0D2A48; font-weight: 800; font-size: 10pt; padding: 6px 12px; letter-spacing: 0.5px; margin-bottom: 0;">
                         DETAILS OF UNIT
                     </div>
-                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; border: 1px solid #cbd5e1;">
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="width: 32%; padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; border: 1px solid #E2E6EB;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="width: 32%; padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">
                                 Booking Date
                             </td>
                             <td style="padding: 7px 10px;">
                                 <span t-esc="o.eoi_date or o.contract_date or ''"/>
                             </td>
                         </tr>
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">
                                 Project
                             </td>
                             <td style="padding: 7px 10px; font-weight: 700; text-transform: uppercase;">
                                 <span t-esc="o.property_id.project_id.name or 'PARK BEACH RESIDENCE'"/>
                             </td>
                         </tr>
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">
                                 Unit Type
                             </td>
                             <td style="padding: 7px 10px; text-transform: uppercase;">
@@ -164,22 +150,22 @@
                             </td>
                         </tr>
                         <tr>
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">
                                 Sale Price (AED)
                             </td>
-                            <td style="padding: 7px 10px; font-weight: 800; font-size: 11pt; color: #0f172a;">
+                            <td style="padding: 7px 10px; font-weight: 800; font-size: 11pt; color: #1B2B3F;">
                                 <span t-esc="'{:,.2f}'.format(o.sale_price)"/>
                             </td>
                         </tr>
                     </table>
 
                     <!-- SECTION 4: EOI PAYMENT DETAILS -->
-                    <div style="background-color: #bcd4f2; color: #0f2438; font-weight: 800; font-size: 10pt; padding: 6px 12px; letter-spacing: 0.5px; margin-bottom: 0;">
+                    <div style="background-color: #E9EEF4; color: #0D2A48; font-weight: 800; font-size: 10pt; padding: 6px 12px; letter-spacing: 0.5px; margin-bottom: 0;">
                         EOI PAYMENT DETAILS
                     </div>
-                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; border: 1px solid #cbd5e1;">
-                        <tr style="border-bottom: 1px solid #cbd5e1;">
-                            <td style="width: 32%; padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; border: 1px solid #E2E6EB;">
+                        <tr style="border-bottom: 1px solid #E2E6EB;">
+                            <td style="width: 32%; padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">
                                 EOI Amount (AED)
                             </td>
                             <td style="padding: 7px 10px; font-weight: 800; color: #166534;">
@@ -187,7 +173,7 @@
                             </td>
                         </tr>
                         <tr>
-                            <td style="padding: 7px 10px; font-weight: 700; background-color: #f8fafc; border-right: 1px solid #cbd5e1;">
+                            <td style="padding: 7px 10px; font-weight: 700; background-color: #FBF9F3; border-right: 1px solid #E2E6EB;">
                                 Mode of Payment
                             </td>
                             <td style="padding: 7px 10px;">
@@ -205,31 +191,12 @@
                     <!-- ─── PAGE 2: TERMS & CONDITIONS ───────────────────────────────── -->
                     <div style="page-break-before: always;"/>
 
-                    <!-- Page 2 Header -->
-                    <table style="width: 100%; margin-bottom: 25px; border-collapse: collapse;">
-                        <tr>
-                            <td style="vertical-align: middle; width: 65%;">
-                                <div style="background-color: #bcd4f2; color: #0f2438; font-weight: 800; font-size: 14pt; padding: 10px 18px; letter-spacing: 0.5px; border-radius: 2px;">
-                                    EXPRESSION OF INTEREST "EOI"
-                                </div>
-                            </td>
-                            <td style="vertical-align: middle; text-align: right; width: 35%;">
-                                <div style="font-family: Georgia, serif; font-size: 26pt; font-weight: 900; color: #1b3a57; line-height: 0.9; letter-spacing: 2px;">
-                                    PARK
-                                </div>
-                                <div style="font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 10pt; font-weight: 700; color: #64748b; letter-spacing: 4px; margin-top: 3px;">
-                                    GROUP
-                                </div>
-                            </td>
-                        </tr>
-                    </table>
-
                     <div style="margin-bottom: 20px;">
-                        <h3 style="font-size: 11pt; font-weight: 800; color: #0f172a; text-transform: uppercase; margin-bottom: 12px;">
+                        <h3 style="font-size: 11pt; font-weight: 800; color: #1B2B3F; text-transform: uppercase; margin-bottom: 12px;">
                             TERMS &amp; CONDITIONS OF EOI
                         </h3>
 
-                        <ol style="padding-left: 20px; margin: 0; line-height: 1.55; text-align: justify; font-size: 8.8pt; color: #334155;">
+                        <ol style="padding-left: 20px; margin: 0; line-height: 1.55; text-align: justify; font-size: 8.8pt; color: #475569;">
                             <li style="margin-bottom: 9px;">
                                 The Purchaser is interested in the Project and wishes to book a unit as mentioned in the particulars of property of this EOI prior to the official launch of the Project. To this effect, the Purchaser will provide the Seller at the date of this EOI with a current dated cheque in the sum of the EOI Amount, drawn on a UAE licensed bank in the name of the Seller or Card Authorization Letter if the Purchaser oversees.
                             </li>
@@ -253,7 +220,7 @@
                             </li>
                         </ol>
 
-                        <p style="font-size: 8.8pt; line-height: 1.5; color: #1e293b; margin-top: 15px; margin-bottom: 25px;">
+                        <p style="font-size: 8.8pt; line-height: 1.5; color: #1B2B3F; margin-top: 15px; margin-bottom: 25px;">
                             I/We hereby confirm that I/We have fully understood and accepted the terms and conditions above-mentioned, and further confirm that the details provided by me/us in this EOI are true and accurate.
                         </p>
                     </div>
@@ -291,6 +258,7 @@
                     </div>
 
                 </div>
+                <t t-call="sgc_brand.footer"/>
             </t>
         </t>
     </template>

@@ -12,3 +12,12 @@ class AccountMoveUnitContract(models.Model):
     # extending account.move with the mixin's fields.
     _name = 'account.move'
     _inherit = ['account.move', 'sgc.unit.contract.link']
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """An invoice created without touching the form still finds its unit."""
+        records = super().create(vals_list)
+        records._sgc_autofill_from_customer()
+        # The link must govern the record's unit, whatever the caller passed.
+        records._sgc_sync_contract_link()
+        return records

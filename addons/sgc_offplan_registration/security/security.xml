@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 SGC TECH AI (https://sgctech.ai)
+    Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
+
+    Multi-company rules for the two module-owned models. The contract itself
+    already carries the "Property Management: Company Sale Contract Only" rule;
+    the share log inherits company_id from its contract.
+-->
+<odoo>
+    <record id="offplan_reg_rule_company" model="ir.rule">
+        <field name="name">Off-Plan Registration Rule: multi-company</field>
+        <field name="model_id" ref="model_offplan_registration_rule"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="offplan_reg_share_log_company" model="ir.rule">
+        <field name="name">Off-Plan Share Log: multi-company</field>
+        <field name="model_id" ref="model_offplan_registration_share_log"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

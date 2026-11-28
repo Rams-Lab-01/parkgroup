@@ -49,7 +49,7 @@ def run_poll(env, remote=None, dry_run_override=None, capture=None):
 def _poll_model(env, remote, model, dry_run, capture=None):
     cursor_model = env['pgre.sync.cursor']
     cursor = cursor_model.get_cursor(model)
-    start = cursor.last_write_date or specs.get_start_write_date(env)
+    start = cursor.last_write_date or specs.get_start_write_date(env, model)
     lower = _minus_minutes(start, OVERLAP_MINUTES)
 
     applier = PgreApplier(env, remote, dry_run=dry_run, capture=capture)
@@ -57,9 +57,11 @@ def _poll_model(env, remote, model, dry_run, capture=None):
               'errors': 0, 'deleted': 0, 'parked': 0}
 
     try:
+        domain = [('write_date', '>', lower)] + specs.source_domain(model) + specs.poll_domain(model)
         rows = list(remote.search_read(
-            model, [('write_date', '>', lower)], specs.source_fields(model),
-            order='write_date asc, id asc'))
+            model, domain, specs.source_fields(model),
+            order=specs.source_order(model),
+            context=specs.source_context(model)))
     except Exception as exc:
         _logger.exception('PGRE poll failed fetching %s', model)
         env['pgre.sync.log'].log_error(
@@ -68,38 +70,78 @@ def _poll_model(env, remote, model, dry_run, capture=None):
         return {'processed': 0, 'created': 0, 'updated': 0, 'skipped': 0,
                 'errors': 1, 'deleted': 0, 'parked': 0}
 
+    # Records whose latest apply failed are never refetched by the write_date
+    # cursor (it moves past them), so 112 PGRE moves stayed missing from
+    # 14-22 Oct 2026 until replayed by hand. Retry them every poll; the cursor
+    # guard below never moves backwards for these older write_dates.
+    seen = {r.get('id') for r in rows}
+    retry_ids = [i for i in _failed_ids(env, model) if i not in seen]
+    if retry_ids:
+        try:
+            rows += list(remote.search_read(
+                model, [('id', 'in', retry_ids)] + specs.source_domain(model) + specs.poll_domain(model),
+                specs.source_fields(model), order=specs.source_order(model),
+                context=specs.source_context(model)))
+        except Exception:
+            _logger.exception('PGRE poll failed refetching %s failed records', model)
+
+    # Records the owner wants looked at by a person first: system parameter
+    # pgre_sync.hold.<model> = comma-separated source ids. Logged as parked so
+    # they come back on their own once taken off the list.
+    held = {int(i) for i in (env['ir.config_parameter'].sudo().get_param(
+        'pgre_sync.hold.%s' % model) or '').replace(' ', '').split(',') if i.isdigit()}
+    for record in [r for r in rows if r.get('id') in held]:
+        env['pgre.sync.log'].log(
+            model=model, pgre_id=record['id'], vps_id=0, action='conflict', dry_run=dry_run,
+            summary='Parked %s #%s: on the hold list (pgre_sync.hold.%s), not applied.'
+                    % (model, record['id'], model))
+    rows = [r for r in rows if r.get('id') not in held]
+
     for record in rows:
         # Rollback isolation is handled per record inside apply_records.
         batch = applier.apply_records(model, [record])
         _tally(counts, batch)
         # Per-record cursor advance: only move forward for successfully
         # processed records, so one bad record does not rewind the whole cycle.
+        # CRM is read active-first (so the live opportunity wins the local
+        # match), which means write_dates are not monotonic; never let such a
+        # read order move the cursor backwards.
         wd = record.get('write_date')
-        if wd:
-            cursor.write({
-                'last_write_date': str(wd)[:19].replace('T', ' '),
+        if wd and not dry_run:
+            wd_str = str(wd)[:19].replace('T', ' ')
+            cursor_vals = {
                 'last_run': fields.Datetime.now(),
                 'last_result': _fmt_counts(counts),
-            })
+            }
+            current = (fields.Datetime.to_string(cursor.last_write_date)
+                       if cursor.last_write_date else '')
+            if not current or wd_str > current:
+                cursor_vals['last_write_date'] = wd_str
+            cursor.write(cursor_vals)
         # progressive commit every N records (cron only)
         if counts['processed'] % COMMIT_EVERY == 0 and env.context.get('cron_id'):
             env.cr.commit()
 
-    # A record that failed is queued as a needs_review binding carrying its
-    # error, and the cursor has moved past it: retry the queue, oldest attempt
-    # first and at most daily each, so a fixed mapping heals it unattended.
-    # ponytail: fixed daily retry; back off per record if the queue grows large.
-    queued = env['pgre.sync.binding'].search([
-        ('model', '=', model), ('state', '=', 'needs_review'), ('last_error', '!=', False),
-        ('pgre_id', 'not in', [r['id'] for r in rows]),
-        ('write_date', '<', fields.Datetime.subtract(fields.Datetime.now(), hours=RETRY_AFTER_HOURS)),
-    ], order='write_date, id', limit=RETRY_LIMIT)
-    if queued:
-        for record in remote.read(model, queued.mapped('pgre_id'), specs.source_fields(model)):
-            _tally(counts, applier.apply_records(model, [record]))
-        counts['retried'] = len(queued)
-
     return counts
+
+
+def _failed_ids(env, model, limit=None):
+    """Source ids never created locally whose most recent (non dry-run) log line is an error."""
+    env.cr.execute("""
+        SELECT pgre_id FROM (
+            SELECT DISTINCT ON (pgre_id) pgre_id, action, summary, create_date FROM pgre_sync_log
+            WHERE model = %s AND pgre_id > 0 AND NOT coalesce(dry_run, false)
+            ORDER BY pgre_id, id DESC) last
+        WHERE (action = 'error'
+               -- parked for a missing dependency: the cursor has moved past it,
+               -- so nothing else would ever bring it back
+               OR (action = 'conflict' AND summary LIKE 'Parked %%'
+                   AND create_date < now() - interval '6 hours'))
+          -- only records never created locally; a failing update of a bound
+          -- record stays in needs_review instead of erroring every poll
+          AND NOT EXISTS (SELECT 1 FROM pgre_sync_binding b
+                          WHERE b.model = %s AND b.pgre_id = last.pgre_id) ORDER BY pgre_id LIMIT %s""", (model, model, limit or RETRY_LIMIT))
+    return [r[0] for r in env.cr.fetchall()]
 
 
 def _tally(counts, batch):
@@ -119,9 +161,7 @@ def _minus_minutes(dt_string, minutes):
 
 
 COMMIT_EVERY = 25
-#: Queued failures retried per model per poll, and how long each waits.
 RETRY_LIMIT = 200
-RETRY_AFTER_HOURS = 24
 
 
 def _alert_errors(env, model, counts):

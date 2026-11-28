@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 SGC TECH AI (https://sgctech.ai)
+    Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
+
+    The development WBS analytic columns.
+
+    Odoo 19 supports multi-column analytic distribution: a distribution key is a
+    comma-separated tuple of analytic account ids, one per ROOT PLAN. This file
+    creates the two new root plans and one analytic account per developer cost
+    category, so a single distribution on a vendor bill carries project x building
+    x category at once.
+
+    Plan layout after this file:
+
+        Project                      (existing, root)  -> 4 project accounts
+        Development Building         (new root)        -> 1 account per building
+        Development Cost Category    (new root)        -> 13 accounts below
+-->
+<odoo>
+
+    <!-- ═══════════ Root plan: cost category column ═══════════ -->
+    <record id="plan_development_cost_category" model="account.analytic.plan">
+        <field name="name">Development Cost Category</field>
+        <field name="description">WBS cost axis: the developer cost taxonomy a development spend belongs to.</field>
+    </record>
+
+    <!-- ═══════════ Root plan: building column ═══════════ -->
+    <record id="plan_development_building" model="account.analytic.plan">
+        <field name="name">Development Building</field>
+        <field name="description">WBS axis: the building or sub-project a development spend belongs to.</field>
+    </record>
+
+    <!-- ═══════════ Cost category analytic accounts ═══════════ -->
+    <record id="analytic_category_land_01" model="account.analytic.account">
+        <field name="name">Land &amp; Acquisition</field>
+        <field name="code">LAND-01</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_land_02" model="account.analytic.account">
+        <field name="name">DLD Transfer &amp; Title Fees</field>
+        <field name="code">LAND-02</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_infra_01" model="account.analytic.account">
+        <field name="name">Infrastructure &amp; Enabling Works</field>
+        <field name="code">INFRA-01</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_cons_01" model="account.analytic.account">
+        <field name="name">Consultancy &amp; Design</field>
+        <field name="code">CONS-01</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_cons_02" model="account.analytic.account">
+        <field name="name">Supervision &amp; QS Consultancy</field>
+        <field name="code">CONS-02</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_const_01" model="account.analytic.account">
+        <field name="name">Main Construction</field>
+        <field name="code">CONST-01</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_const_02" model="account.analytic.account">
+        <field name="name">MEP, Finishes &amp; Landscaping</field>
+        <field name="code">CONST-02</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_auth_01" model="account.analytic.account">
+        <field name="name">Authority Fees &amp; Permits</field>
+        <field name="code">AUTH-01</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_sale_01" model="account.analytic.account">
+        <field name="name">Sales, Marketing &amp; Broker Commissions</field>
+        <field name="code">SALE-01</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_fin_01" model="account.analytic.account">
+        <field name="name">Finance &amp; Holding Costs</field>
+        <field name="code">FIN-01</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_esc_01" model="account.analytic.account">
+        <field name="name">Escrow &amp; Release Costs</field>
+        <field name="code">ESC-01</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_cont_01" model="account.analytic.account">
+        <field name="name">Contingency Reserve</field>
+        <field name="code">CONT-01</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+    <record id="analytic_category_other_01" model="account.analytic.account">
+        <field name="name">Other Project Cost</field>
+        <field name="code">OTHER-01</field>
+        <field name="plan_id" ref="plan_development_cost_category"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="dimension_type">category</field>
+    </record>
+
+</odoo>

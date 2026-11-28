@@ -6,21 +6,21 @@
         <t t-call="web.html_container">
             <t t-set="projects" t-value="docs or env['property.project'].search([('company_id', '=', env.company.id)], order='name')"/>
             <t t-if="not projects">
-                <div class="o_pmg_doc article"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
+                <div class="o_pmg_doc article o_pmg_theme_rera"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
                     <t t-set="company" t-value="env.company"/>
                     <t t-set="report_ref" t-value="None"/>
                     <t t-set="report_date" t-value="None"/>
-                    <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
                     <t t-set="report_title">Project Summary</t>
+                <t t-set="report_title_ar">ملخص المشروع</t>
                     <t t-set="report_subtitle">No Projects Found</t>
-                    <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+                    <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
                     <div class="o_pmg_alert o_pmg_alert-info">
                         No projects found for the active company. Create a project to populate this report.
                     </div>
                 </div>
             </t>
             <t t-foreach="projects" t-as="o">
-                <div class="o_pmg_doc article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+                <div class="o_pmg_doc article o_pmg_theme_rera" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
                 <t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
                 <t t-set="company" t-value="o.company_id or env.company"/>
                 <t t-set="properties" t-value="env['property.details'].search([('project_id','=',o.id)], order='name')"/>
@@ -32,18 +32,18 @@
                 <t t-set="report_ref" t-value="o.name or ' - '"/>
                 <t t-set="report_date" t-value="context_timestamp(datetime.datetime.now()).strftime('%d %b %Y')"/>
                 <t t-set="letterhead_tag">Project Summary Report</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_project_letterhead">
-                    <t t-set="project" t-value="o"/>
-                </t>
-                <t t-set="report_title" t-value="o.name or 'Project Summary'"/>
+                <t t-set="report_title">Project Summary</t>
+                <t t-set="report_title_ar">ملخص المشروع</t>
                 <t t-set="report_subtitle">
                     <t t-if="o.region_id">Region: <t t-out="o.region_id.name"/>  -  </t>Status: <t t-out="dict(o._fields['state'].selection).get(o.state, ' - ')"/>
                 </t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+                <t t-call="sgc_offplan_rental_property_management.property_report_project_letterhead">
+                    <t t-set="project" t-value="o"/>
+                </t>
 
                 <!-- Section 1: Project Overview -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">1</span>Project Overview</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Project Overview</span><span class="o_pmg_h-ar" dir="rtl">نظرة عامة على المشروع</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-2">
                             <table class="o_pmg_dl">
@@ -59,13 +59,13 @@
                                 <tr><td class="o_pmg_dl-label">Total Area</td><td class="o_pmg_dl-value"><t t-out="f'{total_area:,.0f}'"/> sqft</td></tr>
                             </table>
                         </div>
-                        <div t-if="o.description" class="o_pmg_note-box"><span t-field="o.description"/></div>
+                        <div t-if="o.description" class="o_pmg_note-box" t-field="o.description"/>
                     </div>
                 </div>
 
                 <!-- Section 2: Property Statistics -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">2</span>Property Statistics</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Property Statistics</span><span class="o_pmg_h-ar" dir="rtl">إحصائيات العقارات</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-5">
                             <div><div class="o_pmg_kpi-card">
@@ -112,7 +112,7 @@
 
                 <!-- Section 3: Financial Summary -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">3</span>Financial Summary</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Financial Summary</span><span class="o_pmg_h-ar" dir="rtl">الملخص المالي</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-3">
                             <div><div class="o_pmg_kpi-card">
@@ -139,7 +139,7 @@
 
                 <!-- Section 4: Property List -->
                 <div class="o_pmg_section" t-if="properties">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">4</span>Property List</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Property List</span><span class="o_pmg_h-ar" dir="rtl">قائمة العقارات</span></div>
                     <div class="o_pmg_section-body" style="padding: 0; overflow: hidden;">
                         <table class="o_pmg_table">
                             <thead>

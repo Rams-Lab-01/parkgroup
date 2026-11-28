@@ -28,7 +28,7 @@ released against bank approval.
 - Every field defaults to today's behaviour (escrow off), so installation is additive and fully reversible
     """,
     "summary": "Escrow bridge between Property Management and Accounting with progress-gated releases",
-    "version": "19.0.1.0.3",
+    "version": "19.0.1.0.8",
     "author": "SGC TECH AI",
     "company": "SGC TECH AI",
     "maintainer": "SGC TECH AI",

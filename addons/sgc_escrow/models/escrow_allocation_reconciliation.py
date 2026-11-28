@@ -146,7 +146,7 @@ class EscrowAllocationReconciliation(models.Model):
             ('state', '=', 'posted'),
             '|',
             ('sold_id', 'in', contracts.ids),
-            ('sold_property_id', 'in', units.ids),
+            ('property_id', 'in', units.ids),
         ])
         if not invoices:
             allocations._set_ledger_values(0.0, 0.0, 0.0)
@@ -183,8 +183,8 @@ class EscrowAllocationReconciliation(models.Model):
         invoice_by_unit = {}
         invoice_by_contract = {}
         for invoice in invoices:
-            if invoice.sold_property_id:
-                invoice_by_unit.setdefault(invoice.sold_property_id.id, []).append(invoice.id)
+            if invoice.property_id:
+                invoice_by_unit.setdefault(invoice.property_id.id, []).append(invoice.id)
             if invoice.sold_id:
                 invoice_by_contract.setdefault(invoice.sold_id.id, []).append(invoice.id)
 
@@ -321,9 +321,9 @@ class EscrowAllocationReconciliation(models.Model):
         domain = [('move_type', '=', 'out_invoice'), ('state', '=', 'posted')]
         if self.contract_id:
             domain += [('|', ('sold_id', '=', self.contract_id.id),
-                        ('sold_property_id', '=', self.unit_id.id))]
+                        ('property_id', '=', self.unit_id.id))]
         else:
-            domain += [('sold_property_id', '=', self.unit_id.id)]
+            domain += [('property_id', '=', self.unit_id.id)]
         return {
             'type': 'ir.actions.act_window',
             'name': _('Invoices - %s') % self.unit_id.display_name,

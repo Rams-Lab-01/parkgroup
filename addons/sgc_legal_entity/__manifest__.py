@@ -1,6 +1,6 @@
 {
     'name': 'Park Group Legal Entity Routing',
-    'version': '19.0.1.0.2',
+    'version': '19.0.1.0.1',
     'category': 'Accounting',
     'summary': 'Bill each project in the company that legally owns it (as PGRE does) and refuse wrong-company invoices',
     'author': 'SGC TECH AI',

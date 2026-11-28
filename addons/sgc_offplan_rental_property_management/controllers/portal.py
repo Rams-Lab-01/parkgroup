@@ -97,16 +97,13 @@ class CustomerPortal(http.Controller):
         is_owner = property.owner_id == partner or property.landlord_id == partner
         if is_owner:
             invoices = request.env['account.move'].sudo().search([
-                '|', ('tenancy_property_id', '=', property_id),
-                     ('sold_property_id', '=', property_id),
+                ('property_id', '=', property_id),
             ])
         else:
             invoices = request.env['account.move'].sudo().search([
                 '&',
                 ('partner_id', '=', partner.id),
-                '|',
-                ('tenancy_property_id', '=', property_id),
-                ('sold_property_id', '=', property_id),
+                ('property_id', '=', property_id),
             ])
         maintenance = request.env['maintenance.request'].sudo().search([
             ('property_id', '=', property_id),
@@ -625,10 +622,7 @@ class CustomerPortal(http.Controller):
             ('payment_state', '=', 'paid'),
             ('invoice_date', '>=', month_start),
             ('invoice_date', '<=', date.today()),
-            '|', '&', ('tenancy_property_id', 'in', property_ids),
-                  ('tenancy_property_id', '!=', False),
-                 '&', ('sold_property_id', 'in', property_ids),
-                  ('sold_property_id', '!=', False),
+            ('property_id', 'in', property_ids),
         ]).mapped('amount_total'))
 
         return request.render(
@@ -722,12 +716,7 @@ class CustomerPortal(http.Controller):
             ('invoice_date', '<=', d_to),
         ]
         if property_ids:
-            income_domain += ['|',
-                '&', ('tenancy_property_id', 'in', property_ids),
-                     ('tenancy_property_id', '!=', False),
-                '&', ('sold_property_id', 'in', property_ids),
-                     ('sold_property_id', '!=', False),
-            ]
+            income_domain += [('property_id', 'in', property_ids)]
         else:
             income_domain += [('id', '=', False)]
 
@@ -779,12 +768,7 @@ class CustomerPortal(http.Controller):
         d_to = date_to or today.isoformat()
 
         if property_ids:
-            prop_domain = ['|',
-                '&', ('tenancy_property_id', 'in', property_ids),
-                     ('tenancy_property_id', '!=', False),
-                '&', ('sold_property_id', 'in', property_ids),
-                     ('sold_property_id', '!=', False),
-            ]
+            prop_domain = [('property_id', 'in', property_ids)]
         else:
             prop_domain = [('id', '=', False)]
 
@@ -839,12 +823,7 @@ class CustomerPortal(http.Controller):
         d_to = date_to or today.isoformat()
 
         if property_ids:
-            prop_domain = ['|',
-                '&', ('tenancy_property_id', 'in', property_ids),
-                     ('tenancy_property_id', '!=', False),
-                '&', ('sold_property_id', 'in', property_ids),
-                     ('sold_property_id', '!=', False),
-            ]
+            prop_domain = [('property_id', 'in', property_ids)]
         else:
             prop_domain = [('id', '=', False)]
 
@@ -1226,26 +1205,17 @@ class CustomerPortal(http.Controller):
         contract = request.env['sale.contract'].sudo().browse(contract_id)
         if not contract.exists() or contract.buyer_id.id != partner.id:
             return request.render('website.page_404')
-        return request.render(
-            'sgc_offplan_rental_property_management.portal_customer_sign_contract', {
-                'contract': contract,
-                'page_name': 'my_contracts',
-            }
-        )
+        # The portal e-signature is now the SPA digital signature (quotation-style).
+        return request.redirect('/my/contract/sale/%s/spa/sign' % contract_id)
 
     @http.route([
         '/my/contracts/<int:contract_id>/sign',
     ], type='http', auth='user', website=True, methods=['POST'])
     def portal_customer_contract_sign_submit(self, contract_id, **kwargs):
-        """Set signed_via_portal=True and post a chatter note."""
+        """Legacy portal acknowledgement (now redirects to the SPA digital signature)."""
         partner = self._customer_partner()
         contract = request.env['sale.contract'].sudo().browse(contract_id)
         if not contract.exists() or contract.buyer_id.id != partner.id:
             return request.render('website.page_404')
-        contract.write({'signed_via_portal': True})
-        contract.message_post(
-            body=_('Customer %s acknowledged the contract via the portal (MVP e-sign seam).')
-                % partner.name,
-            message_type='comment',
-            subtype_xmlid='mail.mt_note')
-        return request.redirect('/my/contract/sale/%s' % contract_id)
+        # Superseded by the SPA digital signature: forward to the real signing flow.
+        return request.redirect('/my/contract/sale/%s/spa/sign' % contract_id)

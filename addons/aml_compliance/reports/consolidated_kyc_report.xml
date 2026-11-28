@@ -7,7 +7,8 @@
     Purpose: Single branded PDF combining KYC profile, Risk Assessment
              score and Sanctions Screening results for UAE DNFBP compliance
     Author : SGC TECH AI
-    Depends: no external CSS module — styling is self-contained below.
+    Depends: kyc_management.kyc_report_styles for shared styling (see
+             kyc_management/reports/kyc_report_common.xml).
 -->
 <odoo>
     <data>
@@ -24,6 +25,7 @@
             <field name="print_report_name">'Consolidated_KYC_%s' % (object.kyc_id or object.id)</field>
             <field name="binding_model_id" ref="kyc_management.model_kyc_application"/>
             <field name="binding_type">report</field>
+            <field name="paperformat_id" ref="base.paperformat_euro"/>
         </record>
 
         <!-- ============================================================ -->
@@ -33,46 +35,17 @@
             <t t-call="web.html_container">
                 <t t-foreach="docs" t-as="o">
                     <t t-call="web.external_layout">
-                        <style>
-                            .document-title {
-                                text-align: center;
-                                background: linear-gradient(135deg, #10243B 0%, #1B3A5C 100%);
-                                color: #ffffff;
-                                padding: 14pt 10pt;
-                                border-radius: 4pt;
-                                margin-bottom: 10pt;
-                                -webkit-print-color-adjust: exact;
-                                print-color-adjust: exact;
-                            }
-                            hr.sgc-divider, hr.gold-divider {
-                                border: none;
-                                border-top: 2px solid #C8A24A;
-                                margin: 10pt 0;
-                            }
-                            .signature-block {
-                                border-top: 2px solid #10243B;
-                                padding-top: 8pt;
-                                margin-top: 10pt;
-                                text-align: center;
-                            }
-                            .note-box {
-                                border-left: 5px solid #C8A24A;
-                                background-color: #FAF7EE;
-                                padding: 8pt 12pt;
-                                margin: 8pt 0;
-                                font-size: 8.5pt;
-                            }
-                        </style>
-                        <div class="page">
+                        <t t-call="kyc_management.kyc_report_styles"/>
+                        <div class="page kyc_doc">
 
                             <!-- =========================================== -->
                             <!-- TITLE BAND                                   -->
                             <!-- =========================================== -->
-                            <div class="document-title text-center">
-                                <div style="font-size:16pt; font-weight:800; letter-spacing:1.2pt;">
+                            <div class="kyc_title-band">
+                                <div class="kyc_title-main">
                                     CONSOLIDATED KYC COMPLIANCE REPORT
                                 </div>
-                                <div style="font-size:8pt; font-weight:400; margin-top:4pt; opacity:0.88;">
+                                <div class="kyc_title-sub">
                                     UAE Federal Decree-Law No. 20 of 2018 &#8212; AML/CFT Compliance Documentation
                                 </div>
                             </div>
@@ -100,13 +73,13 @@
                                 </div>
                             </div>
 
-                            <hr class="sgc-divider"/>
+                            <hr class="kyc_divider"/>
 
                             <!-- =========================================== -->
                             <!-- SECTION 1 — PERSONAL INFORMATION            -->
                             <!-- =========================================== -->
-                            <h3>Section 1 &#8212; Personal Information</h3>
-                            <table class="table table-sm table-bordered">
+                            <div class="kyc_section-title">Section 1 &#8212; Personal Information</div>
+                            <table class="kyc_table">
                                 <tbody>
                                     <tr>
                                         <td style="width:22%;"><strong>Full Name</strong></td>
@@ -162,8 +135,8 @@
                             <!-- =========================================== -->
                             <!-- SECTION 2 — IDENTIFICATION DOCUMENTS        -->
                             <!-- =========================================== -->
-                            <h3>Section 2 &#8212; Identification Documents</h3>
-                            <table class="table table-sm table-bordered">
+                            <div class="kyc_section-title">Section 2 &#8212; Identification Documents</div>
+                            <table class="kyc_table">
                                 <tbody>
                                     <tr>
                                         <td style="width:25%;"><strong>Passport No.</strong></td>
@@ -195,8 +168,8 @@
                             <!-- =========================================== -->
                             <!-- SECTION 3 — ADDRESS &amp; EMPLOYMENT        -->
                             <!-- =========================================== -->
-                            <h3>Section 3 &#8212; Address &amp; Employment</h3>
-                            <table class="table table-sm table-bordered">
+                            <div class="kyc_section-title">Section 3 &#8212; Address &amp; Employment</div>
+                            <table class="kyc_table">
                                 <tbody>
                                     <tr>
                                         <td style="width:25%;"><strong>Residential Address</strong></td>
@@ -231,8 +204,8 @@
                             <!-- =========================================== -->
                             <!-- SECTION 4 — AML/CFT DECLARATIONS            -->
                             <!-- =========================================== -->
-                            <h3>Section 4 &#8212; AML/CFT Declarations</h3>
-                            <table class="table table-sm table-bordered">
+                            <div class="kyc_section-title">Section 4 &#8212; AML/CFT Declarations</div>
+                            <table class="kyc_table">
                                 <tbody>
                                     <tr>
                                         <td style="width:35%;"><strong>Purpose of Transaction</strong></td>
@@ -256,15 +229,15 @@
                                 </tbody>
                             </table>
 
-                            <hr class="gold-divider"/>
+                            <hr class="kyc_divider"/>
 
                             <!-- =========================================== -->
                             <!-- SECTION 5 — RISK ASSESSMENT SUMMARY         -->
                             <!-- =========================================== -->
-                            <h3>Section 5 &#8212; Risk Assessment Summary</h3>
+                            <div class="kyc_section-title">Section 5 &#8212; Risk Assessment Summary</div>
                             <t t-set="latest_ra" t-value="o.risk_assessment_ids.filtered(lambda r: r.state in ('computed','reviewed','approved','overridden')).sorted('assessment_date', reverse=True)[:1]"/>
                             <t t-if="latest_ra">
-                                <table class="table table-sm table-bordered">
+                                <table class="kyc_table">
                                     <tbody>
                                         <tr>
                                             <td style="width:25%;"><strong>Assessment Ref</strong></td>
@@ -290,16 +263,16 @@
                                             <td>
                                                 <t t-set="rl" t-value="latest_ra.final_risk_level or latest_ra.computed_risk_level"/>
                                                 <t t-if="rl == 'very_high'">
-                                                    <span class="badge badge-danger">VERY HIGH</span>
+                                                    <span class="kyc_badge kyc_badge-fail">VERY HIGH</span>
                                                 </t>
                                                 <t t-elif="rl == 'high'">
-                                                    <span class="badge badge-warning">HIGH</span>
+                                                    <span class="kyc_badge kyc_badge-warn">HIGH</span>
                                                 </t>
                                                 <t t-elif="rl == 'medium'">
-                                                    <span class="badge badge-info">MEDIUM</span>
+                                                    <span class="kyc_badge kyc_badge-info">MEDIUM</span>
                                                 </t>
                                                 <t t-elif="rl == 'low'">
-                                                    <span class="badge badge-success">LOW</span>
+                                                    <span class="kyc_badge kyc_badge-ok">LOW</span>
                                                 </t>
                                                 <t t-else="">
                                                     <em class="text-muted">Pending</em>
@@ -314,16 +287,16 @@
                                             <td><strong>Overridden</strong></td>
                                             <td>
                                                 <t t-if="latest_ra.is_overridden">
-                                                    <span class="badge badge-warning">Yes &#8212; manual override</span>
+                                                    <span class="kyc_badge kyc_badge-warn">Yes &#8212; manual override</span>
                                                 </t>
                                                 <t t-else="">No</t>
                                             </td>
                                         </tr>
-                                        <t t-if="latest_ra.justification">
+                                        <t t-if="latest_ra.review_notes">
                                             <tr>
                                                 <td><strong>Risk Justification</strong></td>
                                                 <td colspan="3" class="small">
-                                                    <span t-field="latest_ra.justification"/>
+                                                    <span t-field="latest_ra.review_notes"/>
                                                 </td>
                                             </tr>
                                         </t>
@@ -331,22 +304,22 @@
                                 </table>
                             </t>
                             <t t-else="">
-                                <div class="note-box">
+                                <div class="kyc_note-box">
                                     <strong>&#9432;</strong>&#160;
                                     No risk assessment has been computed for this KYC application yet.
                                     A risk assessment is automatically triggered upon KYC approval.
                                 </div>
                             </t>
 
-                            <hr class="gold-divider"/>
+                            <hr class="kyc_divider"/>
 
                             <!-- =========================================== -->
                             <!-- SECTION 6 — SANCTIONS SCREENING SUMMARY     -->
                             <!-- =========================================== -->
-                            <h3>Section 6 &#8212; Sanctions Screening Summary</h3>
+                            <div class="kyc_section-title">Section 6 &#8212; Sanctions Screening Summary</div>
                             <t t-set="screenings" t-value="o.env['aml.screening.result'].sudo().search([('partner_id','=',o.partner_id.id)], order='screening_date desc', limit=5)"/>
                             <t t-if="screenings">
-                                <table class="table table-sm table-bordered">
+                                <table class="kyc_table">
                                     <thead>
                                         <tr>
                                             <th>Reference</th>
@@ -373,16 +346,16 @@
                                                 </td>
                                                 <td>
                                                     <t t-if="sr.state == 'cleared'">
-                                                        <span class="badge badge-success">CLEARED</span>
+                                                        <span class="kyc_badge kyc_badge-ok">CLEARED</span>
                                                     </t>
                                                     <t t-elif="sr.state == 'false_positive'">
-                                                        <span class="badge badge-info">FALSE POSITIVE</span>
+                                                        <span class="kyc_badge kyc_badge-info">FALSE POSITIVE</span>
                                                     </t>
                                                     <t t-elif="sr.state == 'match'">
-                                                        <span class="badge badge-danger">MATCH</span>
+                                                        <span class="kyc_badge kyc_badge-fail">MATCH</span>
                                                     </t>
                                                     <t t-elif="sr.state == 'pending'">
-                                                        <span class="badge badge-warning">PENDING</span>
+                                                        <span class="kyc_badge kyc_badge-warn">PENDING</span>
                                                     </t>
                                                     <t t-else="">
                                                         <t t-esc="sr.state"/>
@@ -406,20 +379,20 @@
                                 </p>
                             </t>
                             <t t-else="">
-                                <div class="note-box">
+                                <div class="kyc_note-box">
                                     <strong>&#9432;</strong>&#160;
                                     No sanctions screening records found for this contact.
                                     Screening is automatically triggered upon KYC approval.
                                 </div>
                             </t>
 
-                            <hr class="gold-divider"/>
+                            <hr class="kyc_divider"/>
 
                             <!-- =========================================== -->
                             <!-- SECTION 7 — APPROVAL RECORD                 -->
                             <!-- =========================================== -->
-                            <h3>Section 7 &#8212; KYC Approval Record</h3>
-                            <table class="table table-sm table-bordered">
+                            <div class="kyc_section-title">Section 7 &#8212; KYC Approval Record</div>
+                            <table class="kyc_table">
                                 <tbody>
                                     <tr>
                                         <td style="width:25%;"><strong>Application Status</strong></td>
@@ -466,7 +439,7 @@
                             <!-- Signature blocks -->
                             <div class="row no-break" style="margin-top:18pt;">
                                 <div class="col-5">
-                                    <div class="signature-block">
+                                    <div class="kyc_signature-block">
                                         <t t-if="o.approver_id">
                                             <strong>
                                                 <span t-field="o.approver_id"/>
@@ -480,7 +453,7 @@
                                 </div>
                                 <div class="col-2"><!-- spacer --></div>
                                 <div class="col-5">
-                                    <div class="signature-block">
+                                    <div class="kyc_signature-block">
                                         <strong>MLRO</strong><br/>
                                         <span class="xsmall">Money Laundering Reporting Officer</span><br/>
                                         <span class="xsmall">Signature &amp; Date</span>
@@ -489,7 +462,7 @@
                             </div>
 
                             <!-- Legal disclaimer -->
-                            <div class="note-box no-break" style="margin-top:14pt; font-size:8pt;">
+                            <div class="kyc_note-box no-break" style="margin-top:14pt; font-size:8pt;">
                                 <strong>Confidentiality Notice:</strong> This Consolidated KYC Report
                                 is produced for internal compliance purposes pursuant to UAE Federal
                                 Decree-Law No. 20 of 2018 and Cabinet Resolution No. 10 of 2019.

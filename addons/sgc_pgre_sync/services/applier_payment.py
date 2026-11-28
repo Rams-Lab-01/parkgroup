@@ -1,6 +1,6 @@
 """PGRE Sync applier: account.payment paths."""
 
-from .applier_base import DependencyMissing, m2o
+from .applier_base import DependencyMissing, m2o, source_write_date_str
 
 #: Odoo 19 dropped account.payment's 'posted' state in favour of 'in_process'
 #: (posting) and 'paid' (fully reconciled). The source uses the same vocabulary,
@@ -22,16 +22,22 @@ class PaymentMixin:
             existing = self.find_equivalent_move(record, vals)
             if existing:
                 return self.skip_as_imported_move(record, existing, vals)
+            existing = self.find_equivalent_payment(record, vals)
+            if existing:
+                return self.bind_existing_payment(record, existing)
             self.create_payment(record, vals, tag, source_state)
             return 'created'
         # A binding whose vps_id is not a live account.payment (deleted, or
         # anchored on a raw account.move from a bulk import) must not be
         # rebuilt blindly: create_payment would book the receipt a second time.
-        # Re-check for an already-booked journal entry first.
+        # Re-check for an already-booked journal entry / migrated payment first.
         if not self.env['account.payment'].sudo().browse(binding.vps_id).exists():
             existing = self.find_equivalent_move(record, vals)
             if existing:
                 return self.skip_as_imported_move(record, existing, vals)
+            existing = self.find_equivalent_payment(record, vals)
+            if existing:
+                return self.bind_existing_payment(record, existing)
         return self.update_payment(record, binding, vals, source_state)
 
     # -- duplicate guard ---------------------------------------------------
@@ -65,6 +71,65 @@ class PaymentMixin:
         return self.find_migrated_twin(
             record.get('name'), vals.get('company_id'), ('entry',),
             partner_id=vals.get('partner_id'), amount=amount)
+
+    def find_equivalent_payment(self, record, vals):
+        """Return an existing account.payment already carrying this receipt.
+
+        ``find_equivalent_move`` only sees raw journal entries. The bulk
+        migration also loaded receipts as real ``account.payment`` records, so
+        a binding that had lost its target (or a first poll without a binding)
+        booked a second payment for real cash: PBNK12/2026/00225 duplicated
+        PBNK12/2026/00089 for Park Residency 510 on 9 Nov 2026. Match on the
+        legacy name (kept in the payment's memo / move ref), company, partner,
+        amount and date. Never steal a payment already bound to another
+        source, and never guess when the legacy name is absent.
+        """
+        Payment = self.env['account.payment'].sudo()
+        amount = vals.get('amount') or 0.0
+        legacy_name = (record.get('name') or '').strip()
+        if amount <= 0 or not legacy_name:
+            return Payment.browse()
+        domain = [
+            ('company_id', '=', vals.get('company_id')),
+            ('payment_type', '=', vals.get('payment_type') or 'inbound'),
+            ('state', 'not in', ('cancel', 'cancelled')),
+            ('amount', '=', amount),
+        ]
+        partner_id = vals.get('partner_id')
+        if partner_id:
+            domain.append(('partner_id', '=', partner_id))
+        date = vals.get('date')
+        if date:
+            domain.append(('date', '=', date))
+        for payment in Payment.search(domain, limit=50):
+            if self.binding_model.search_count([
+                    ('model', '=', 'account.payment'),
+                    ('vps_id', '=', payment.id)]):
+                continue
+            haystack = ' '.join(filter(None, [
+                payment.name or '',
+                payment.memo or '',
+                payment.move_id.ref or '',
+                payment.move_id.name or '',
+            ])).lower()
+            if legacy_name.lower() in haystack:
+                return payment
+        return Payment.browse()
+
+    def bind_existing_payment(self, record, payment):
+        """Bind the source receipt to the local payment and skip creation."""
+        self.binding_model.bind(
+            'account.payment', record.get('id'), payment.id,
+            source_write_date_str(record))
+        self._log(
+            'skip',
+            'account.payment (pgre #%s, %s %s %s) already exists as %s; '
+            'bound instead of creating a duplicate.'
+            % (record.get('id'), payment.payment_type, payment.amount,
+               payment.date, payment.name),
+            model='account.payment', pgre_id=record.get('id'),
+            vps_id=payment.id)
+        return 'skipped'
 
     def skip_as_imported_move(self, record, move, vals):  # noqa: ARG002
         """Report a payment already present as a journal entry.
@@ -143,14 +208,8 @@ class PaymentMixin:
         pgre_id = record.get('id')
         payment = self.env['account.payment'].browse(binding.vps_id)
         if not payment.exists():
-            if binding.vps_id:
-                # apply_payment found no other local record booking it either
-                raise DependencyMissing(
-                    'Its local payment %s was deleted and nothing else books it; set the '
-                    'binding VPS id to 0 to rebuild it' % binding.vps_id,
-                    model='account.payment', pgre_id=pgre_id)
-            self._log('info', 'Queued payment pgre #%s has no VPS copy; creating.' % pgre_id,
-                      model='account.payment', pgre_id=pgre_id)
+            self._log('info', 'Binding pgre #%s points at a missing VPS payment; '
+                      'recreating.' % pgre_id, model='account.payment', pgre_id=pgre_id)
             if not self.dry_run:
                 binding.unlink()
             self.create_payment(record, vals,
@@ -182,8 +241,6 @@ class PaymentMixin:
         mutated = self.finalize_payment_state(record, binding, payment, pgre_id,
                                               source_state, created=False,
                                               changed=changed)
-        if not payment.exists():
-            return 'deleted'
         return 'updated' if (changed or mutated) else 'skipped'
 
     def finalize_payment_state(self, record, binding, payment, pgre_id, source_state,
@@ -208,8 +265,28 @@ class PaymentMixin:
                           'removed.' % pgre_id,
                           model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
                 return True
+            done = {'state': 'synced', 'last_error': False,
+                    'source_write_date': source_write_date_str(record),
+                    'last_applied': fields.Datetime.now()}
+            if payment.state in ('canceled', 'cancel', 'cancelled', 'rejected'):
+                binding.write(done)
+                self._log('skip', 'Source payment pgre #%s is cancelled and so is the VPS '
+                          'copy %s.' % (pgre_id, payment.name or payment.id),
+                          model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
+                return False
+            if payment.state in POSTED_LOCAL_STATES and not self.is_applied(payment.move_id):
+                # Not allocated to any invoice and not matched to the bank:
+                # following the source loses nothing.
+                name = payment.name or payment.id
+                payment.action_draft()
+                payment.action_cancel()
+                binding.write(done)
+                self._log('write', 'Source payment pgre #%s is cancelled; the VPS copy %s '
+                          'had nothing applied to it and was cancelled too.' % (pgre_id, name),
+                          model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
+                return True
             self._log('conflict', 'Source payment pgre #%s cancelled but VPS copy '
-                      '(%s) is %s - left untouched, needs review.'
+                      '(%s) is %s and is applied - left untouched, needs review.'
                       % (pgre_id, payment.name or '', payment.state),
                       model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
             binding.state = 'needs_review'
@@ -242,10 +319,15 @@ class PaymentMixin:
             self._log('post', 'Would post account.payment %s (pgre #%s).'
                       % (payment.name or payment.id, pgre_id),
                       model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
-        elif source_state in CANCELLED_SOURCE_STATES and payment.state != 'draft':
-            self._log('conflict', 'Source cancelled, VPS %s (pgre #%s) - would flag '
-                      'needs_review.' % (payment.state, pgre_id),
-                      model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
+        elif source_state in CANCELLED_SOURCE_STATES and payment.state in POSTED_LOCAL_STATES:
+            if self.is_applied(payment.move_id):
+                self._log('conflict', 'Source cancelled, VPS %s and applied (pgre #%s) - '
+                          'would flag needs_review.' % (payment.state, pgre_id),
+                          model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
+            else:
+                self._log('write', 'Source cancelled (pgre #%s): would cancel the VPS copy '
+                          '%s, nothing is applied to it.' % (pgre_id, payment.name or payment.id),
+                          model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
         elif source_state == 'draft' and payment.state in POSTED_LOCAL_STATES:
             self._log('conflict', 'Source back to draft while VPS posted (pgre #%s) - '
                       'would flag needs_review.' % pgre_id,

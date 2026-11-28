@@ -126,7 +126,7 @@
                                 <td t-esc="prop.property_code or ''"/>
                                 <td t-esc="prop.name"/>
                                 <td t-esc="prop.city or ''"/>
-                                <td><span class="badge badge-info" t-esc="dict(prop._fields['state'].selection).get(prop.state, prop.state)"/></td>
+                                <td><span class="badge text-bg-info" t-esc="dict(prop._fields['state'].selection).get(prop.state, prop.state)"/></td>
                                 <td>
                                     <a t-att-href="'/my/property/%s' % prop.id"
                                        class="btn btn-sm btn-outline-primary">View</a>
@@ -209,11 +209,11 @@
                             to
                             <span t-esc="date_to"/>
                         </p>
-                        <form method="GET" action="/my/portfolio/income" class="form-inline">
-                            <label class="mr-2">From</label>
-                            <input type="date" name="date_from" class="form-control mr-2" t-att-value="date_from"/>
-                            <label class="mr-2">To</label>
-                            <input type="date" name="date_to" class="form-control mr-2" t-att-value="date_to"/>
+                        <form method="GET" action="/my/portfolio/income" class="d-flex flex-wrap align-items-center gap-2">
+                            <label class="me-2">From</label>
+                            <input type="date" name="date_from" class="form-control me-2" t-att-value="date_from"/>
+                            <label class="me-2">To</label>
+                            <input type="date" name="date_to" class="form-control me-2" t-att-value="date_to"/>
                             <button type="submit" class="btn btn-primary">Filter</button>
                         </form>
                     </div>
@@ -256,7 +256,7 @@
                                     <tr t-foreach="income_invoices" t-as="inv">
                                         <td t-esc="inv.name or ''"/>
                                         <td t-esc="inv.invoice_date or ''"/>
-                                        <td t-esc="(inv.tenancy_property_id and inv.tenancy_property_id.name) or (inv.sold_property_id and inv.sold_property_id.name) or ''"/>
+                                        <td t-esc="(inv.property_id and inv.property_id.name) or ''"/>
                                         <td class="text-end" t-esc="'AED %s' % '{:,.2f}'.format(inv.amount_total)"/>
                                     </tr>
                                 </tbody>
@@ -309,11 +309,11 @@
                             to
                             <span t-esc="date_to"/>
                         </p>
-                        <form method="GET" action="/my/portfolio/statement" class="form-inline mb-2">
-                            <label class="mr-2">From</label>
-                            <input type="date" name="date_from" class="form-control mr-2" t-att-value="date_from"/>
-                            <label class="mr-2">To</label>
-                            <input type="date" name="date_to" class="form-control mr-2" t-att-value="date_to"/>
+                        <form method="GET" action="/my/portfolio/statement" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <label class="me-2">From</label>
+                            <input type="date" name="date_from" class="form-control me-2" t-att-value="date_from"/>
+                            <label class="me-2">To</label>
+                            <input type="date" name="date_to" class="form-control me-2" t-att-value="date_to"/>
                             <button type="submit" class="btn btn-primary">Filter</button>
                         </form>
                         <a t-att-href="'/my/portfolio/statement/xls?date_from=%s&amp;date_to=%s' % (date_from, date_to)"
@@ -365,8 +365,8 @@
                                     <tr t-foreach="invoices" t-as="inv">
                                         <td t-esc="inv.name or ''"/>
                                         <td t-esc="inv.invoice_date or ''"/>
-                                        <td t-esc="(inv.tenancy_property_id and inv.tenancy_property_id.name) or (inv.sold_property_id and inv.sold_property_id.name) or ''"/>
-                                        <td><span class="badge badge-info" t-esc="inv.payment_state"/></td>
+                                        <td t-esc="(inv.property_id and inv.property_id.name) or ''"/>
+                                        <td><span class="badge text-bg-info" t-esc="dict(inv._fields['payment_state'].selection).get(inv.payment_state, inv.payment_state)"/></td>
                                         <td class="text-end" t-esc="'AED %s' % '{:,.2f}'.format(inv.amount_total)"/>
                                         <td class="text-end" t-esc="'AED %s' % '{:,.2f}'.format(inv.amount_residual)"/>
                                     </tr>
@@ -438,12 +438,12 @@
                                 <td t-esc="m.tenant_id.name or ''"/>
                                 <td>
                                     <t t-if="m.stage_id">
-                                        <span class="badge badge-info" t-esc="m.stage_id.name"/>
+                                        <span class="badge text-bg-info" t-esc="m.stage_id.name"/>
                                     </t>
                                 </td>
                                 <td>
                                     <span class="badge"
-                                          t-att-class="'badge-warning' if m.landlord_approval_state == 'pending' else ('badge-success' if m.landlord_approval_state == 'approved' else 'badge-danger')"
+                                          t-att-class="'text-bg-warning' if m.landlord_approval_state == 'pending' else ('text-bg-success' if m.landlord_approval_state == 'approved' else 'text-bg-danger')"
                                           t-esc="dict(approval_states).get(m.landlord_approval_state, m.landlord_approval_state)"/>
                                 </td>
                                 <td>
@@ -458,7 +458,7 @@
                                               t-att-action="'/my/portfolio/maintenance/%s/reject' % m.id"
                                               class="d-inline">
                                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                            <input type="text" name="reason" class="form-control form-control-sm d-inline-block mr-1"
+                                            <input type="text" name="reason" class="form-control form-control-sm d-inline-block me-1"
                                                    placeholder="Reason" style="width: 160px;"/>
                                             <button type="submit" class="btn btn-sm btn-danger">Reject</button>
                                         </form>
@@ -502,7 +502,7 @@
                                 <td t-esc="doc.file_name or 'Document'"/>
                                 <td t-esc="doc.property_id.name or ''"/>
                                 <td t-esc="dict(doc_categories).get(doc.doc_category, doc.doc_category)"/>
-                                <td><span class="badge badge-info" t-esc="dict(doc._fields['approval_state'].selection).get(doc.approval_state, doc.approval_state)"/></td>
+                                <td><span class="badge text-bg-info" t-esc="dict(doc._fields['approval_state'].selection).get(doc.approval_state, doc.approval_state)"/></td>
                                 <td>
                                     <a t-if="doc.document"
                                        t-att-href="'/web/content/property.documents/%s/document?download=true' % doc.id"

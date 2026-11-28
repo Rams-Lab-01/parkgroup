@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="kyc_approval_summary_report_action" model="ir.actions.report">
+            <field name="name">KYC Approval Summary</field>
+            <field name="model">kyc.approval</field>
+            <field name="report_type">qweb-pdf</field>
+            <field name="report_name">kyc_management.report_kyc_approvals_summary_template</field>
+            <field name="print_report_name">'KYC_Approval_Summary_%s' % (object.kyc_application_id.kyc_id or object.id)</field>
+            <field name="paperformat_id" ref="base.paperformat_euro"/>
+        </record>
+
+        <template id="report_kyc_approvals_summary_template">
+            <t t-call="web.html_container">
+                <t t-foreach="docs" t-as="o">
+                    <t t-call="web.external_layout">
+                        <t t-call="kyc_management.kyc_report_styles"/>
+                        <div class="page kyc_doc">
+
+                            <div class="kyc_title-band">
+                                <div class="kyc_title-main">KYC Approvals Summary</div>
+                                <div class="kyc_title-sub">
+                                    Application <strong t-field="o.kyc_application_id.kyc_id"/>
+                                    &#8212; Reviewed by <strong t-field="o.approver_id.name"/>
+                                </div>
+                            </div>
+
+                            <!-- Approval Status Overview -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">Approval Status Overview</div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Approval Step</td>
+                                            <td><span t-field="o.approval_step"/></td>
+                                            <td class="kyc_label">Status</td>
+                                            <td><span t-field="o.status"/></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Review Start Date</td>
+                                            <td><span t-field="o.review_start_date" t-options='{"widget": "datetime"}'/></td>
+                                            <td class="kyc_label">Review End Date</td>
+                                            <td><span t-field="o.review_end_date" t-options='{"widget": "datetime"}'/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Document Verification -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">Document Verification</div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Documents Complete</td>
+                                            <td>
+                                                <span t-if="o.documents_complete" class="kyc_badge kyc_badge-ok">Yes</span>
+                                                <span t-else="" class="kyc_badge kyc_badge-fail">No</span>
+                                            </td>
+                                            <td class="kyc_label">Documents Verified</td>
+                                            <td>
+                                                <span t-if="o.documents_verified" class="kyc_badge kyc_badge-ok">Yes</span>
+                                                <span t-else="" class="kyc_badge kyc_badge-fail">No</span>
+                                            </td>
+                                        </tr>
+                                        <tr t-if="o.documents_complete_notes or o.document_verification_notes">
+                                            <td class="kyc_label">Notes</td>
+                                            <td><span t-field="o.documents_complete_notes"/></td>
+                                            <td class="kyc_label">Verification Notes</td>
+                                            <td><span t-field="o.document_verification_notes"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Risk Assessment -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">Risk Assessment</div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Risk Score</td>
+                                            <td><span t-field="o.risk_score"/> / 100</td>
+                                            <td class="kyc_label">Risk Level</td>
+                                            <td><span t-field="o.risk_level"/></td>
+                                        </tr>
+                                        <tr t-if="o.risk_assessment_notes">
+                                            <td class="kyc_label">Assessment Notes</td>
+                                            <td colspan="3"><span t-field="o.risk_assessment_notes"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- PEP &amp; Sanctions -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">PEP &amp; Sanctions Screening</div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">PEP Check Performed</td>
+                                            <td>
+                                                <span t-if="o.pep_check_performed" class="kyc_badge kyc_badge-ok">Yes</span>
+                                                <span t-else="" class="kyc_badge kyc_badge-fail">No</span>
+                                            </td>
+                                            <td class="kyc_label">PEP Check Result</td>
+                                            <td><span t-field="o.pep_check_result"/></td>
+                                        </tr>
+                                        <tr t-if="o.pep_verification_notes">
+                                            <td class="kyc_label">PEP Notes</td>
+                                            <td colspan="3"><span t-field="o.pep_verification_notes"/></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Sanctions Check Performed</td>
+                                            <td>
+                                                <span t-if="o.sanctions_check_performed" class="kyc_badge kyc_badge-ok">Yes</span>
+                                                <span t-else="" class="kyc_badge kyc_badge-fail">No</span>
+                                            </td>
+                                            <td class="kyc_label">Sanctions Check Result</td>
+                                            <td><span t-field="o.sanctions_check_result"/></td>
+                                        </tr>
+                                        <tr t-if="o.sanctions_verification_notes">
+                                            <td class="kyc_label">Sanctions Notes</td>
+                                            <td colspan="3"><span t-field="o.sanctions_verification_notes"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Section Verification Checklist -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">Section Verification Checklist</div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Source of Funds Verified</td>
+                                            <td>
+                                                <span t-if="o.source_of_funds_verified" class="kyc_badge kyc_badge-ok">Yes</span>
+                                                <span t-else="" class="kyc_badge kyc_badge-fail">No</span>
+                                            </td>
+                                            <td class="kyc_label">Source of Wealth Verified</td>
+                                            <td>
+                                                <span t-if="o.source_of_wealth_verified" class="kyc_badge kyc_badge-ok">Yes</span>
+                                                <span t-else="" class="kyc_badge kyc_badge-fail">No</span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Signature Verified</td>
+                                            <td>
+                                                <span t-if="o.signature_verified" class="kyc_badge kyc_badge-ok">Yes</span>
+                                                <span t-else="" class="kyc_badge kyc_badge-fail">No</span>
+                                            </td>
+                                            <td class="kyc_label">Consents Verified</td>
+                                            <td>
+                                                <span t-if="o.consent_verified" class="kyc_badge kyc_badge-ok">Yes</span>
+                                                <span t-else="" class="kyc_badge kyc_badge-fail">No</span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Decision -->
+                            <div class="kyc_section kyc_keep" t-if="o.status == 'approved'">
+                                <div class="kyc_section-title" style="color:#065f46; border-bottom-color:#6ee7b7;">&#10004; Approved</div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Approval Date</td>
+                                            <td colspan="3"><span t-field="o.approval_date" t-options='{"widget": "datetime"}'/></td>
+                                        </tr>
+                                        <tr t-if="o.approval_notes">
+                                            <td class="kyc_label">Approval Notes</td>
+                                            <td colspan="3"><span t-field="o.approval_notes"/></td>
+                                        </tr>
+                                        <tr t-if="o.conditions_for_approval">
+                                            <td class="kyc_label">Conditions</td>
+                                            <td colspan="3"><span t-field="o.conditions_for_approval"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="kyc_section kyc_keep" t-if="o.status == 'rejected'">
+                                <div class="kyc_section-title" style="color:#991b1b; border-bottom-color:#fca5a5;">&#10008; Rejected</div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Rejection Date</td>
+                                            <td colspan="3"><span t-field="o.rejection_date" t-options='{"widget": "datetime"}'/></td>
+                                        </tr>
+                                        <tr t-if="o.rejection_reason">
+                                            <td class="kyc_label">Rejection Reason</td>
+                                            <td colspan="3"><span t-field="o.rejection_reason"/></td>
+                                        </tr>
+                                        <tr t-if="o.rejection_suggestions">
+                                            <td class="kyc_label">Corrections Required</td>
+                                            <td colspan="3"><span t-field="o.rejection_suggestions"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Reviewer Comments -->
+                            <div class="kyc_section kyc_keep" t-if="o.reviewer_comments">
+                                <div class="kyc_section-title">Reviewer Comments</div>
+                                <div class="kyc_note-box"><span t-field="o.reviewer_comments"/></div>
+                            </div>
+
+                            <!-- Escalation -->
+                            <div class="kyc_section kyc_keep" t-if="o.requires_escalation">
+                                <div class="kyc_section-title" style="color:#92400e; border-bottom-color:#fcd34d;">Escalation Details</div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Escalated To</td>
+                                            <td><span t-field="o.escalated_to_id.name"/></td>
+                                            <td class="kyc_label">Escalation Date</td>
+                                            <td><span t-field="o.escalation_date" t-options='{"widget": "datetime"}'/></td>
+                                        </tr>
+                                        <tr t-if="o.escalation_reason">
+                                            <td class="kyc_label">Reason</td>
+                                            <td colspan="3"><span t-field="o.escalation_reason"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <hr class="kyc_divider"/>
+                            <p style="text-align:center; font-size:7.5pt; color:#64748b;">
+                                This KYC Approvals Summary was generated on <span t-esc="context_timestamp(datetime.datetime.now()).strftime('%d/%m/%Y %H:%M')"/>.
+                                Confidential &#8212; For Internal Compliance Use Only.
+                            </p>
+
+                        </div>
+                    </t>
+                </t>
+            </t>
+        </template>
+    </data>
+</odoo>

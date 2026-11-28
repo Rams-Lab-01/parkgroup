@@ -45,7 +45,9 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='journal_id']" position="after">
                 <field name="project_id" string="Project"/>
-                <field name="property_unit_no" string="Unit"/>
+                <!-- property_id display name embeds the project, so searching
+                     "302" never silently mixes the four projects' units. -->
+                <field name="property_id" string="Unit"/>
             </xpath>
             <xpath expr="//filter[@name='journal']" position="after">
                 <filter string="Project" name="groupby_project" domain="[]" context="{'group_by': 'project_id'}"/>

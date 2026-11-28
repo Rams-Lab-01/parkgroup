@@ -10,12 +10,37 @@
         <field name="page_height">0</field>
         <field name="page_width">0</field>
         <field name="orientation">Portrait</field>
-        <field name="margin_top">14</field>
-        <field name="margin_bottom">14</field>
-        <field name="margin_left">15</field>
-        <field name="margin_right">15</field>
+        <!-- 40 mm top / 22 mm bottom leave room for the Park Group letterhead
+             (about 30 mm) and the navy footer band (about 15 mm) extracted by
+             Odoo. header_spacing 8 mm gives the letterhead 32 mm. -->
+        <field name="margin_top">40</field>
+        <field name="margin_bottom">22</field>
+        <field name="margin_left">14</field>
+        <field name="margin_right">14</field>
         <field name="header_line" eval="False"/>
-        <field name="header_spacing">0</field>
+        <field name="header_spacing">8</field>
+        <field name="dpi">96</field>
+    </record>
+
+    <record id="paperformat_property_installment_statement" model="report.paperformat">
+        <!-- The installment statement is a wide, edge-to-edge financial
+             statement: nine columns of money. 12.7 mm (0.5") on every side
+             gives the table the full printable width while keeping a safe
+             print margin. The report template repeats these values in its
+             own @page rule, because a CSS @page margin takes precedence
+             over the wkhtmltopdf command line margins in Odoo. -->
+        <field name="name">A4 Property Statement (Park Group)</field>
+        <field name="default" eval="False"/>
+        <field name="format">A4</field>
+        <field name="page_height">0</field>
+        <field name="page_width">0</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">40</field>
+        <field name="margin_bottom">22</field>
+        <field name="margin_left">14</field>
+        <field name="margin_right">14</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">8</field>
         <field name="dpi">96</field>
     </record>
 

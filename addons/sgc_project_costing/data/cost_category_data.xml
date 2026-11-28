@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 SGC TECH AI (https://sgctech.ai)
+    Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
+
+    The developer cost taxonomy (WBS cost axis). These thirteen categories are the
+    only buckets a residential development project can spend into. They map onto the
+    ten board-level cost groups plus the splits agreed in the cost taxonomy review.
+
+    The GL mapping is applied by migrations/19.0.2.0.0/post-migration.py, which can
+    resolve accounts by code across every company (the chart of accounts is shared
+    with company-dependent codes, so it is safer in Python than in XML).
+-->
+<odoo>
+
+    <record id="category_land_01" model="project.cost.category">
+        <field name="code">LAND-01</field>
+        <field name="name">Land &amp; Acquisition</field>
+        <field name="cost_group">land</field>
+        <field name="allocation_basis">direct</field>
+        <field name="sequence">10</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">Capitalised into land cost. Includes land payments and the direct acquisition costs of the parcel.</field>
+    </record>
+
+    <record id="category_land_02" model="project.cost.category">
+        <field name="code">LAND-02</field>
+        <field name="name">DLD Transfer &amp; Title Fees</field>
+        <field name="cost_group">land</field>
+        <field name="allocation_basis">direct</field>
+        <field name="sequence">20</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">DLD transfer fee, title deed and registration fees. Capitalise into land cost.</field>
+    </record>
+
+    <record id="category_infra_01" model="project.cost.category">
+        <field name="code">INFRA-01</field>
+        <field name="name">Infrastructure &amp; Enabling Works</field>
+        <field name="cost_group">infrastructure</field>
+        <field name="allocation_basis">gfa</field>
+        <field name="sequence">30</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">Shared cost. Allocated across the buildings of the project pro-rata gross floor area.</field>
+    </record>
+
+    <record id="category_cons_01" model="project.cost.category">
+        <field name="code">CONS-01</field>
+        <field name="name">Consultancy &amp; Design</field>
+        <field name="cost_group">consultancy</field>
+        <field name="allocation_basis">direct</field>
+        <field name="sequence">40</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">Architect, engineer, planner and QS design fees. Link each posting to the consultant contract.</field>
+    </record>
+
+    <record id="category_cons_02" model="project.cost.category">
+        <field name="code">CONS-02</field>
+        <field name="name">Supervision &amp; QS Consultancy</field>
+        <field name="cost_group">consultancy</field>
+        <field name="allocation_basis">direct</field>
+        <field name="sequence">50</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">Site supervision and quantity surveying. These posts carry the certification duty, so they are tracked against the milestone they certify.</field>
+    </record>
+
+    <record id="category_const_01" model="project.cost.category">
+        <field name="code">CONST-01</field>
+        <field name="name">Main Construction</field>
+        <field name="cost_group">construction</field>
+        <field name="allocation_basis">gfa</field>
+        <field name="sequence">60</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">Primary contractor cost. Shared across buildings, allocated pro-rata gross floor area.</field>
+    </record>
+
+    <record id="category_const_02" model="project.cost.category">
+        <field name="code">CONST-02</field>
+        <field name="name">MEP, Finishes &amp; Landscaping</field>
+        <field name="cost_group">mep_finishes</field>
+        <field name="allocation_basis">gfa</field>
+        <field name="sequence">70</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">Mechanical, electrical, plumbing, finishes and landscaping. Split from CONST-01 when the BOQ allows it.</field>
+    </record>
+
+    <record id="category_auth_01" model="project.cost.category">
+        <field name="code">AUTH-01</field>
+        <field name="name">Authority Fees &amp; Permits</field>
+        <field name="cost_group">authority</field>
+        <field name="allocation_basis">direct</field>
+        <field name="sequence">80</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">DLD, RERA, Municipality, DEWA and Trakheesi fees and permits.</field>
+    </record>
+
+    <record id="category_sale_01" model="project.cost.category">
+        <field name="code">SALE-01</field>
+        <field name="name">Sales, Marketing &amp; Broker Commissions</field>
+        <field name="cost_group">sales_marketing</field>
+        <field name="allocation_basis">direct</field>
+        <field name="sequence">90</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">Project marketing and broker commission. Keep project marketing separate from corporate marketing.</field>
+    </record>
+
+    <record id="category_fin_01" model="project.cost.category">
+        <field name="code">FIN-01</field>
+        <field name="name">Finance &amp; Holding Costs</field>
+        <field name="cost_group">finance</field>
+        <field name="allocation_basis">direct</field>
+        <field name="sequence">100</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">Project-specific finance cost and holding cost. Corporate holding cost stays out of the project P&amp;L.</field>
+    </record>
+
+    <record id="category_esc_01" model="project.cost.category">
+        <field name="code">ESC-01</field>
+        <field name="name">Escrow &amp; Release Costs</field>
+        <field name="cost_group">escrow</field>
+        <field name="allocation_basis">direct</field>
+        <field name="sequence">110</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">Escrow bank and agent fees charged on collection and on release.</field>
+    </record>
+
+    <record id="category_cont_01" model="project.cost.category">
+        <field name="code">CONT-01</field>
+        <field name="name">Contingency Reserve</field>
+        <field name="cost_group">contingency</field>
+        <field name="is_contingency">True</field>
+        <field name="allocation_basis">manual</field>
+        <field name="sequence">120</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">Reserve only. Posted to only on an approved variation that draws on the reserve. Burn-rate is reported monthly.</field>
+    </record>
+
+    <record id="category_other_01" model="project.cost.category">
+        <field name="code">OTHER-01</field>
+        <field name="name">Other Project Cost</field>
+        <field name="cost_group">other</field>
+        <field name="allocation_basis">direct</field>
+        <field name="sequence">130</field>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="note">Catch-all. Every posting into this category requires a description in the line label.</field>
+    </record>
+
+</odoo>

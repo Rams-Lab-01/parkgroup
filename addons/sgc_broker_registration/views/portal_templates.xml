@@ -340,8 +340,42 @@
                                     <label class="form-check-label" for="accept_accuracy">All information and documents provided are true, complete and valid.</label>
                                 </div>
                                 <div class="mb-3" style="max-width: 420px;">
-                                    <label class="form-label" for="declared_name">Type your full name as your electronic signature *</label>
-                                    <input type="text" name="declared_name" id="declared_name" class="form-control" t-att-value="app.declared_name" required="required"/>
+                                    <label class="form-label" for="declared_name">Full name (used to sign) *</label>
+                                    <input type="text" name="declared_name" id="declared_name" class="form-control" t-att-value="app.declared_name" placeholder="Type your name to sign" required="required"/>
+                                </div>
+                                <div class="mb-3" style="max-width: 560px;">
+                                    <label class="form-label">Your signature *</label>
+                                    <div class="card bg-100" style="overflow: hidden;" id="broker_sign_card">
+                                        <div class="card-header bg-transparent">
+                                            <div class="row g-0 align-items-center">
+                                                <div class="col-auto">
+                                                    <a role="button" href="#" id="broker_sign_auto" class="btn btn-light me-2 active">Auto</a>
+                                                </div>
+                                                <div class="col-auto">
+                                                    <a role="button" href="#" id="broker_sign_draw" class="btn btn-light me-2">Draw</a>
+                                                </div>
+                                                <div class="col-auto">
+                                                    <a role="button" href="#" id="broker_sign_load" class="btn btn-light me-2">Upload</a>
+                                                </div>
+                                                <div class="col-auto division ms-auto"></div>
+                                                <div class="col-auto" id="broker_sign_fonts"></div>
+                                                <div class="col-auto" id="broker_sign_clear_wrap">
+                                                    <a role="button" href="#" id="broker_sign_clear" class="btn btn-link fa fa-trash"/>
+                                                </div>
+                                                <div class="col-auto d-none" id="broker_sign_upload_wrap">
+                                                    <button type="button" id="broker_sign_upload" class="btn btn-link fa fa-upload"/>
+                                                    <input type="file" id="broker_sign_file" accept="image/*" class="d-none"/>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="o_web_sign_signature_container position-relative">
+                                            <div class="o_signature_stroke position-absolute"></div>
+                                            <canvas id="broker_signature_pad" class="o_web_sign_signature z-1"
+                                                    style="width:100%; display:block; touch-action:none; cursor:crosshair;"></canvas>
+                                        </div>
+                                    </div>
+                                    <div class="form-text">Draw it, type your name to auto-generate it, or upload an image. Your name, IP address and the date/time are recorded with it.</div>
+                                    <input type="hidden" name="signature_image" id="broker_signature_data"/>
                                 </div>
                                 <button type="submit" class="btn btn-primary btn-lg">Submit Application</button>
                             </form>

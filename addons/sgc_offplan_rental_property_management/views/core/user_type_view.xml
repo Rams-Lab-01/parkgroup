@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <odoo>
         <record id="user_type_inherit_view" model="ir.ui.view">
             <field name="name">user.type.inherit.view</field>
@@ -12,8 +12,6 @@
                 </xpath>
                 <xpath expr="//field[@name='vat']" position="after">
                     <field name="brokerage_company_id" invisible="1" />
-                    <field name="currency_id" invisible="1" />
-                    <field name="currency_id" invisible="1" />
                 </xpath>
                 <xpath expr="//notebook/page[@name='contact_addresses']" position="before">
                     <page string="Rent Contract" invisible="user_type != 'broker'">

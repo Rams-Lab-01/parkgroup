@@ -13,6 +13,7 @@
     ],
     "data": [
         "report/payment_receipt.xml",
+        "report/payment_receipt_joint_purchaser.xml",
         "report/sales_offer.xml",
         "views/property_details_view.xml",
         "views/property_project_view.xml",

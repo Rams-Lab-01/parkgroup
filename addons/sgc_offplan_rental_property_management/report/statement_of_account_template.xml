@@ -5,15 +5,15 @@
           <t t-foreach="docs" t-as="o">
             <t t-set="company" t-value="o.company_id or env.company"/>
             <t t-set="fd" t-value="lambda d: d.strftime('%d %b %Y') if d else ' - '"/>
-            <t t-set="statement_property" t-value="o.tenancy_property_id or o.sold_property_id"/>
+            <t t-set="statement_property" t-value="o.property_id"/>
             <t t-set="statement_contract" t-value="o.tenancy_id or o.sold_id"/>
-            <div class="o_pmg_doc article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
+            <div class="o_pmg_doc article o_pmg_theme_rera" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
                 <t t-set="report_ref" t-value="o.name or ' - '"/>
                 <t t-set="report_date" t-value="fd(datetime.date.today())"/>
-                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
                 <t t-set="report_title">Statement of Account</t>
+                <t t-set="report_title_ar">كشف حساب</t>
                 <t t-set="report_subtitle">United Arab Emirates</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
 
                 <div class="o_pmg_grid-3">
                     <div class="o_pmg_card">
@@ -34,7 +34,7 @@
                 </div>
 
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">1</span>Customer</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Customer</span><span class="o_pmg_h-ar" dir="rtl">العميل</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr t-if="o.partner_id"><td class="o_pmg_dl-label">Customer</td><td class="o_pmg_dl-value" t-out="o.partner_id.name"/></tr>
@@ -47,7 +47,7 @@
                 </div>
 
                 <div class="o_pmg_section">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">2</span>Transaction History</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Transaction History</span><span class="o_pmg_h-ar" dir="rtl">سجل المعاملات</span></div>
                     <table class="o_pmg_table">
                         <colgroup>
                             <col style="width:14%;"/><col style="width:46%;"/><col style="width:20%;"/><col style="width:20%;"/>

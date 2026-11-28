@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 SGC TECH AI (https://sgctech.ai)
+    Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
+
+    Record rules for the Project Costing models.
+
+    Why these exist
+    ===============
+    ``project.cost.budget`` and ``project.cost.category`` are multi-company rows:
+    the property group runs company 1 plus SPVs 58/65/66/67, and each SPV owns
+    its own development spend. Without a rule, a user who may only see company 1
+    would still read every SPV's budget through the category register and the
+    Budget by Category list a real financial disclosure leak, not a cosmetic
+    one.
+
+    ``project.cost.milestone`` has no ``company_id`` of its own; it belongs to a
+    ``property.project``, which is already company-restricted. The milestone rule
+    therefore delegates to the project's company, which keeps the two consistent
+    by construction.
+
+    The ``|`` + ``= False`` arm mirrors the rest of the suite (see
+    sgc_escrow/security/ir.rule.csv): company-less rows stay visible rather than
+    silently vanishing from an admin's view.
+-->
+<odoo>
+    <data noupdate="1">
+
+        <record id="rule_project_cost_budget_company" model="ir.rule">
+            <field name="name">Project Cost Budget: multi-company</field>
+            <field name="model_id" ref="model_project_cost_budget"/>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="rule_project_cost_category_company" model="ir.rule">
+            <field name="name">Project Cost Category: multi-company</field>
+            <field name="model_id" ref="model_project_cost_category"/>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="rule_project_cost_milestone_company" model="ir.rule">
+            <field name="name">Project Cost Milestone: multi-company</field>
+            <field name="model_id" ref="model_project_cost_milestone"/>
+            <field name="domain_force">['|', ('project_id.company_id', '=', False), ('project_id.company_id', 'in', company_ids)]</field>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+    </data>
+</odoo>

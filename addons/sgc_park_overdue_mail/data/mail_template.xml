@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mail_template_park_overdue_followup" model="mail.template">
+        <field name="name">Overdue Payment Reminder (All Projects)</field>
+        <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract"/>
+        <field name="email_from">renbran@parkgroup.ae</field>
+        <field name="email_to">{{ object.buyer_email or object.buyer_id.email }}</field>
+        <field name="use_default_to" eval="False"/>
+        <field name="subject">Friendly Payment Reminder – Overdue Installments | {{ object.property_id.name }}</field>
+        <field name="body_html" type="html">
+<div style="margin:0;padding:0;background:#f4f6f9;">
+  <div style="max-width:680px;margin:0 auto;padding:20px 12px;font-family:Arial,Helvetica,sans-serif;color:#1e293b;">
+    <div style="background:#ffffff;border:1px solid #dbe3ec;border-top:4px solid #0f766e;padding:24px 26px;">
+      <t t-set="d" t-value="object.get_overdue_followup()"/>
+      <p style="margin:0 0 4px;font-size:21px;font-weight:bold;color:#0f172a;"><t t-out="d['project']"/></p>
+      <p style="margin:0 0 22px;font-size:12px;color:#64748b;line-height:1.4;"><t t-out="d['company_line']"/></p>
+      <p style="margin:0 0 12px;">Dear Mr. <strong t-out="d['buyer']"/>,</p>
+      <p style="margin:0 0 14px;line-height:1.6;">This is a friendly reminder that some of the installments on your unit
+      <strong><t t-out="d['unit']"/></strong>
+      have fallen due and remain outstanding. We would appreciate your kind attention to settling the below amount at your earliest convenience.</p>
+
+      <p style="margin:20px 0 8px;font-size:15px;font-weight:bold;color:#0f766e;">1) Unpaid Invoices Currently Due — as of <t t-out="d['as_of']"/></p>
+      <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;table-layout:fixed;font-size:12.5px;">
+        <colgroup><col style="width:30%"/><col style="width:23%"/><col style="width:18%"/><col style="width:12%"/><col style="width:17%"/></colgroup>
+        <thead>
+          <tr>
+            <th style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;background:#e2e8f0;color:#000000;font-weight:700;font-size:13px;text-align:left;">Description</th>
+            <th style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;background:#e2e8f0;color:#000000;font-weight:700;font-size:13px;text-align:left;">Invoice No.</th>
+            <th style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;background:#e2e8f0;color:#000000;font-weight:700;font-size:13px;text-align:center;">Due Date</th>
+            <th style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;background:#e2e8f0;color:#000000;font-weight:700;font-size:13px;text-align:center;">Days<br/>Overdue</th>
+            <th style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;background:#e2e8f0;color:#000000;font-weight:700;font-size:13px;text-align:right;">Amount (AED)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr t-foreach="d['invoices']" t-as="inv">
+            <td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;"><t t-out="inv['label']"/></td>
+            <td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;"><t t-out="inv['number']"/></td>
+            <td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:center;"><t t-out="inv['due_date']"/></td>
+            <td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:center;"><t t-out="inv['days']"/></td>
+            <td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:right;color:#b91c1c;font-weight:bold;">AED <t t-out="inv['amount']"/></td>
+          </tr>
+          <tr t-if="not d['invoices']">
+            <td colspan="5" style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:center;color:#64748b;">No overdue invoices</td>
+          </tr>
+          <tr style="background:#f0fdfa;font-weight:bold;">
+            <td colspan="4" style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:right;">Total Overdue</td>
+            <td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:right;">AED <t t-out="d['total_overdue']"/></td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="margin:10px 0 0;font-size:12px;color:#64748b;line-height:1.5;">Note: the above includes the property-related government fees — the <strong>Admin Fee</strong>, the <strong>DLD fee</strong> (Dubai Land Department) and the <strong>Oqood registration charges</strong> — which form part of the amounts due under your agreement.</p>
+
+      <p style="margin:22px 0 8px;font-size:15px;font-weight:bold;color:#0f766e;">2) Property Account Summary — <t t-out="d['unit']"/></p>
+      <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;table-layout:fixed;font-size:12.5px;">
+        <colgroup><col style="width:62%"/><col style="width:38%"/></colgroup>
+        <thead>
+          <tr>
+            <th style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;background:#e2e8f0;color:#000000;font-weight:700;font-size:13px;text-align:left;">Description</th>
+            <th style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;background:#e2e8f0;color:#000000;font-weight:700;font-size:13px;text-align:right;">Amount (AED)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;">Total Property Price</td><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:right;"><t t-out="d['price']"/></td></tr>
+          <tr><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;">Fees – Admin Fee</td><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:right;"><t t-out="d['fee_admin']"/></td></tr>
+          <tr><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;">Fees – DLD Fee (4%)</td><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:right;"><t t-out="d['fee_dld']"/></td></tr>
+          <tr><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;">Fees – Oqood Charges</td><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:right;"><t t-out="d['fee_oqood']"/></td></tr>
+          <tr style="background:#f8fafc;"><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;font-weight:bold;">Total Fees</td><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:right;font-weight:bold;"><t t-out="d['fees_total']"/></td></tr>
+          <tr style="background:#f8fafc;"><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;font-weight:bold;">Total Due (Price + Fees)</td><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:right;font-weight:bold;"><t t-out="d['total_due']"/></td></tr>
+          <tr><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;">Total Paid to Date</td><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:right;"><t t-out="d['total_paid']"/></td></tr>
+          <tr style="background:#fef2f2;"><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;font-weight:bold;color:#991b1b;">Outstanding Balance</td><td style="padding:8px 9px;line-height:1.35;border:1px solid #dbe3ec;text-align:right;font-weight:bold;color:#991b1b;"><t t-out="d['outstanding']"/></td></tr>
+        </tbody>
+      </table>
+
+      <p style="margin:18px 0 0;line-height:1.6;">If you have already arranged payment, please disregard this reminder and accept our thanks. Should you require a copy of any invoice, a payment plan discussion, or bank transfer details, our team will be glad to assist you.</p>
+      <p style="margin:14px 0 0;line-height:1.6;">We thank you for your cooperation.</p>
+      <p style="margin:22px 0 0;">Warm regards,</p>
+      <p style="margin:0;line-height:1.5;"><strong>Accounting Department</strong><br/><t t-out="d['company_name']"/><br/><t t-out="d['company_footer']"/></p>
+    </div>
+    <p style="text-align:center;color:#94a3b8;font-size:11px;margin:12px 0 0;line-height:1.4;">This e-mail and any attachments are confidential and intended solely for the addressee.</p>
+  </div>
+</div>
+        </field>
+    </record>
+</odoo>

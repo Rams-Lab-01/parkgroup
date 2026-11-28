@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================= Contract list: off-plan columns ================= -->
+    <record id="view_sale_contract_offplan_list" model="ir.ui.view">
+        <field name="name">sale.contract.list.offplan</field>
+        <field name="model">sale.contract</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.sale_contract_list_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list/field[@name='overall_payment_state']" position="after">
+                <field name="offplan_reg_is_offplan" string="Off-Plan Reg."
+                       widget="boolean_toggle" optional="hide"/>
+                <field name="offplan_reg_status" string="Reg. Status" widget="badge"
+                       decoration-success="offplan_reg_status in ('issued','converted')"
+                       decoration-info="offplan_reg_status == 'submitted'"
+                       decoration-warning="offplan_reg_status == 'pending'"
+                       decoration-danger="offplan_reg_status in ('rejected','cancelled')"
+                       optional="show"/>
+                <field name="offplan_reg_deadline" string="Reg. Deadline" optional="show"/>
+                <field name="offplan_reg_days_left" string="Days Left" optional="show"/>
+                <field name="offplan_reg_certificate_no" string="Off-Plan Cert. No." optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ================= Contract form: smart button + tab ================= -->
+    <record id="view_sale_contract_offplan_form" model="ir.ui.view">
+        <field name="name">sale.contract.form.offplan</field>
+        <field name="model">sale.contract</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.sale_contract_form_view"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_offplan_reg_view_share_log" type="object"
+                        class="oe_stat_button" icon="fa-share-alt"
+                        invisible="not offplan_reg_share_count">
+                    <field name="offplan_reg_share_count" widget="statinfo" string="Shares"/>
+                </button>
+            </xpath>
+
+            <xpath expr="//notebook" position="inside">
+                <page string="Off-Plan Registration" name="offplan_registration">
+                    <!-- Status badge + rule tag -->
+                    <div class="mb-3">
+                        <field name="offplan_reg_status" widget="badge" readonly="1"
+                               decoration-success="offplan_reg_status in ('issued','converted')"
+                               decoration-info="offplan_reg_status == 'submitted'"
+                               decoration-warning="offplan_reg_status == 'pending'"
+                               decoration-danger="offplan_reg_status in ('rejected','cancelled')"/>
+                        <span class="badge text-bg-light ms-2" invisible="not offplan_reg_rule_label">
+                            <field name="offplan_reg_rule_label" readonly="1"/>
+                        </span>
+                        <span class="badge text-bg-dark ms-2" invisible="not offplan_reg_needs_review">Needs Review</span>
+                    </div>
+
+                    <div class="alert alert-warning" role="alert"
+                         invisible="not offplan_reg_required or offplan_reg_deadline_configured">
+                        Deadline not configured: the emirate rule is unverified or has no
+                        deadline. A manager has been notified.
+                    </div>
+
+                    <group>
+                        <group string="Registration">
+                            <field name="offplan_reg_is_offplan"/>
+                            <field name="offplan_reg_needs_review"/>
+                            <field name="offplan_reg_emirate_id"/>
+                            <field name="offplan_reg_rule_id"
+                                   options="{'no_create': True}"
+                                   help="Full rule name and local registration type."/>
+                            <field name="offplan_reg_required"/>
+                            <field name="offplan_reg_deadline_configured" invisible="1"/>
+                        </group>
+                        <group string="Dates">
+                            <field name="offplan_reg_base_date"/>
+                            <field name="offplan_reg_base_source"/>
+                            <field name="offplan_reg_deadline"/>
+                            <field name="offplan_reg_days_left"/>
+                            <field name="offplan_reg_overdue"/>
+                            <field name="offplan_reg_submitted_on"/>
+                        </group>
+                    </group>
+
+                    <group>
+                        <group string="Certificate">
+                            <field name="offplan_reg_application_ref"/>
+                            <field name="offplan_reg_certificate_no"/>
+                            <field name="offplan_reg_issue_date"/>
+                            <field name="offplan_reg_certificate" filename="offplan_reg_certificate_filename"/>
+                            <field name="offplan_reg_certificate_filename" invisible="1"/>
+                            <field name="offplan_reg_title_deed_no"/>
+                        </group>
+                        <group string="Fees &amp; Sharing">
+                            <field name="offplan_reg_fee_amount"/>
+                            <field name="offplan_reg_fee_percentage"/>
+                            <field name="offplan_reg_fee_paid_by"/>
+                            <field name="offplan_reg_fee_paid_date"/>
+                            <field name="offplan_reg_portal_visible"/>
+                            <field name="offplan_reg_shared"/>
+                            <field name="offplan_reg_last_shared_on"/>
+                        </group>
+                    </group>
+
+                    <group>
+                        <field name="offplan_reg_rejection_reason"/>
+                        <field name="offplan_reg_cancel_reason"/>
+                    </group>
+
+                    <!-- Workflow buttons -->
+                    <div class="mt-2">
+                        <button name="action_offplan_reg_submit" string="Submit" type="object"
+                                class="btn-primary" invisible="offplan_reg_status != 'pending'"/>
+                        <button name="action_offplan_reg_issue" string="Issue" type="object"
+                                class="btn-primary" invisible="offplan_reg_status != 'submitted'"/>
+                        <button name="action_offplan_reg_convert" string="Convert to Title Deed"
+                                type="object" class="btn-primary" invisible="offplan_reg_status != 'issued'"/>
+                        <button name="action_offplan_reg_share" string="Share Certificate"
+                                type="object" invisible="offplan_reg_status != 'issued' or not offplan_reg_certificate"/>
+                        <button name="action_offplan_reg_reject" string="Reject" type="object"
+                                invisible="offplan_reg_status not in ('pending','submitted','issued')"/>
+                        <button name="action_offplan_reg_cancel" string="Cancel" type="object"
+                                invisible="offplan_reg_status not in ('pending','submitted','issued')"/>
+                        <button name="action_offplan_reg_reset" string="Reset" type="object"
+                                groups="sgc_offplan_rental_property_management.property_rental_manager"
+                                invisible="offplan_reg_status not in ('rejected','cancelled')"/>
+                    </div>
+
+                    <field name="offplan_reg_share_log_ids" readonly="1">
+                        <list>
+                            <field name="requested_on"/>
+                            <field name="request_source"/>
+                            <field name="channel"/>
+                            <field name="recipient"/>
+                            <field name="status" widget="badge"/>
+                            <field name="shared_on"/>
+                            <field name="shared_by"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ================= Contract kanban (dashboard) ================= -->
+    <record id="view_sale_contract_offplan_kanban" model="ir.ui.view">
+        <field name="name">sale.contract.kanban.offplan</field>
+        <field name="model">sale.contract</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="offplan_reg_status" class="o_kanban_small_column">
+                <field name="name"/>
+                <field name="property_id"/>
+                <field name="offplan_reg_status"/>
+                <field name="offplan_reg_emirate_id"/>
+                <field name="offplan_reg_deadline"/>
+                <field name="offplan_reg_days_left"/>
+                <field name="offplan_reg_overdue"/>
+                <field name="offplan_reg_rule_label"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="oe_kanban_content">
+                            <strong class="o_kanban_record_title"><field name="name"/></strong>
+                            <div><field name="property_id"/></div>
+                            <div class="text-muted small"><field name="offplan_reg_rule_label"/></div>
+                            <div>
+                                <field name="offplan_reg_certificate_no" class="small"/>
+                            </div>
+                            <div class="mt-1">
+                                <span class="badge text-bg-light"><field name="offplan_reg_emirate_id"/></span>
+                                <span class="badge text-bg-warning" t-if="record.offplan_reg_deadline.raw_value">
+                                    <field name="offplan_reg_deadline"/> (<field name="offplan_reg_days_left"/> d)
+                                </span>
+                                <span class="badge text-bg-danger" t-if="record.offplan_reg_overdue.raw_value">Overdue</span>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- ================= Contract search: filters ================= -->
+    <record id="view_sale_contract_offplan_search" model="ir.ui.view">
+        <field name="name">sale.contract.search.offplan</field>
+        <field name="model">sale.contract</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.sale_contract_search_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <field name="offplan_reg_certificate_no"/>
+                <field name="offplan_reg_emirate_id"/>
+                <field name="offplan_reg_project_id"/>
+                <separator/>
+                <filter name="f_offplan_required" string="Registration Required"
+                        domain="[('offplan_reg_required','=',True)]"/>
+                <filter name="f_offplan_overdue" string="Overdue"
+                        domain="[('offplan_reg_overdue','=',True)]"/>
+                <filter name="f_offplan_due_week" string="Due This Week"
+                        domain="[('offplan_reg_days_left','&gt;=',1),('offplan_reg_days_left','&lt;=',7),('offplan_reg_status','in',['pending','submitted'])]"/>
+                <filter name="f_offplan_needs_review" string="Needs Review"
+                        domain="[('offplan_reg_needs_review','=',True)]"/>
+                <group>
+                    <filter name="g_offplan_status" string="Registration Status"
+                            context="{'group_by': 'offplan_reg_status'}"/>
+                    <filter name="g_offplan_emirate" string="Emirate"
+                            context="{'group_by': 'offplan_reg_emirate_id'}"/>
+                    <filter name="g_offplan_project" string="Project"
+                            context="{'group_by': 'offplan_reg_project_id'}"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ================= Actions ================= -->
+    <record id="action_offplan_reg_registrations" model="ir.actions.act_window">
+        <field name="name">Registrations</field>
+        <field name="res_model">sale.contract</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="domain">[('offplan_reg_required','=',True)]</field>
+        <field name="context">{'search_default_f_offplan_required': 1}</field>
+    </record>
+
+    <record id="action_offplan_reg_dashboard" model="ir.actions.act_window">
+        <field name="name">Dashboard</field>
+        <field name="res_model">sale.contract</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="domain">[('offplan_reg_required','=',True)]</field>
+        <field name="context">{'search_default_f_offplan_required': 1}</field>
+    </record>
+
+    <record id="action_offplan_reg_needs_review" model="ir.actions.act_window">
+        <field name="name">Needs Review</field>
+        <field name="res_model">sale.contract</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('offplan_reg_needs_review','=',True)]</field>
+        <field name="context">{'search_default_f_offplan_needs_review': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No registrations need review</p>
+        </field>
+    </record>
+
+</odoo>

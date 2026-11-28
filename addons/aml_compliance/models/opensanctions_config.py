@@ -92,7 +92,14 @@ class AmlOpenSanctionsConfig(models.Model):
         return headers
 
     def _source_from_hit(self, hit):
-        datasets = hit.get('datasets') or []
+        """Map an OpenSanctions match hit onto a ``aml.sanctions.list`` source.
+
+        The unique key on that model is (list_source, un_reference), so every
+        listed entity needs a source that is stable per entity.
+        Falling straight through to 'custom' collapsed unrelated datasets into
+        one bucket and made two same-named hits collide.
+        """
+        datasets = [d for d in (hit.get('datasets') or []) if d]
         lower = ','.join(datasets).lower()
         if 'ofac' in lower:
             return 'ofac'
@@ -102,7 +109,9 @@ class AmlOpenSanctionsConfig(models.Model):
             return 'uae_local'
         if 'un' in lower:
             return 'un'
-        return 'custom'
+        # Anything served by the OpenSanctions match endpoint is OpenSanctions
+        # data (PEP/kr_rusi/etc.), not "Custom / Internal".
+        return 'opensanctions'
 
     def _assert_manager(self):
         if self.env.is_superuser():
@@ -240,9 +249,24 @@ class AmlOpenSanctionsConfig(models.Model):
             )
             response.raise_for_status()
             data = response.json() or {}
-            # yente returns {responses:{query:[hits...]}} for /match endpoints
+            # yente returns {responses:{<query>:{status, results:[hits...],
+            # total, query}}} — the per-query value is an OBJECT, not the hit
+            # list. Returning the object made callers iterate its KEYS
+            # ('status', 'results', 'total', 'query'), i.e. strings, so
+            # `hit.get(...)` raised AttributeError: 'str' object has no
+            # attribute 'get'. Unwrap to the hits list here.
             responses = data.get('responses') or {}
-            hits = responses.get('partner') or []
+            per_query = responses.get('partner') or {}
+            if isinstance(per_query, dict):
+                hits = per_query.get('results') or []
+            elif isinstance(per_query, list):
+                # Tolerate a bare-list payload from a proxy/self-hosted build.
+                hits = per_query
+            else:
+                hits = []
+            # Only genuine matches above the threshold: yente returns
+            # non-matching candidates too when a looser algorithm applies.
+            hits = [h for h in hits if isinstance(h, dict) and h.get('match')]
             self.write({
                 'connection_status': 'ok',
                 'status_message': _('Match query succeeded.'),
@@ -275,11 +299,7 @@ class AmlOpenSanctionsConfig(models.Model):
         elif schema == 'vessel':
             listed_type = 'vessel'
 
-        domain = [('listed_name', '=', listed_name), ('list_source', '=', source)]
-        if entity_id:
-            domain = [('un_reference', '=', entity_id), ('list_source', '=', source)]
-
-        entry = self.env['aml.sanctions.list'].search(domain, limit=1)
+        entry = self._find_entry(source, entity_id, listed_name)
 
         values = {
             'listed_name': listed_name,
@@ -295,6 +315,23 @@ class AmlOpenSanctionsConfig(models.Model):
             return entry
         return self.env['aml.sanctions.list'].create(values)
 
+    def _find_entry(self, list_source, ref, listed_name):
+        """The existing entry for one listed party, or an empty recordset.
+
+        A party is identified by its source reference. Only an entry WITHOUT
+        a reference is matched by name, and only against other unreferenced
+        rows - a same-named party with a different reference is a different
+        person and must get its own entry.
+        """
+        model = self.env['aml.sanctions.list'].with_context(active_test=False)
+        if ref:
+            return model.search([('list_source', '=', list_source), ('un_reference', '=', ref)], limit=1)
+        return model.search([
+            ('list_source', '=', list_source),
+            ('listed_name', '=', listed_name),
+            ('un_reference', '=', False),
+        ], limit=1)
+
     def _upsert_local_entry(self, values):
         """Create or update local sanctions entry from external list rows."""
         model = self.env['aml.sanctions.list']
@@ -304,18 +341,7 @@ class AmlOpenSanctionsConfig(models.Model):
             return False, False
 
         ref = self._safe_text(values.get('un_reference'), max_len=255)
-
-        # Unique key in this model is (listed_name, list_source), so search by
-        # that first to avoid duplicate-key write failures.
-        entry = model.search([
-            ('list_source', '=', list_source),
-            ('listed_name', '=', listed_name),
-        ], limit=1)
-        if not entry and ref:
-            entry = model.search([
-                ('list_source', '=', list_source),
-                ('un_reference', '=', ref),
-            ], limit=1)
+        entry = self._find_entry(list_source, ref, listed_name)
 
         cleaned = {
             'listed_name': listed_name,
@@ -509,11 +535,22 @@ class AmlOpenSanctionsConfig(models.Model):
         uid = self.env.uid
         now = fields.Datetime.now()
 
-        # Deduplicate within the batch on the unique key to avoid intra-batch
-        # conflicts (the same name can appear more than once in OpenSanctions).
+        # Deduplicate within the batch on the unique key (source, reference).
+        # The same NAME appearing twice is two different listed parties and
+        # both are kept. Rows without a reference cannot use ON CONFLICT
+        # (NULL never conflicts), so they go through the per-row upsert.
         seen = {}
+        created = updated = 0
         for r in batch:
-            seen[(r['listed_name'], r['list_source'])] = r
+            if r.get('un_reference'):
+                seen[(r['list_source'], r['un_reference'])] = r
+            else:
+                _entry, is_created = self._upsert_local_entry(r)
+                if _entry:
+                    created += int(is_created)
+                    updated += int(not is_created)
+        if not seen:
+            return created, updated
 
         rows = [
             (
@@ -536,12 +573,12 @@ class AmlOpenSanctionsConfig(models.Model):
                  un_reference, notes, active,
                  create_uid, write_uid, create_date, write_date)
             VALUES %s
-            ON CONFLICT (listed_name, list_source)
+            ON CONFLICT (list_source, un_reference)
             DO UPDATE SET
+                listed_name   = EXCLUDED.listed_name,
                 alias_names   = EXCLUDED.alias_names,
                 listed_type   = EXCLUDED.listed_type,
                 nationality   = EXCLUDED.nationality,
-                un_reference  = EXCLUDED.un_reference,
                 notes         = EXCLUDED.notes,
                 active        = TRUE,
                 write_uid     = EXCLUDED.write_uid,
@@ -549,8 +586,8 @@ class AmlOpenSanctionsConfig(models.Model):
             RETURNING (xmax = 0) AS is_insert
         """
         results = execute_values(self.env.cr._obj, sql, rows, fetch=True)
-        created = sum(1 for (is_insert,) in results if is_insert)
-        return created, len(results) - created
+        inserted = sum(1 for (is_insert,) in results if is_insert)
+        return created + inserted, updated + len(results) - inserted
 
     def _import_full_dataset_streamed(self, url, source_code, source_label):
         """Stream-import a large targets.simple.csv using batched SQL upserts.

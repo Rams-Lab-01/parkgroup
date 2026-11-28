@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+
+        <!-- KYC APPLICATION REPORT ACTION -->
+        <record id="kyc_application_report_template" model="ir.actions.report">
+            <field name="name">KYC Application Report</field>
+            <field name="model">kyc.application</field>
+            <field name="report_type">qweb-pdf</field>
+            <field name="report_name">kyc_management.report_kyc_application</field>
+            <field name="print_report_name">'KYC_Application_%s' % object.kyc_id</field>
+            <field name="paperformat_id" ref="base.paperformat_euro"/>
+        </record>
+
+        <!-- KYC APPLICATION QWeb REPORT TEMPLATE -->
+        <template id="report_kyc_application">
+            <t t-call="web.html_container">
+                <t t-foreach="docs" t-as="o">
+                    <t t-call="web.external_layout">
+                        <t t-call="kyc_management.kyc_report_styles"/>
+                        <t t-set="state_label" t-value="dict(o._fields['state'].selection).get(o.state) or 'Draft'"/>
+                        <t t-set="state_pill" t-value="{
+                            'draft': ('#e3f2fd', '#1976d2'),
+                            'submitted': ('#f3e5f5', '#7b1fa2'),
+                            'pending_review': ('#fff3e0', '#f57c00'),
+                            'approved': ('#e8f5e9', '#388e3c'),
+                            'rejected': ('#ffebee', '#d32f2f'),
+                        }.get(o.state, ('#e3f2fd', '#1976d2'))"/>
+                        <div class="page kyc_doc">
+
+                            <div class="kyc_title-band">
+                                <div class="kyc_title-main" t-out="o.company_id.name or ''"/>
+                                <div class="kyc_title-sub">
+                                    KYC Application Report<br/>
+                                    <span style="font-size:8pt;">تقرير طلب اعرف عميلك</span>
+                                </div>
+                                <span class="kyc_status-pill"
+                                      t-attf-style="background-color:#{state_pill[0]};color:#{state_pill[1]};border-color:#{state_pill[1]};"
+                                      t-out="state_label.upper()"/>
+                            </div>
+
+                            <table class="kyc_table" style="margin-bottom:12pt;">
+                                <tbody>
+                                    <tr>
+                                        <td class="kyc_label" style="width:22%;">KYC ID</td>
+                                        <td style="width:28%;" t-out="o.kyc_id"/>
+                                        <td class="kyc_label" style="width:22%;">Submission Date</td>
+                                        <td style="width:28%;" t-out="o.create_date.strftime('%d %B %Y') if o.create_date else 'N/A'"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <!-- PERSONAL &amp; IDENTIFICATION -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">Personal &amp; Identification
+                                    <span class="kyc_title-ar">المعلومات الشخصية والهوية</span>
+                                </div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Full Name<span class="kyc_label-ar">الاسم الكامل</span></td>
+                                            <td t-out="'%s %s' % (o.first_name or '', o.last_name or '')"/>
+                                            <td class="kyc_label">Date of Birth<span class="kyc_label-ar">تاريخ الميلاد</span></td>
+                                            <td><t t-if="o.date_of_birth"><span t-field="o.date_of_birth"/></t><t t-else="">N/A</t></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Email<span class="kyc_label-ar">البريد الإلكتروني</span></td>
+                                            <td t-out="o.email or 'N/A'"/>
+                                            <td class="kyc_label">Phone<span class="kyc_label-ar">الهاتف</span></td>
+                                            <td t-out="o.phone or 'N/A'"/>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Gender<span class="kyc_label-ar">الجنس</span></td>
+                                            <td t-out="dict(o._fields['gender'].selection or []).get(o.gender, 'N/A')"/>
+                                            <td class="kyc_label">Nationality<span class="kyc_label-ar">الجنسية</span></td>
+                                            <td t-out="o.nationality_id.name if o.nationality_id else 'N/A'"/>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Passport No.<span class="kyc_label-ar">رقم جواز السفر</span></td>
+                                            <td t-out="o.passport_number or 'N/A'"/>
+                                            <td class="kyc_label">Passport Validity<span class="kyc_label-ar">صلاحية الجواز</span></td>
+                                            <td>
+                                                <span t-if="o.is_passport_valid" class="kyc_badge kyc_badge-ok">Valid</span>
+                                                <span t-else="" class="kyc_badge kyc_badge-fail">Expired</span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Emirates ID<span class="kyc_label-ar">الهوية الإماراتية</span></td>
+                                            <td t-out="o.emirates_id or 'N/A'"/>
+                                            <td class="kyc_label">Issue / Expiry<span class="kyc_label-ar">الإصدار/الانتهاء</span></td>
+                                            <td>
+                                                <t t-if="o.passport_issue_date"><span t-field="o.passport_issue_date"/></t><t t-else="">—</t>
+                                                &#8211;
+                                                <t t-if="o.passport_expiry_date"><span t-field="o.passport_expiry_date"/></t><t t-else="">—</t>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- ADDRESS -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">Residential Address
+                                    <span class="kyc_title-ar">عنوان السكن</span>
+                                </div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Address<span class="kyc_label-ar">العنوان</span></td>
+                                            <td colspan="3" t-out="o.residential_address or 'N/A'"/>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">City<span class="kyc_label-ar">المدينة</span></td>
+                                            <td t-out="o.residential_city or 'N/A'"/>
+                                            <td class="kyc_label">State / Emirate<span class="kyc_label-ar">الولاية/الإمارة</span></td>
+                                            <td t-out="o.residential_state or 'N/A'"/>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Country<span class="kyc_label-ar">البلد</span></td>
+                                            <td t-out="o.residential_country_id.name if o.residential_country_id else 'N/A'"/>
+                                            <td class="kyc_label">Postal Code<span class="kyc_label-ar">الرمز البريدي</span></td>
+                                            <td t-out="o.residential_postal_code or 'N/A'"/>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- EMPLOYMENT -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">Employment Details
+                                    <span class="kyc_title-ar">تفاصيل العمل</span>
+                                </div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Status<span class="kyc_label-ar">الحالة</span></td>
+                                            <td t-out="dict(o._fields['employment_status'].selection or []).get(o.employment_status, 'N/A')"/>
+                                            <td class="kyc_label">Occupation<span class="kyc_label-ar">المهنة</span></td>
+                                            <td t-out="o.occupation or 'N/A'"/>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Employer<span class="kyc_label-ar">صاحب العمل</span></td>
+                                            <td t-out="o.employer_name or 'N/A'"/>
+                                            <td class="kyc_label">Years in Role<span class="kyc_label-ar">سنوات الخدمة</span></td>
+                                            <td t-out="'%s years' % (o.years_in_role or 0)"/>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- FINANCIAL -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">Financial Information
+                                    <span class="kyc_title-ar">المعلومات المالية</span>
+                                </div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Annual Income<span class="kyc_label-ar">الدخل السنوي</span></td>
+                                            <td t-out="'%s %s' % ('{:,.2f}'.format(o.annual_income or 0), o.currency_id.name if o.currency_id else 'AED')"/>
+                                            <td class="kyc_label">Purpose<span class="kyc_label-ar">الغرض</span></td>
+                                            <td t-out="dict(o._fields['purpose_of_transaction'].selection or []).get(o.purpose_of_transaction, 'N/A')"/>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Payment Method<span class="kyc_label-ar">طريقة الدفع</span></td>
+                                            <td t-out="dict(o._fields['payment_method'].selection or []).get(o.payment_method, 'N/A')"/>
+                                            <td class="kyc_label">Source of Funds<span class="kyc_label-ar">مصدر الأموال</span></td>
+                                            <td t-out="o.source_of_funds_id.name if o.source_of_funds_id else 'N/A'"/>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- RISK ASSESSMENT -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">Risk Assessment
+                                    <span class="kyc_title-ar">تقييم المخاطر</span>
+                                </div>
+                                <div t-if="o.politically_exposed_person == 'yes'" class="kyc_verdict kyc_verdict-warning">
+                                    <div class="kyc_verdict-head" style="color:#2b1a00;">&#9888; Politically Exposed Person (PEP)</div>
+                                    <div class="kyc_verdict-body" style="color:#2b1a00;" t-out="o.pep_details or 'Details provided separately.'"/>
+                                </div>
+                                <p t-else="" style="margin:4pt 0;">
+                                    <span class="kyc_badge kyc_badge-ok">Not a Politically Exposed Person</span>
+                                </p>
+                            </div>
+
+                            <!-- CONSENTS -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">Consents &amp; Agreements
+                                    <span class="kyc_title-ar">الموافقات والاتفاقيات</span>
+                                </div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td style="width:50%;">
+                                                <span t-attf-class="kyc_badge #{'kyc_badge-ok' if o.consent_terms_conditions else 'kyc_badge-fail'}" t-out="'Agreed' if o.consent_terms_conditions else 'Not Agreed'"/>
+                                                &#160;Terms and Conditions<span class="kyc_label-ar">الشروط والأحكام</span>
+                                            </td>
+                                            <td style="width:50%;">
+                                                <span t-attf-class="kyc_badge #{'kyc_badge-ok' if o.consent_privacy_policy else 'kyc_badge-fail'}" t-out="'Agreed' if o.consent_privacy_policy else 'Not Agreed'"/>
+                                                &#160;Privacy Policy<span class="kyc_label-ar">سياسة الخصوصية</span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                <span t-attf-class="kyc_badge #{'kyc_badge-ok' if o.consent_data_processing else 'kyc_badge-fail'}" t-out="'Agreed' if o.consent_data_processing else 'Not Agreed'"/>
+                                                &#160;Data Processing<span class="kyc_label-ar">معالجة البيانات</span>
+                                            </td>
+                                            <td>
+                                                <span t-attf-class="kyc_badge #{'kyc_badge-ok' if o.consent_aml_kyc else 'kyc_badge-fail'}" t-out="'Agreed' if o.consent_aml_kyc else 'Not Agreed'"/>
+                                                &#160;AML/KYC Verification<span class="kyc_label-ar">التحقق من مكافحة غسل الأموال</span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- APPLICANT SIGNATURE -->
+                            <div class="kyc_section kyc_keep">
+                                <div class="kyc_section-title">Applicant Signature and Declaration
+                                    <span class="kyc_title-ar">توقيع المتقدم والإقرار</span>
+                                </div>
+                                <p style="margin:0 0 8pt; font-size:9pt; line-height:1.5;">
+                                    I hereby certify the information provided is true and complete. False information may result in legal consequences.
+                                </p>
+                                <div style="border:1px solid #d4c5be; border-radius:4px; padding:10pt; min-height:70px; text-align:center; background-color:#faf7f4;">
+                                    <img t-if="o.signature_image" t-att-src="image_data_uri(o.signature_image)" alt="Applicant Signature" style="max-height:80px; max-width:90%;"/>
+                                    <span t-else="" style="font-size:8.5pt; color:#999;">Signature not captured</span>
+                                </div>
+                                <div class="row" style="margin-top:6pt;">
+                                    <div class="col-4">
+                                        <strong style="font-size:9pt; color:#10243B;">Signed by</strong><span class="kyc_label-ar" style="margin:0;">وقعه</span><br/>
+                                        <span t-out="'%s %s' % (o.first_name or '', o.last_name or '')"/>
+                                    </div>
+                                    <div class="col-4">
+                                        <strong style="font-size:9pt; color:#10243B;">Date</strong><span class="kyc_label-ar" style="margin:0;">التاريخ</span><br/>
+                                        <t t-if="o.signature_timestamp"><span t-out="o.signature_timestamp.strftime('%d %b %Y')"/></t><t t-else="">—</t>
+                                    </div>
+                                    <div class="col-4">
+                                        <strong style="font-size:9pt; color:#10243B;">Location</strong><span class="kyc_label-ar" style="margin:0;">الموقع</span><br/>
+                                        <span t-out="o.signature_location or '—'"/>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- APPROVAL (if approved) -->
+                            <div class="kyc_section kyc_keep" t-if="o.state == 'approved'">
+                                <div class="kyc_section-title">Approval Authorization
+                                    <span class="kyc_title-ar">تفويض الموافقة</span>
+                                </div>
+                                <p style="margin:0 0 8pt; font-size:9pt;">
+                                    Approved by authorized representative of <span t-out="o.company_id.name"/>.
+                                </p>
+                                <div style="border:1px solid #d4c5be; border-radius:4px; padding:10pt; min-height:70px; text-align:center; background-color:#faf7f4;">
+                                    <img t-if="o.approver_signature" t-att-src="image_data_uri(o.approver_signature)" alt="Approver Signature" style="max-height:80px; max-width:90%;"/>
+                                    <span t-else="" style="font-size:8.5pt; color:#999;">Signature not captured</span>
+                                </div>
+                                <div class="row" style="margin-top:6pt;">
+                                    <div class="col-4">
+                                        <strong style="font-size:9pt; color:#10243B;">Approved by</strong><span class="kyc_label-ar" style="margin:0;">تمت الموافقة بواسطة</span><br/>
+                                        <span t-out="o.approver_id.name if o.approver_id else 'N/A'"/>
+                                    </div>
+                                    <div class="col-4">
+                                        <strong style="font-size:9pt; color:#10243B;">Date</strong><span class="kyc_label-ar" style="margin:0;">التاريخ</span><br/>
+                                        <t t-if="o.approval_date"><span t-out="o.approval_date.strftime('%d %b %Y')"/></t><t t-else="">—</t>
+                                    </div>
+                                    <div class="col-4">
+                                        <strong style="font-size:9pt; color:#10243B;">Status</strong><span class="kyc_label-ar" style="margin:0;">الحالة</span><br/>
+                                        <span class="kyc_badge kyc_badge-ok">Approved</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- REJECTION (if rejected) -->
+                            <div class="kyc_section kyc_keep" t-if="o.state == 'rejected'">
+                                <div class="kyc_section-title" style="color:#991b1b; border-bottom-color:#fca5a5;">Rejection Details
+                                    <span class="kyc_title-ar">تفاصيل الرفض</span>
+                                </div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label">Reason<span class="kyc_label-ar">السبب</span></td>
+                                            <td colspan="3" t-out="o.rejection_reason or 'Not specified'"/>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Recommendations<span class="kyc_label-ar">التوصيات</span></td>
+                                            <td colspan="3" t-out="o.rejection_suggestions or 'Not specified'"/>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <hr class="kyc_divider"/>
+                            <p style="text-align:center; font-size:7.5pt; color:#64748b;">
+                                Confidential &#8212; For internal KYC/AML compliance purposes only. Doc ID: KYC-<span t-out="o.kyc_id"/>
+                            </p>
+                        </div>
+                    </t>
+                </t>
+            </t>
+        </template>
+
+    </data>
+</odoo>

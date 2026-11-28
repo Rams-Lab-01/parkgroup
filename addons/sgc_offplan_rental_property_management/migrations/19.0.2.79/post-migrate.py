@@ -59,6 +59,12 @@ def _is_fee_invoice(ref):
 
 def _load_escrow_allocations(cr):
     """Load escrow allocations as dict[(partner_id, proj_code)] -> list of dicts."""
+    # Multi-tenant guard (2026-10-27): the Layer 3 tenant template ships
+    # WITHOUT sgc_escrow, so escrow_allocation may not exist in this tenant.
+    # Skip the escrow backfill instead of crashing the whole migration.
+    cr.execute("SELECT to_regclass('public.escrow_allocation')")
+    if not cr.fetchone()[0]:
+        return {}
     cr.execute("""
         SELECT ea.partner_id, ea.project_id, ea.contract_id, ea.unit_id,
                pp.code AS proj_code

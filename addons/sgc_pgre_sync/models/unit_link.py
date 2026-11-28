@@ -24,8 +24,20 @@ class PgreLegacyUnit(models.AbstractModel):
 
 
 class AccountPayment(models.Model):
+    _name = 'account.payment'
     _inherit = ['account.payment', 'pgre.legacy.unit']
+
+    def _payment_attribution_fallback(self):
+        """Show the legacy unit when the payment settles nothing that has one.
+
+        The sync fills blank units from PGRE, but the visible unit is a derived
+        field owned by sgc_escrow: writing it directly is undone by the next
+        recompute, so the mirrored unit is offered as the derivation fallback.
+        """
+        self.ensure_one()
+        return self.pgre_property_id
 
 
 class AccountMove(models.Model):
+    _name = 'account.move'
     _inherit = ['account.move', 'pgre.legacy.unit']

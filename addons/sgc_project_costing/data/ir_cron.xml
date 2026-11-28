@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 SGC TECH AI (https://sgctech.ai)
+    Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
+
+    Scheduled jobs for Project Costing.
+
+    Why a cron is needed at all
+    ===========================
+    ``project.cost.milestone.state`` is a *stored* computed field, and one of its
+    inputs is "is ``planned_date`` before today?". A stored compute cannot see the
+    calendar turn over, because nothing writes to the row overnight, so nothing
+    marks it for recomputation. Without this job a milestone planned for
+    yesterday still
+    reads "Planned" today, and the Overdue filter and the project's Overdue count
+    are both wrong until somebody happens to edit the milestone.
+
+    Proven during the 19.0.3.1.0 wave: a row forced to ``planned`` with a past
+    planned_date was read back as ``planned`` by a fresh process, and only became
+    ``overdue`` after the recompute this cron performs.
+-->
+<odoo>
+    <data noupdate="1">
+
+        <record id="cron_refresh_milestone_state" model="ir.cron">
+            <field name="name">Project Costing: Refresh Milestone Status</field>
+            <field name="model_id" ref="model_project_cost_milestone"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_refresh_states()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active" eval="True"/>
+            <field name="priority">5</field>
+        </record>
+
+    </data>
+</odoo>

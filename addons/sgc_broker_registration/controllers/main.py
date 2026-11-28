@@ -62,6 +62,40 @@ class BrokerRegistration(http.Controller):
     def _ip(self):
         return request.httprequest.remote_addr or ''
 
+    def _store_signature_image(self, app, data):
+        """Persist the drawn signature (a data URL from the canvas) as broker_signature.png
+        on the application so the agreement report can render it on the broker's signature line."""
+        if not data or not isinstance(data, str) or ',' not in data:
+            return
+        header, _, payload = data.partition(',')
+        if 'image/png' not in header:
+            _logger.warning('Ignoring unsupported signature image type for %s', app.name)
+            return
+        try:
+            raw = base64.b64decode(payload)
+        except Exception:
+            _logger.warning('Ignoring malformed signature image for %s', app.name)
+            return
+        if not raw.startswith(b'\x89PNG\r\n\x1a\n'):
+            _logger.warning('Ignoring non-PNG signature image for %s', app.name)
+            return
+        if len(raw) > 2 * 1024 * 1024:
+            _logger.warning('Ignoring oversized signature image for %s', app.name)
+            return
+        Attach = request.env['ir.attachment'].sudo()
+        Attach.search([
+            ('res_model', '=', 'sgc.broker.application'),
+            ('res_id', '=', app.id),
+            ('name', '=', 'broker_signature.png'),
+        ]).unlink()
+        Attach.create({
+            'name': 'broker_signature.png',
+            'datas': base64.b64encode(raw),
+            'mimetype': 'image/png',
+            'res_model': 'sgc.broker.application',
+            'res_id': app.id,
+        })
+
     def _register_values(self, values=None, error=None):
         return {
             'values': values or {},
@@ -399,6 +433,7 @@ class BrokerRegistration(http.Controller):
                 'accept_accuracy': bool(post.get('accept_accuracy')),
                 'declared_name': declared['declared_name'],
             })
+            self._store_signature_image(app, post.get('signature_image'))
             app.action_submit(ip=self._ip())
         except (ValidationError, UserError) as exc:
             return request.render('sgc_broker_registration.application_page',

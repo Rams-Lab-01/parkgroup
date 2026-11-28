@@ -36,7 +36,13 @@ class RentInvoice(models.Model):
         ('paid', 'Paid'),
         ('partial', 'Partially Paid'),
         ('reversed', 'Reversed'),
-    ], string='Payment Status', default='not_paid')
+    ], string='Payment Status', compute='_compute_payment_state', store=True,
+        default='not_paid', readonly=True,
+        help='Synced from the linked accounting invoice (invoice_id or '
+             'rent_invoice_id). When a PDC cheque or escrow payment is '
+             'registered against the invoice, Odoo updates account.move.'
+             '.payment_state; this field mirrors that value for rent invoice '
+             'display and reconciliation.')
     rent_amount = fields.Monetary(string='Rent Amount', currency_field='currency_id')
     installment_type = fields.Selection([
         ('manual', 'Manual'),
@@ -59,6 +65,25 @@ class RentInvoice(models.Model):
     def _compute_contract_count(self):
         for rec in self:
             rec.contract_count = 1 if rec.contract_id else 0
+
+    @api.depends('invoice_id.payment_state', 'rent_invoice_id.payment_state')
+    def _compute_payment_state(self):
+        """Sync payment_state from the linked accounting invoice.
+
+        Mirrors Odoo's account.move.payment_state so that rent invoices
+        reflect real payment activity (PDC clearing, escrow receipts,
+        bank reconciliations) without the finance team needing to manually
+        update a second field.
+
+        Priority: invoice_id, then rent_invoice_id (fallback for records
+        created before invoice_id was introduced).
+        """
+        for rec in self:
+            move = rec.invoice_id or rec.rent_invoice_id
+            if move and move.exists():
+                rec.payment_state = move.payment_state or 'not_paid'
+            else:
+                rec.payment_state = 'not_paid'
 
     def action_confirm(self):
         for rec in self:

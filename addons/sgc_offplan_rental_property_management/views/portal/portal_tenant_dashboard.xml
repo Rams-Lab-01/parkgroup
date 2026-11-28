@@ -94,7 +94,7 @@
                                 <td t-esc="l['record'].property_id.name or ''"/>
                                 <td t-esc="l['record'].start_date or ''"/>
                                 <td t-esc="l['record'].end_date or ''"/>
-                                <td><span class="badge badge-info" t-esc="l['record'].state"/></td>
+                                <td><span class="badge text-bg-info" t-esc="dict(l['record']._fields['state'].selection).get(l['record'].state, l['record'].state)"/></td>
                                 <td>
                                     <a t-att-href="'/my/lease/%s/%s' % (l['model'], l['record'].id)"
                                        class="btn btn-sm btn-outline-primary">View</a>
@@ -136,7 +136,7 @@
                                     <tr><td><strong>Start Date</strong></td><td t-esc="lease.start_date or 'N/A'"/></tr>
                                     <tr><td><strong>End Date</strong></td><td t-esc="lease.end_date or 'N/A'"/></tr>
                                     <tr><td><strong>Rent Amount</strong></td><td t-esc="'AED %s' % '{:,.2f}'.format(lease.rent_amount)"/></tr>
-                                    <tr><td><strong>Status</strong></td><td><span class="badge badge-info" t-esc="lease.state"/></td></tr>
+                                    <tr><td><strong>Status</strong></td><td><span class="badge text-bg-info" t-esc="dict(lease._fields['state'].selection).get(lease.state, lease.state)"/></td></tr>
                                 </table>
                             </div>
                         </div>
@@ -195,7 +195,7 @@
                                         <td t-esc="doc.file_name or 'Document'"/>
                                         <td t-esc="doc.property_id.name or ''"/>
                                         <td t-esc="dict(doc._fields['doc_category'].selection).get(doc.doc_category, doc.doc_category)"/>
-                                        <td><span class="badge badge-info" t-esc="dict(doc._fields['approval_state'].selection).get(doc.approval_state, doc.approval_state)"/></td>
+                                        <td><span class="badge text-bg-info" t-esc="dict(doc._fields['approval_state'].selection).get(doc.approval_state, doc.approval_state)"/></td>
                                         <td>
                                             <a t-if="doc.document"
                                                t-att-href="'/web/content/property.documents/%s/document?download=true' % doc.id"

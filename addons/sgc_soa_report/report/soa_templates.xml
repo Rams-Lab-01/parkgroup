@@ -100,7 +100,7 @@
                         <table class="o_soa_masthead">
                             <tr>
                                 <td>
-                                    <div class="o_soa_eyebrow">Park Group &#183; Statement</div>
+                                    <div class="o_soa_eyebrow"><t t-out="data['company'].name"/> &#183; Statement</div>
                                     <h2 class="o_soa_title">Statement of Account</h2>
                                     <div class="o_soa_sub">
                                         <t t-out="data['type_label']"/> statement &#183;

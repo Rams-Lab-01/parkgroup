@@ -180,7 +180,7 @@ class SaleContract(models.Model):
         string='Seller Office Address',
         default='Office 323 & 325, Sultan Business Center, Oud Metha, Dubai, 114030, United Arab Emirates',
     )
-    seller_telephone = fields.Char(string='Seller Telephone', default='+971 4 222 9992')
+    seller_telephone = fields.Char(string='Seller Telephone', default='')
     seller_signatory = fields.Char(string='Seller Authorized Signatory', default='Authorized Signatory')
 
     # ── Unit Specifications ──────────────────────────────────────────────

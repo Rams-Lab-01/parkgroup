@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+
+        <!-- ============================ EN ============================ -->
+        <record id="mail_template_offplan_reg_certificate_shared" model="mail.template">
+            <field name="name">Off-Plan Registration: Certificate Shared</field>
+            <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract"/>
+            <field name="subject">{{ object.company_id.name }} - Off-plan registration certificate {{ object.offplan_reg_certificate_no or '' }}</field>
+            <field name="email_from">{{ object.company_id.email or '' }}</field>
+            <field name="body_html" type="html">
+                <div>
+                    <p>Dear <t t-out="object.buyer_id.name or 'Customer'"/>,</p>
+                    <p>Please find attached the land-authority registration certificate for
+                        your off-plan purchase of <strong t-out="object.property_id.name"/>.</p>
+                    <ul>
+                        <li>Registration type: <strong t-out="object.offplan_reg_rule_id.local_reg_name or ''"/></li>
+                        <li>Certificate No.: <strong t-out="object.offplan_reg_certificate_no or ''"/></li>
+                        <li>Issue date: <strong t-out="object.offplan_reg_issue_date or ''"/></li>
+                    </ul>
+                    <p>Best regards,<br/><t t-out="object.company_id.name"/></p>
+                </div>
+            </field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+
+        <record id="mail_template_offplan_reg_certificate_available" model="mail.template">
+            <field name="name">Off-Plan Registration: Certificate Available</field>
+            <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract"/>
+            <field name="subject">{{ object.company_id.name }} - Off-plan registration certificate available</field>
+            <field name="email_from">{{ object.company_id.email or '' }}</field>
+            <field name="body_html" type="html">
+                <div>
+                    <p>Dear <t t-out="object.buyer_id.name or 'Customer'"/>,</p>
+                    <p>The registration certificate for <strong t-out="object.property_id.name"/>
+                        is now available in your customer portal.</p>
+                    <p>Best regards,<br/><t t-out="object.company_id.name"/></p>
+                </div>
+            </field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+
+        <record id="mail_template_offplan_reg_deadline_reminder" model="mail.template">
+            <field name="name">Off-Plan Registration: Deadline Reminder</field>
+            <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract"/>
+            <field name="subject">{{ object.company_id.name }} - Off-plan registration due {{ object.offplan_reg_deadline or '' }}</field>
+            <field name="email_from">{{ object.company_id.email or '' }}</field>
+            <field name="body_html" type="html">
+                <div>
+                    <p>Reminder: the off-plan registration for contract
+                        <strong t-out="object.name"/> (unit <t t-out="object.property_id.name"/>)
+                        is due on <strong t-out="object.offplan_reg_deadline or ''"/></p>
+                    <p>Authority: <t t-out="object.offplan_reg_rule_id.authority_name or ''"/></p>
+                </div>
+            </field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+
+        <record id="mail_template_offplan_reg_overdue" model="mail.template">
+            <field name="name">Off-Plan Registration: Overdue Escalation</field>
+            <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract"/>
+            <field name="subject">{{ object.company_id.name }} - OVERDUE off-plan registration {{ object.name }}</field>
+            <field name="email_from">{{ object.company_id.email or '' }}</field>
+            <field name="body_html" type="html">
+                <div>
+                    <p><strong>Overdue:</strong> the off-plan registration for contract
+                        <strong t-out="object.name"/> was due on
+                        <strong t-out="object.offplan_reg_deadline or ''"/> and is still
+                        <t t-out="object.offplan_reg_status"/>.</p>
+                    <p>Authority: <t t-out="object.offplan_reg_rule_id.authority_name or ''"/></p>
+                </div>
+            </field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+
+        <!-- ==================== Arabic (ar_001) ==================== -->
+        <record id="mail_template_offplan_reg_certificate_shared_ar" model="mail.template">
+            <field name="name">Off-Plan Registration: Certificate Shared (AR)</field>
+            <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract"/>
+            <field name="lang">ar_001</field>
+            <field name="subject">{{ object.company_id.name }} - شهادة تسجيل البيع على الخارطة</field>
+            <field name="email_from">{{ object.company_id.email or '' }}</field>
+            <field name="body_html" type="html">
+                <div dir="rtl">
+                    <p>عزيزي <t t-out="object.buyer_id.name or 'العميل'"/>،</p>
+                    <p>نرفق لكم شهادة التسجيل لدى دائرة الأراضي لوحدة البيع على الخارطة
+                        <strong t-out="object.property_id.name"/>.</p>
+                    <ul>
+                        <li>نوع التسجيل: <strong t-out="object.offplan_reg_rule_id.local_reg_name or ''"/></li>
+                        <li>رقم الشهادة: <strong t-out="object.offplan_reg_certificate_no or ''"/></li>
+                        <li>تاريخ الإصدار: <strong t-out="object.offplan_reg_issue_date or ''"/></li>
+                    </ul>
+                    <p>مع خالص التحية،<br/><t t-out="object.company_id.name"/></p>
+                </div>
+            </field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+
+        <record id="mail_template_offplan_reg_certificate_available_ar" model="mail.template">
+            <field name="name">Off-Plan Registration: Certificate Available (AR)</field>
+            <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract"/>
+            <field name="lang">ar_001</field>
+            <field name="subject">{{ object.company_id.name }} - الشهادة متاحة الآن</field>
+            <field name="email_from">{{ object.company_id.email or '' }}</field>
+            <field name="body_html" type="html">
+                <div dir="rtl">
+                    <p>عزيزي <t t-out="object.buyer_id.name or 'العميل'"/>،</p>
+                    <p>شهادة التسجيل الخاصة بـ <strong t-out="object.property_id.name"/>
+                        متاحة الآن في بوابة العملاء.</p>
+                    <p>مع خالص التحية،<br/><t t-out="object.company_id.name"/></p>
+                </div>
+            </field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+
+        <record id="mail_template_offplan_reg_deadline_reminder_ar" model="mail.template">
+            <field name="name">Off-Plan Registration: Deadline Reminder (AR)</field>
+            <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract"/>
+            <field name="lang">ar_001</field>
+            <field name="subject">{{ object.company_id.name }} - تذكير بموعد تسجيل البيع على الخارطة</field>
+            <field name="email_from">{{ object.company_id.email or '' }}</field>
+            <field name="body_html" type="html">
+                <div dir="rtl">
+                    <p>تذكير: آخر موعد لتسجيل العقد <strong t-out="object.name"/>
+                        (الوحدة <t t-out="object.property_id.name"/>) هو
+                        <strong t-out="object.offplan_reg_deadline or ''"/>.</p>
+                    <p>الجهة: <t t-out="object.offplan_reg_rule_id.authority_name or ''"/></p>
+                </div>
+            </field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+
+        <record id="mail_template_offplan_reg_overdue_ar" model="mail.template">
+            <field name="name">Off-Plan Registration: Overdue Escalation (AR)</field>
+            <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract"/>
+            <field name="lang">ar_001</field>
+            <field name="subject">{{ object.company_id.name }} - تأخر تسجيل البيع على الخارطة {{ object.name }}</field>
+            <field name="email_from">{{ object.company_id.email or '' }}</field>
+            <field name="body_html" type="html">
+                <div dir="rtl">
+                    <p><strong>متأخر:</strong> كان موعد تسجيل العقد
+                        <strong t-out="object.name"/> هو
+                        <strong t-out="object.offplan_reg_deadline or ''"/> ولا يزال بالحالة
+                        <t t-out="object.offplan_reg_status"/>.</p>
+                    <p>الجهة: <t t-out="object.offplan_reg_rule_id.authority_name or ''"/></p>
+                </div>
+            </field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+
+    </data>
+</odoo>

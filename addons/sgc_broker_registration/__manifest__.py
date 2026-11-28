@@ -29,6 +29,11 @@
         "views/portal_commissions.xml",
         "views/website_templates.xml",
     ],
+    "assets": {
+        "web.assets_frontend": [
+            "sgc_broker_registration/static/src/js/broker_signature.js",
+        ],
+    },
     "installable": True,
     "application": True,
     "auto_install": False,

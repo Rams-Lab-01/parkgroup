@@ -25,7 +25,7 @@
                                                 <td t-esc="c.name"/>
                                                 <td t-esc="c.property_id.name"/>
                                                 <td t-esc="'%s %.0f' % (c.currency_id.symbol or 'AED', c.sale_price)"/>
-                                                <td><span class="badge badge-info" t-esc="c.state"/></td>
+                                                <td><span class="badge text-bg-info" t-esc="dict(c._fields['state'].selection).get(c.state, c.state)"/></td>
                                                 <td><a t-att-href="'/my/contract/sale/%s' % c.id" class="btn btn-sm btn-primary">View</a></td>
                                             </tr>
                                         </tbody>
@@ -47,7 +47,7 @@
                                                 <td t-esc="c.name"/>
                                                 <td t-esc="c.property_id.name"/>
                                                 <td t-esc="'%s %.0f' % (c.currency_id.symbol or 'AED', c.rent_amount)"/>
-                                                <td><span class="badge badge-info" t-esc="c.state"/></td>
+                                                <td><span class="badge text-bg-info" t-esc="dict(c._fields['state'].selection).get(c.state, c.state)"/></td>
                                                 <td><a t-att-href="'/my/contract/rent/%s' % c.id" class="btn btn-sm btn-primary">View</a></td>
                                             </tr>
                                         </tbody>
@@ -82,7 +82,7 @@
                                 <h4>Details</h4>
                                 <table class="table table-sm">
                                     <tr><td><strong>Property</strong></td><td t-esc="contract.property_id.name"/></tr>
-                                    <tr><td><strong>Status</strong></td><td><span class="badge badge-info" t-esc="contract.state"/></td></tr>
+                                    <tr><td><strong>Status</strong></td><td><span class="badge text-bg-info" t-esc="dict(contract._fields['state'].selection).get(contract.state, contract.state)"/></td></tr>
                                     <tr t-if="model == 'sale'">
                                         <td><strong>Sale Price</strong></td>
                                         <td t-esc="'%s %.0f' % (contract.currency_id.symbol or 'AED', contract.sale_price)"/>
@@ -120,7 +120,7 @@
                                                 <td t-esc="inst.name"/>
                                                 <td t-esc="inst.due_date"/>
                                                 <td t-esc="'AED %s' % '{:,.2f}'.format(inst.amount)"/>
-                                                <td><span class="badge" t-att-class="'badge-success' if inst.state == 'paid' else 'badge-warning'" t-esc="inst.state"/></td>
+                                                <td><span class="badge" t-att-class="'text-bg-success' if inst.state == 'paid' else 'text-bg-warning'" t-esc="dict(inst._fields['state'].selection).get(inst.state, inst.state)"/></td>
                                             </tr>
                                         </tbody>
                                     </table>

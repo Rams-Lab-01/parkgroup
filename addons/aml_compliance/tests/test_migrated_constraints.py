@@ -43,11 +43,18 @@ class TestMigratedConstraints(TransactionCase):
                 'weight': -5.0,
             })
 
-    def test_sanctions_list_name_source_uniq_rejects_duplicate(self):
+    def test_sanctions_list_same_name_different_reference_allowed(self):
+        # Two different listed parties may share a name.
+        Sanctions = self.env['aml.sanctions.list']
+        Sanctions.create({'listed_name': 'Wave4 Test Name', 'list_source': 'un', 'un_reference': 'REF-A'})
+        Sanctions.create({'listed_name': 'Wave4 Test Name', 'list_source': 'un', 'un_reference': 'REF-B'})
+        self.assertEqual(Sanctions.search_count([('listed_name', '=', 'Wave4 Test Name')]), 2)
+
+    def test_sanctions_list_source_ref_uniq_rejects_duplicate(self):
         self.env['aml.sanctions.list'].create({
-            'listed_name': 'Wave4 Test Name', 'list_source': 'un',
+            'listed_name': 'Wave4 Ref Name', 'list_source': 'un', 'un_reference': 'REF-DUP',
         })
         with self.assertRaises(Exception):
             self.env['aml.sanctions.list'].create({
-                'listed_name': 'Wave4 Test Name', 'list_source': 'un',
+                'listed_name': 'Another Name', 'list_source': 'un', 'un_reference': 'REF-DUP',
             })

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <template id="portal_my_contract_detail_offplan"
+              inherit_id="sgc_offplan_rental_property_management.portal_my_contract_detail"
+              name="Portal My Contract: Off-Plan Registration">
+        <xpath expr="//div[hasclass('row','mt-4')]" position="inside">
+            <t t-if="model == 'sale' and contract.offplan_reg_required">
+                <div class="col-12">
+                    <div class="card mb-4">
+                        <div class="card-body">
+                            <h4>Off-Plan Registration</h4>
+                            <table class="table table-sm">
+                                <tr>
+                                    <td><strong>Type</strong></td>
+                                    <td t-esc="contract.offplan_reg_rule_id.local_reg_name or contract.offplan_reg_emirate_id.name or ''"/>
+                                </tr>
+                                <tr>
+                                    <td><strong>Status</strong></td>
+                                    <td><span class="badge badge-info" t-esc="contract.offplan_reg_status"/></td>
+                                </tr>
+                                <tr t-if="contract.offplan_reg_certificate_no">
+                                    <td><strong>Certificate No.</strong></td>
+                                    <td t-esc="contract.offplan_reg_certificate_no"/>
+                                </tr>
+                                <tr t-if="contract.offplan_reg_issue_date">
+                                    <td><strong>Issue Date</strong></td>
+                                    <td t-esc="contract.offplan_reg_issue_date"/>
+                                </tr>
+                            </table>
+
+                            <t t-if="contract.offplan_reg_status == 'issued' and contract.offplan_reg_portal_visible">
+                                <a t-attf-href="/my/contract/sale/#{contract.id}/offplan-registration/download"
+                                   class="btn btn-primary">
+                                    Download Certificate
+                                </a>
+                            </t>
+                            <t t-elif="contract.offplan_reg_status in ('issued','submitted','pending')">
+                                <p class="text-muted mb-2">
+                                    The registration certificate is not available for download yet.
+                                </p>
+                                <form method="post"
+                                      t-attf-action="/my/contract/sale/#{contract.id}/offplan-registration/request">
+                                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                    <button type="submit" class="btn btn-outline-primary">
+                                        Request Certificate
+                                    </button>
+                                </form>
+                            </t>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </xpath>
+    </template>
+
+</odoo>

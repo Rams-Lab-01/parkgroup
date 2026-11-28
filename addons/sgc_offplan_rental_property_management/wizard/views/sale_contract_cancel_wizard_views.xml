@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Governed sale-contract cancellation: mandatory operator reason. -->
+    <record id="sale_contract_cancel_wizard_form" model="ir.ui.view">
+        <field name="name">sale.contract.cancel.wizard.form</field>
+        <field name="model">sale.contract.cancel.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Cancel Sale Contract">
+                <group>
+                    <group>
+                        <field name="contract_id"/>
+                        <field name="contract_state"/>
+                    </group>
+                    <group>
+                        <field name="outcome_label"/>
+                        <field name="new_state" invisible="1"/>
+                    </group>
+                </group>
+                <group string="Cancellation reason (required)">
+                    <field name="reason" nolabel="1"
+                           placeholder="State why this contract is being cancelled. This is logged on the contract."/>
+                </group>
+                <p class="text-warning">
+                    This cancellation is permanently logged on the contract, together with your
+                    reason, before the status is changed. Do not enter passwords, tokens, or
+                    payment details.
+                </p>
+                <footer>
+                    <button name="action_confirm" string="Confirm Cancellation"
+                            type="object" class="btn-danger"/>
+                    <button string="Close" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

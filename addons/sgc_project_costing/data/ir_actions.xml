@@ -12,6 +12,41 @@
         <field name="view_mode">list,form</field>
     </record>
 
+    <!-- Developer cost taxonomy -->
+    <record id="action_project_cost_category" model="ir.actions.act_window">
+        <field name="name">Cost Categories</field>
+        <field name="res_model">project.cost.category</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Define your developer cost categories
+            </p>
+            <p>
+                Each category is one bucket of the WBS cost axis. Every project
+                cost account maps to exactly one category, and every budget line,
+                milestone and commitment references one.
+            </p>
+        </field>
+    </record>
+
+    <!-- Budget by category -->
+    <record id="action_project_cost_budget" model="ir.actions.act_window">
+        <field name="name">Budget by Category</field>
+        <field name="res_model">project.cost.budget</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_group_project': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Spread the project budget across cost categories
+            </p>
+            <p>
+                One line per project per developer cost category. Fill in the
+                budget and the actual cost, commitments and variance are
+                computed from the analytic ledger.
+            </p>
+        </field>
+    </record>
+
     <!-- Project cost report action (template lives in reports/project_cost_report.xml) -->
     <record id="action_report_project_cost" model="ir.actions.report">
         <field name="name">Project Cost Report</field>

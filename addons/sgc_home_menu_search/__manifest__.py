@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'SGC Home Menu Search',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.1.1',
     'category': 'Themes/Backend',
     'summary': 'Fuzzy app and menu search on the home menu; removes the PRO upsell banner',
     'description': """

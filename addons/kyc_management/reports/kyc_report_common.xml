@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================================================================= -->
+    <!-- Shared KYC / AML compliance-report design system.                 -->
+    <!-- Single source of truth for every printable KYC/AML document       -->
+    <!-- across kyc_management and aml_compliance (aml_compliance depends  -->
+    <!-- on kyc_management, so it can always t-call these templates).      -->
+    <!--                                                                   -->
+    <!-- Rendered by wkhtmltopdf 0.12.6 (Qt WebKit): avoid display:flex /  -->
+    <!-- display:grid. Odoo's own web.external_layout + Bootstrap "row/    -->
+    <!-- col-*" grid is float-based and renders fine in wkhtmltopdf, so    -->
+    <!-- every report here is built on web.external_layout (company logo, -->
+    <!-- address, VAT, page X of Y) rather than a bespoke letterhead.      -->
+    <!--                                                                   -->
+    <!-- Brand: navy #10243B / steel #1B3A5C / gold accent #C8A24A,        -->
+    <!-- matching the existing Consolidated KYC Report and Screening      -->
+    <!-- Certificate - every KYC/AML document now shares this palette.     -->
+    <!-- ================================================================= -->
+
+    <template id="kyc_report_styles">
+        <style>
+            /* ── Base typography ─────────────────────────────────────── */
+            .kyc_doc { color: #1f2937; }
+            .kyc_doc p, .kyc_doc li { orphans: 2; widows: 2; }
+            .kyc_doc td, .kyc_doc th, .kyc_doc p, .kyc_doc li, .kyc_doc div {
+                overflow-wrap: break-word;
+            }
+            .kyc_doc table thead { display: table-header-group; }
+            .kyc_doc table tbody tr { page-break-inside: avoid; }
+
+            /* ── Title band ───────────────────────────────────────────── */
+            .kyc_title-band {
+                text-align: center;
+                background-color: #10243B;
+                color: #ffffff;
+                padding: 14pt 10pt;
+                border-radius: 4pt;
+                margin-bottom: 10pt;
+                page-break-inside: avoid;
+                page-break-after: avoid;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .kyc_title-band .kyc_title-main {
+                font-size: 16pt; font-weight: 800; letter-spacing: 1.2pt;
+            }
+            .kyc_title-band .kyc_title-sub {
+                font-size: 8pt; font-weight: 400; margin-top: 4pt; opacity: 0.88;
+            }
+
+            /* ── Reference / meta row ────────────────────────────────── */
+            .kyc_meta-row { margin: 2pt 0 4pt; font-size: 9pt; }
+            .kyc_meta-row strong { color: #10243B; }
+            .kyc_mono { font-family: 'Courier New', monospace; }
+
+            /* ── Dividers ─────────────────────────────────────────────── */
+            hr.kyc_divider {
+                border: none; border-top: 2px solid #C8A24A; margin: 10pt 0;
+            }
+
+            /* ── Section headings ────────────────────────────────────── */
+            .kyc_section-title {
+                color: #10243B; font-size: 12pt; font-weight: 700;
+                border-bottom: 2px solid #C8A24A; padding-bottom: 4pt;
+                margin: 14pt 0 8pt; page-break-after: avoid; line-height: 1.3;
+            }
+            .kyc_section-title .kyc_num {
+                display: inline-block; background: #10243B; color: #ffffff;
+                width: 18px; height: 18px; line-height: 18px; text-align: center;
+                border-radius: 50%; font-size: 8pt; margin-right: 7px;
+            }
+            .kyc_section-title .kyc_title-ar {
+                display: block; font-size: 9.5pt; color: #64748b; font-weight: 400;
+                direction: rtl; margin-top: 2pt;
+            }
+            .kyc_section { page-break-inside: auto; }
+            .kyc_keep { page-break-inside: avoid; }
+
+            /* ── Data / definition tables ─────────────────────────────── */
+            .kyc_doc table.kyc_table { width: 100%; border-collapse: collapse; margin-bottom: 10pt; }
+            .kyc_doc table.kyc_table th, .kyc_doc table.kyc_table td {
+                padding: 6px 9px; font-size: 9.5pt; border: 1px solid #e2e8f0; vertical-align: top;
+            }
+            .kyc_doc table.kyc_table thead tr {
+                background: #10243B; page-break-inside: avoid; page-break-after: avoid;
+            }
+            .kyc_doc table.kyc_table thead th {
+                color: #ffffff; font-weight: 600; text-transform: uppercase;
+                letter-spacing: 0.4px; font-size: 8.5pt; border-color: #10243B;
+            }
+            .kyc_doc table.kyc_table tbody tr:nth-child(even) { background: #f8fafc; }
+            .kyc_doc table.kyc_table td.kyc_label, .kyc_doc table.kyc_table th.kyc_label {
+                background: #f8fafc; font-weight: 600; color: #334155; width: 24%;
+            }
+            .kyc_label-ar {
+                display: block; font-size: 8pt; color: #64748b; font-weight: 400;
+                direction: rtl; margin-top: 2pt;
+            }
+
+            /* ── Badges (bootstrap badge-* already ships with
+                  web.report_assets_common; these cover states that
+                  bootstrap doesn't have a semantic class for) ─────────── */
+            .kyc_badge {
+                display: inline-block; padding: 2px 9px; border-radius: 10px;
+                font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px;
+            }
+            .kyc_badge-ok { background: #d1fae5; color: #065f46; }
+            .kyc_badge-fail { background: #fee2e2; color: #991b1b; }
+            .kyc_badge-warn { background: #fef3c7; color: #92400e; }
+            .kyc_badge-info { background: #dbeafe; color: #1e40af; }
+            .kyc_badge-neutral { background: #e2e8f0; color: #334155; }
+
+            /* ── Verdict / alert banners (cleared / match / pending) ──── */
+            .kyc_verdict {
+                border-radius: 4pt; padding: 12pt 18pt; margin: 6pt 0 10pt;
+                page-break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+            }
+            .kyc_verdict .kyc_verdict-head { font-size: 14pt; font-weight: 800; letter-spacing: 0.6pt; color: #ffffff; }
+            .kyc_verdict .kyc_verdict-body { font-size: 9pt; margin-top: 7pt; font-weight: 400; line-height: 1.5; color: #ffffff; }
+            .kyc_verdict .kyc_verdict-note {
+                font-size: 8pt; margin-top: 6pt; font-style: italic; color: #ffffff;
+                border-top: 1px solid rgba(255,255,255,0.4); padding-top: 5pt; opacity: 0.92;
+            }
+            .kyc_verdict-ok { background: #1a7a3c; border-left: 7px solid #0d5c2c; }
+            .kyc_verdict-danger { background: #8b0000; border-left: 7px solid #5c0000; }
+            .kyc_verdict-warning { background: #996600; border-left: 7px solid #664400; }
+
+            /* ── Note / disclaimer boxes ──────────────────────────────── */
+            .kyc_note-box {
+                border-left: 5px solid #C8A24A; background-color: #FAF7EE;
+                padding: 8pt 12pt; margin: 8pt 0; font-size: 8.5pt; color: #334155;
+                page-break-inside: avoid;
+            }
+
+            /* ── Signature blocks ─────────────────────────────────────── */
+            .kyc_signature-block {
+                border-top: 2px solid #10243B; padding-top: 8pt; margin-top: 10pt;
+                text-align: center; page-break-inside: avoid;
+            }
+            .kyc_signature-block .kyc_sig-label { font-size: 8pt; color: #475569; }
+
+            /* ── Status pill for application / report lifecycle states ── */
+            .kyc_status-pill {
+                display: inline-block; padding: 5px 14px; border-radius: 4px;
+                font-weight: 700; font-size: 10pt; margin-top: 7pt; border: 2px solid #10243B;
+            }
+        </style>
+    </template>
+
+    <!--
+        Two or three-column signature strip.
+        `signature_slots` is a list of dicts: {'label': ..., 'name': ..., 'extra': [...]}
+    -->
+    <template id="kyc_report_signatures">
+        <div class="row kyc_keep" style="margin-top: 16pt;">
+            <t t-foreach="signature_slots or []" t-as="sig">
+                <div t-attf-class="col-#{12 // len(signature_slots)}">
+                    <div class="kyc_signature-block">
+                        <strong t-out="sig.get('name') or sig.get('label', '')"/>
+                        <t t-if="sig.get('name')"><br/><span class="kyc_sig-label" t-out="sig.get('label', '')"/></t>
+                        <t t-foreach="sig.get('extra', [])" t-as="sig_line">
+                            <br/><span class="kyc_sig-label" t-out="sig_line"/>
+                        </t>
+                    </div>
+                </div>
+            </t>
+        </div>
+    </template>
+
+</odoo>

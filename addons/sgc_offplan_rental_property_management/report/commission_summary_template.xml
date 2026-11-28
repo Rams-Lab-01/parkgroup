@@ -9,7 +9,7 @@
     <template id="commission_summary" name="Commission Summary Report">
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="o">
-                <div class="o_pmg_doc article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+                <div class="o_pmg_doc article o_pmg_theme_rera" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
                 <t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
                 <t t-set="company" t-value="o.company_id if 'company_id' in o._fields and o.company_id else env.company"/>
                 <t t-set="currency_obj"
@@ -17,15 +17,15 @@
                 <t t-set="report_ref" t-value="o.name or ''"/>
                 <t t-set="report_date" t-value="context_timestamp(datetime.datetime.now()).strftime('%d %b %Y')"/>
                 <t t-set="letterhead_tag">Commission Summary</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
                 <t t-set="report_title">Commission Summary</t>
+                <t t-set="report_title_ar">ملخص العمولة</t>
                 <t t-set="report_subtitle">Commission distribution  -  <t t-out="dict(o._fields['state'].selection).get(o.state, o.state) if o.state else ''"/></t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
 
                 <t t-if="'is_commission_eligible' in o._fields and not o.is_commission_eligible" t-set="commission_alert" t-value="1"/>
 
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">1</span>Contract Summary</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Contract Summary</span><span class="o_pmg_h-ar" dir="rtl">ملخص العقد</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr><td class="o_pmg_dl-label">Reference</td><td class="o_pmg_dl-value" t-out="o.name or ' - '"/></tr>
@@ -64,7 +64,7 @@
                 </div>
 
                 <div class="o_pmg_section">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">2</span>Commission Lines</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Commission Lines</span><span class="o_pmg_h-ar" dir="rtl">بنود العمولة</span></div>
                     <div class="o_pmg_section-body" style="padding: 0; overflow: hidden;">
                         <t t-if="o.commission_line_ids">
                             <table class="o_pmg_table">

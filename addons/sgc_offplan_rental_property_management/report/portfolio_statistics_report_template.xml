@@ -5,7 +5,7 @@
     <template id="report_portfolio_statistics_document">
         <t t-call="web.html_container">
             <t>
-                <div class="o_pmg_doc article" t-att-data-oe-model="docs[0]._name if docs else 'property.details'" t-att-data-oe-id="docs[0].id if docs else 0">
+                <div class="o_pmg_doc article o_pmg_theme_rera" t-att-data-oe-model="docs[0]._name if docs else 'property.details'" t-att-data-oe-id="docs[0].id if docs else 0">
                 <t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
                 <t t-set="company" t-value="env.company"/>
                 <t t-set="currency_symbol" t-value="company.currency_id.symbol or 'AED'"/>
@@ -25,14 +25,14 @@
                 <t t-set="report_ref" t-value="'%s properties / %s projects' % (len(all_properties), len(all_projects))"/>
                 <t t-set="report_date" t-value="context_timestamp(datetime.datetime.now()).strftime('%d %b %Y')"/>
                 <t t-set="letterhead_tag">Portfolio Statistics Report</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
                 <t t-set="report_title">Portfolio Statistics Dashboard</t>
+                <t t-set="report_title_ar">لوحة إحصائيات المحفظة</t>
                 <t t-set="report_subtitle">Comprehensive portfolio analytics across all properties</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
 
                 <!-- Section 1: KPI Cards -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">1</span>Key Performance Indicators</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Key Performance Indicators</span><span class="o_pmg_h-ar" dir="rtl">مؤشرات الأداء الرئيسية</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-5">
                             <div><div class="o_pmg_kpi-card">
@@ -66,7 +66,7 @@
 
                 <!-- Section 2: Property Status Distribution -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">2</span>Property Status Distribution</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Property Status Distribution</span><span class="o_pmg_h-ar" dir="rtl">توزيع حالة العقارات</span></div>
                     <div class="o_pmg_section-body">
                         <t t-set="total" t-value="len(all_properties)"/>
                         <t t-set="avail_pct" t-value="(len(available_props) / total * 100) if total else 0"/>
@@ -111,7 +111,7 @@
 
                 <!-- Section 3: Property Type Breakdown -->
                 <div class="o_pmg_section">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">3</span>Property Type Breakdown</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Property Type Breakdown</span><span class="o_pmg_h-ar" dir="rtl">تصنيف أنواع العقارات</span></div>
                     <div class="o_pmg_section-body" style="padding: 0; overflow: hidden;">
                         <table class="o_pmg_table">
                             <thead>
@@ -155,15 +155,15 @@
 
                 <!-- Section 4: Commercial Activity -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">4</span>Commercial Activity Summary</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Commercial Activity Summary</span><span class="o_pmg_h-ar" dir="rtl">ملخص النشاط التجاري</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-4">
                             <div><div class="o_pmg_kpi-card">
                                 <div class="o_pmg_kpi-label">Sale Contracts</div>
                                 <div class="o_pmg_kpi-value" t-out="len(all_sale_contracts)"/>
                                 <div class="o_pmg_kpi-sub">
-                                    <t t-out="len(all_sale_contracts.filtered(lambda c: c.state == 'completed'))"/> completed /
-                                    <t t-out="len(all_sale_contracts.filtered(lambda c: c.state == 'signed'))"/> signed
+                                    <t t-out="len(all_sale_contracts.filtered(lambda c: c.state in ('spa_signed', 'certificate_issued', 'in_progress', 'handover')))"/> sold /
+                                    <t t-out="len(all_sale_contracts.filtered(lambda c: c.state in ('eoi', 'booked', 'confirmed', 'spa_issued')))"/> in pipeline
                                 </div>
                             </div></div>
                             <div><div class="o_pmg_kpi-card">
@@ -193,7 +193,7 @@
 
                 <!-- Section 5: Top Properties by Value -->
                 <div class="o_pmg_section" t-if="all_properties">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">5</span>Top Properties by Sale Value</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Top Properties by Sale Value</span><span class="o_pmg_h-ar" dir="rtl">أعلى العقارات من حيث قيمة البيع</span></div>
                     <div class="o_pmg_section-body" style="padding: 0; overflow: hidden;">
                         <table class="o_pmg_table">
                             <thead>
@@ -238,7 +238,7 @@
 
                 <!-- Section 6: Regional Distribution -->
                 <div class="o_pmg_section" t-if="all_properties">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">6</span>Regional Distribution</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Regional Distribution</span><span class="o_pmg_h-ar" dir="rtl">التوزيع الجغرافي</span></div>
                     <div class="o_pmg_section-body" style="padding: 0; overflow: hidden;">
                         <table class="o_pmg_table">
                             <thead>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Tenant entitlement (2026-10-27): the workspace owner is any
+         Administration/Settings user (base.group_system). Give them the full
+         Property Management suite (Manager implies Officer) and the Portal
+         Syndication admin chain so the main app menus are always visible in a
+         freshly provisioned tenant without any manual group assignment. -->
+    <record id="base.group_system" model="res.groups">
+        <field name="implied_ids" eval="[
+            (4, ref('sgc_offplan_rental_property_management.property_rental_manager')),
+            (4, ref('sgc_offplan_rental_property_management.group_portal_admin')),
+        ]"/>
+    </record>
+</odoo>

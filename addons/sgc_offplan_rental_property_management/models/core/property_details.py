@@ -46,6 +46,14 @@ class PropertyDetails(models.Model):
     _inherit = ['mail.thread', 'mail.activity.mixin', 'sgc.critical.audit.mixin']
     _order = 'name'
 
+    # A unit is identified by the Project + Unit No. pair, not by the number
+    # alone: numbers like 101/302 repeat in every project. Keep the pair
+    # unique (case and padding tolerant via lower(btrim())) so a bare unit
+    # number can never be ambiguous again.
+    _unit_no_unique_per_project = models.UniqueIndex(
+        "(project_id, lower(btrim(unit_number))) WHERE unit_number IS NOT NULL AND btrim(unit_number) <> ''",
+        'This project already has a unit with this number.')
+
     name = fields.Char(string='Property Name', required=True)
     property_code = fields.Char(string='Property Code')
     property_type = fields.Selection([
@@ -69,6 +77,37 @@ class PropertyDetails(models.Model):
         ('4br', '4 Bedrooms'),
         ('penthouse', 'Penthouse'),
     ], string='Unit Type')
+
+    # Friendly duplicate check (same key as the unique index, which is the hard
+    # barrier): the constrains turns the raw DB violation into a decent
+    # ValidationError instead of a database crash. Raw SQL on purpose: an ORM
+    # search at this point would flush this very record's pending write to the
+    # database first and crash on the index before the check can speak.
+    @api.constrains('project_id', 'unit_number')
+    def _check_unit_no_unique_per_project(self):
+        for unit in self.filtered(
+                lambda u: u.project_id and u.unit_number and isinstance(u.id, int)):
+            key = unit.unit_number.strip().lower()
+            if not key:
+                continue
+            self.env.cr.execute(
+                '''
+                SELECT id
+                  FROM property_details
+                 WHERE project_id = %s
+                   AND id != %s
+                   AND unit_number IS NOT NULL
+                   AND lower(btrim(unit_number)) = %s
+                 LIMIT 1
+                ''',
+                (unit.project_id.id, unit.id, key),
+            )
+            if self.env.cr.fetchone():
+                raise ValidationError(_(
+                    'This project already has a unit with this number: '
+                    '%(project)s / %(unit)s.',
+                    project=unit.project_id.display_name,
+                    unit=unit.unit_number))
     address = fields.Text(string='Address')
     city = fields.Char(string='City')
     state_id = fields.Many2one('res.country.state', string='State')
@@ -625,18 +664,19 @@ class PropertyDetails(models.Model):
         # Booked comes directly from property.details.state, already computed above.
         booked = state_counts.get('booked', 0)
 
-        # sale.contract is the canonical, actively-wired sales pipeline (action_sign/
-        # action_complete/action_cancel keep property.details.state in sync with it).
+        # sale.contract is the canonical sales pipeline: the unit is sold as soon as
+        # the SPA is executed (spa_signed) and stays sold through every later stage.
         # property.vendor has no view/actions reachable from the UI and is not used here.
+        sold_states = ('spa_signed', 'certificate_issued', 'in_progress', 'handover')
         try:
             sale_groups = self.env['sale.contract'].sudo()._read_group(
-                company_domain + [('state', '=', 'completed')],
+                company_domain + [('state', 'in', sold_states)],
                 aggregates=['sale_price:sum'])
             sold_total = (sale_groups[0][0] or 0.0) if sale_groups else 0.0
         except Exception:
             sold_total = 0.0
         sale_sold = self.env['sale.contract'].sudo().search_count(
-            [('state', '=', 'completed')] + company_domain)
+            [('state', 'in', sold_states)] + company_domain)
 
         # unpaid sale invoices
         try:
@@ -700,147 +740,97 @@ class PropertyDetails(models.Model):
     # ------------------------------------------------------------------
     # Development KPI method (real-data-only dashboard)
     # ------------------------------------------------------------------
-
-    # ------------------------------------------------------------------
-    # Dashboard filters + rankings
-    # ------------------------------------------------------------------
-    @api.model
-    def _sgc_dash_filters(self, filters):
-        """Whitelist and type-check the filter dict coming from the browser."""
-        filters = filters if isinstance(filters, dict) else {}
-
-        def _date(key):
-            value = filters.get(key)
-            try:
-                return fields.Date.to_date(value) if value else False
-            except Exception:
-                return False
-
-        def _int(key):
-            try:
-                return int(filters.get(key) or 0)
-            except (TypeError, ValueError):
-                return 0
-
-        projects = filters.get('project_ids') or []
-        if isinstance(projects, int):
-            projects = [projects]
-        project_ids = [int(x) for x in projects if str(x).isdigit()][:200]
-        date_from, date_to = _date('date_from'), _date('date_to')
-        if date_from and date_to and date_from > date_to:
-            date_from, date_to = date_to, date_from
-        return {'date_from': date_from, 'date_to': date_to, 'project_ids': project_ids,
-                'broker_id': _int('broker_id'), 'salesperson_id': _int('salesperson_id')}
-
-    @api.model
-    def _sgc_dash_booking_domain(self, flt, with_dates=True):
-        domain = [('state', '!=', 'cancelled'), ('company_id', 'in', self.env.companies.ids)]
-        if flt['project_ids']:
-            domain.append(('property_id.project_id', 'in', flt['project_ids']))
-        if flt['broker_id']:
-            domain.append(('broker_id', '=', flt['broker_id']))
-        if flt['salesperson_id']:
-            domain += ['|', ('salesperson_id', '=', flt['salesperson_id']),
-                       '&', ('salesperson_id', '=', False), ('create_uid', '=', flt['salesperson_id'])]
-        if with_dates:
-            if flt['date_from']:
-                domain.append(('contract_date', '>=', flt['date_from']))
-            if flt['date_to']:
-                domain.append(('contract_date', '<=', flt['date_to']))
-        return domain
-
-    @api.model
-    def _sgc_dash_contracts_for_people(self, flt):
-        bookings = self.env['property.vendor'].sudo().search(
-            self._sgc_dash_booking_domain({**flt, 'date_from': False, 'date_to': False}, with_dates=False))
-        return bookings.sale_contract_id
-
-    @api.model
-    def _sgc_dash_contract_domain(self, flt):
-        domain = []
-        if flt['date_from']:
-            domain.append(('contract_date', '>=', flt['date_from']))
-        if flt['date_to']:
-            domain.append(('contract_date', '<=', flt['date_to']))
-        if flt['project_ids']:
-            domain.append(('property_id.project_id', 'in', flt['project_ids']))
-        if flt['broker_id'] or flt['salesperson_id']:
-            domain.append(('id', 'in', self._sgc_dash_contracts_for_people(flt).ids))
-        return domain
-
-    @api.model
-    def get_dashboard_filter_options(self):
-        """Choices for the dashboard filter bar (names only, company-scoped)."""
-        companies = self.env.companies.ids
-        projects = self.env['property.project'].sudo().search([('company_id', 'in', companies)], order='name')
-        bookings = self.env['property.vendor'].sudo().search([('company_id', 'in', companies)])
-        brokers = bookings.broker_id.sorted('name')
-        people = (bookings.salesperson_id | bookings.create_uid).sorted('name')
-        return {
-            'projects': [{'id': p.id, 'name': p.name or p.code or str(p.id)} for p in projects],
-            'brokers': [{'id': b.id, 'name': b.name} for b in brokers],
-            'salespeople': [{'id': u.id, 'name': u.name} for u in people],
-        }
-
-    @api.model
-    def get_sales_rankings(self, filters=None, limit=10):
-        """Top brokers and top sales people by booked value (cancelled bookings excluded)."""
-        flt = self._sgc_dash_filters(filters)
-        limit = max(1, min(int(limit or 10), 50))
-        bookings = self.env['property.vendor'].sudo().search(self._sgc_dash_booking_domain(flt))
-
-        def rank(key_fn, name_fn):
-            totals = {}
-            for b in bookings:
-                key = key_fn(b)
-                if not key:
-                    continue
-                row = totals.setdefault(key.id, {'id': key.id, 'name': name_fn(key), 'deals': 0, 'confirmed': 0,
-                                                 'value': 0.0})
-                row['deals'] += 1
-                row['confirmed'] += 1 if b.sale_confirmed else 0
-                row['value'] += b.sale_price or 0.0
-            rows = sorted(totals.values(), key=lambda r: (-r['value'], -r['deals'], r['name']))[:limit]
-            for i, r in enumerate(rows, 1):
-                r['rank'] = i
-                r['value'] = round(r['value'], 2)
-            return rows
-
-        return {
-            'brokers': rank(lambda b: b.broker_id, lambda r: r.name),
-            'salespeople': rank(lambda b: b.salesperson_id or b.create_uid, lambda r: r.name),
-            'currency_symbol': self.env.company.currency_id.symbol or 'AED',
-        }
-
     @api.model
     def get_development_kpis(self, filters=None):
         """Real-data KPIs for the Executive Dashboard, fully drillable.
 
-        ``filters`` (all optional): date_from / date_to (contract and payment dates), project_ids,
-        broker_id (res.partner on the booking), salesperson_id (res.users on the booking).
+        ``filters`` (all optional) scopes the numbers:
+            {'project_ids': [ids], 'sale_lease': 'sale'|'lease',
+             'states': [property.details states],
+             'date_from': 'YYYY-MM-DD', 'date_to': 'YYYY-MM-DD'}
+        The date range scopes the financial KPIs (sales / collections);
+        project / sale type / status scope the inventory and everything.
         """
+        if not isinstance(filters, dict):
+            filters = {}
+        filters = filters or {}
         company_domain = [('company_id', 'in', self.env.companies.ids)]
         from datetime import timedelta, date
-        flt = self._sgc_dash_filters(filters)
-        contract_extra = self._sgc_dash_contract_domain(flt)
-        project_ids = flt['project_ids']
+        fp = filters.get('project_ids') or []
+        if isinstance(fp, (int, str)):
+            fp = [fp]
+        fp = [int(v) for v in fp if str(v).isdigit()]
+        sale_lease = filters.get('sale_lease') if filters.get('sale_lease') in ('sale', 'lease') else ''
+        fstates = filters.get('states') or []
+        if isinstance(fstates, str):
+            fstates = [fstates]
+        fstates = [v for v in fstates if isinstance(v, str)]
+
+        def _clean_date(value):
+            if not value:
+                return None
+            try:
+                return fields.Date.to_date(value)
+            except (ValueError, TypeError):
+                return None
+
+        date_from = _clean_date(filters.get('date_from'))
+        date_to = _clean_date(filters.get('date_to'))
+        extra_unit_domain = []
+        if fp:
+            extra_unit_domain.append(('project_id', 'in', fp))
+        if sale_lease:
+            extra_unit_domain.append(('sale_lease', '=', sale_lease))
+        if fstates:
+            extra_unit_domain.append(('state', 'in', fstates))
+        extra_contract_domain = []
+        if fp:
+            extra_contract_domain.append(('property_id.project_id', 'in', fp))
+        if sale_lease:
+            extra_contract_domain.append(('property_id.sale_lease', '=', sale_lease))
+        if fstates:
+            extra_contract_domain.append(('property_id.state', 'in', fstates))
+        if date_from:
+            extra_contract_domain.append(('contract_date', '>=', date_from))
+        if date_to:
+            extra_contract_domain.append(('contract_date', '<=', date_to))
+        extra_installment_domain = []
+        if fp:
+            extra_installment_domain.append(('contract_id.property_id.project_id', 'in', fp))
+        if sale_lease:
+            extra_installment_domain.append(('contract_id.property_id.sale_lease', '=', sale_lease))
+        if fstates:
+            extra_installment_domain.append(('contract_id.property_id.state', 'in', fstates))
+        if date_from:
+            extra_installment_domain.append(('payment_date', '>=', date_from))
+        if date_to:
+            extra_installment_domain.append(('payment_date', '<=', date_to))
+        extra_escrow_domain = []
+        if fp:
+            extra_escrow_domain.append(('project_id', 'in', fp))
+        # Same scope, expressed on account.move, for the invoice-backed slice
+        # of the plan-overdue card (so the card and the invoice list agree).
+        extra_invoice_domain = []
+        if fp:
+            extra_invoice_domain.append(('project_id', 'in', fp))
+        if sale_lease:
+            extra_invoice_domain.append(('property_id.sale_lease', '=', sale_lease))
+        if fstates:
+            extra_invoice_domain.append(('property_id.state', 'in', fstates))
+        if date_from:
+            extra_invoice_domain.append(('invoice_date', '>=', date_from))
+        if date_to:
+            extra_invoice_domain.append(('invoice_date', '<=', date_to))
 
         # --- Inventory & sales ---
         # Units total / sold / available, per project, for mapping & per-project table
-        inv_domain = company_domain + ([('project_id', 'in', project_ids)] if project_ids else [])
+        inv_domain = company_domain + extra_unit_domain
         total_units = self.env['property.details'].sudo().search_count(inv_domain)
 
         # NOTE: property.details states are 'available' / 'sold' (NOT the
         # sale.contract states). Keeping the two vocabularies separate.
-        unit_sold_states = ('sold', 'completed')
-        sale_model = self.env['sale.contract']
-        contract_sold_states = ('signed', 'completed')
-        sold_contracts = sale_model.sudo().search(
-            [('state', 'in', contract_sold_states), ('company_id', 'in', self.env.companies.ids)] + contract_extra)
+        unit_sold_states = ('sold',)
         sold_domain = inv_domain + [('state', 'in', unit_sold_states)]
-        if flt['broker_id'] or flt['salesperson_id'] or flt['date_from'] or flt['date_to']:
-            # a person/date filter narrows "sold" to the units of the matching contracts
-            sold_domain += [('id', 'in', sold_contracts.property_id.ids)]
         sold_units = self.env['property.details'].sudo().search_count(sold_domain)
         avail_units = self.env['property.details'].sudo().search_count(inv_domain + [('state', '=', 'available')])
 
@@ -860,6 +850,10 @@ class PropertyDetails(models.Model):
         unit_mix = [unit_mix_labels, unit_mix_values]
 
         # Sales value (sum of sale_price for sold contracts)
+        sale_model = self.env['sale.contract']
+        # Won states: an executed SPA and every later stage.
+        contract_sold_states = ('spa_signed', 'certificate_issued', 'in_progress', 'handover')
+        sold_contracts = sale_model.sudo().search([('state', 'in', contract_sold_states), ('company_id', 'in', self.env.companies.ids)] + extra_contract_domain)
         sold_total = sum(sc.sale_price or 0.0 for sc in sold_contracts)
 
         # Avg PSF on sold units = total sale price / total area (NOT price per unit).
@@ -869,8 +863,10 @@ class PropertyDetails(models.Model):
         avg_psf_sold = (sold_total / sold_area_total) if sold_area_total else 0.0
 
         # Units per project (real data)
-        projects = self.env['property.project'].sudo().search(
-            company_domain + ([('id', 'in', project_ids)] if project_ids else []))
+        all_projects = self.env['property.project'].sudo().search(company_domain)
+        # The project filter scopes the per-project table, charts and map, but the
+        # filter dropdown must keep offering every project (available_projects).
+        projects = (all_projects.filtered(lambda p: p.id in fp) if fp else all_projects)
         units_by_project = {}
         sold_by_project = {}
         for pr in projects:
@@ -882,22 +878,39 @@ class PropertyDetails(models.Model):
         # --- Collections & receivables ---
         # Collected: sum of paid installments
         installment_model = self.env['sale.contract.installment']
-        inst_domain = [('state', '=', 'paid'), ('contract_id.company_id', 'in', self.env.companies.ids)]
-        if flt['date_from']:
-            inst_domain.append(('payment_date', '>=', flt['date_from']))
-        if flt['date_to']:
-            inst_domain.append(('payment_date', '<=', flt['date_to']))
-        if project_ids:
-            inst_domain.append(('contract_id.property_id.project_id', 'in', project_ids))
-        if flt['broker_id'] or flt['salesperson_id']:
-            inst_domain.append(('contract_id', 'in', self._sgc_dash_contracts_for_people(flt).ids))
-        paid_installments = installment_model.sudo().search(inst_domain)
+        paid_installments = installment_model.sudo().search([
+            ('state', '=', 'paid'), ('contract_id.company_id', 'in', self.env.companies.ids)] + extra_installment_domain)
         collected_total = sum(inst.amount or 0.0 for inst in paid_installments)
 
-        # Balance due: all contracts minus collected (including over-collected credits)
+        # Monthly collections series for the dashboard chart. Grouped from the same
+        # (filtered) paid installments so the chart reacts to the active filters.
+        collections_by_month_map = {}
+        for inst in paid_installments:
+            pdate = inst.payment_date
+            if not pdate:
+                continue
+            key = pdate.strftime('%Y-%m')
+            collections_by_month_map[key] = collections_by_month_map.get(key, 0.0) + (inst.amount or 0.0)
+        collections_by_month = [
+            {'month': key, 'amount': round(val, 2)}
+            for key, val in sorted(collections_by_month_map.items())
+        ]
+
+        # Fees owed on top of the remaining schedule (part of Balance Due):
+        # admin fees on units + offplan registration fees on contracts.
+        admin_fee_units = self.env['property.details'].sudo().search([
+            ('admin_fee', '>', 0), ('company_id', 'in', self.env.companies.ids)]
+            + extra_unit_domain)
+        admin_fees_total = sum(admin_fee_units.mapped('admin_fee'))
+        offplan_fee_total = sum(sc.offplan_reg_fee_amount or 0.0 for sc in sold_contracts)
+        fees_total = admin_fees_total + offplan_fee_total
+
+        # Balance due = unpaid part of the standard plan (sale price - collected,
+        # the plan covering 100% of the price) + fees.
         balance_due = 0.0
         for sc in sold_contracts:
             balance_due += (sc.sale_price or 0.0) - ((sc.total_paid or 0.0) - (sc.total_paid_fees or 0.0))
+        balance_due += fees_total
 
         # Collection % = collected_total / sold_total (if sold_total>0)
         collection_pct = (collected_total / sold_total * 100.0) if sold_total else 0.0
@@ -929,51 +942,78 @@ class PropertyDetails(models.Model):
                         aged_overdue_units += 1
                         aged_overdue_amount += (sc.sale_price or 0.0) - ((sc.total_paid or 0.0) - (sc.total_paid_fees or 0.0))
 
-        # Real receivables aging buckets, measured in days since the last recorded
-        # activity (payment date, else contract date) for contracts that still carry
-        # a balance. Buckets are computed from live data - never placeholder zeros.
+        # Overdue payments: installments already past their due date and still
+        # unpaid. Read from the stored monitor fields so the card matches the
+        # contract list's "Overdue" filter exactly (and the daily cron keeps it
+        # honest as dates pass without user edits).
+        overdue_amount = sum(sc.plan_overdue_amount or 0.0 for sc in sold_contracts)
+        overdue_installments = sum(sc.plan_overdue_count or 0 for sc in sold_contracts)
+        overdue_contracts = len([
+            sc for sc in sold_contracts if (sc.plan_overdue_amount or 0.0) > 0.01
+        ])
+        # The invoice-backed slice of the same population. It is exactly what
+        # the Invoicing list's "Overdue - Customer (Plan)" filter shows, so the
+        # card can display both figures and reconcile them at a glance.
+        plan_invoices = self.env['account.move'].sudo().search([
+            ('move_type', '=', 'out_invoice'),
+            ('state', '=', 'posted'),
+            ('payment_state', 'in', ('not_paid', 'partial')),
+            ('invoice_date_due', '<', today),
+            ('sgc_plan_installment_ids', '!=', False),
+            ('sgc_plan_installment_ids.contract_id.state', 'in', contract_sold_states),
+            ('sgc_plan_installment_ids.contract_id.company_id', 'in', self.env.companies.ids),
+        ] + extra_invoice_domain)
+        invoiced_overdue_amount = sum(plan_invoices.mapped('amount_residual'))
+
+        # Real receivables aging, by invoice due date - the same population and
+        # boundary as the Plan Overdue card and the invoice `Overdue - Customer
+        # (Plan)` filter. The four overdue buckets therefore add up exactly to
+        # `invoiced_overdue_amount`; "Current" is the not-yet-due remainder.
         aging_buckets = [
-            {'label': '0-30 days', 'count': 0, 'amount': 0.0},
+            {'label': 'Current', 'count': 0, 'amount': 0.0},
+            {'label': '1-30 days', 'count': 0, 'amount': 0.0},
             {'label': '31-60 days', 'count': 0, 'amount': 0.0},
             {'label': '61-90 days', 'count': 0, 'amount': 0.0},
-            {'label': '91-180 days', 'count': 0, 'amount': 0.0},
-            {'label': '> 180 days', 'count': 0, 'amount': 0.0},
+            {'label': '90+ days', 'count': 0, 'amount': 0.0},
         ]
         undated_balance = 0.0
-        for sc in sold_contracts:
-            bal = (sc.sale_price or 0.0) - ((sc.total_paid or 0.0) - (sc.total_paid_fees or 0.0))
-            if bal <= 0.01:
+        aging_invoices = self.env['account.move'].sudo().search([
+            ('move_type', '=', 'out_invoice'),
+            ('state', '=', 'posted'),
+            ('payment_state', 'in', ('not_paid', 'partial')),
+            ('sgc_plan_installment_ids', '!=', False),
+            ('sgc_plan_installment_ids.contract_id.state', 'in', contract_sold_states),
+            ('sgc_plan_installment_ids.contract_id.company_id', 'in', self.env.companies.ids),
+        ] + extra_invoice_domain)
+        for move in aging_invoices:
+            residual = move.amount_residual or 0.0
+            if residual <= 0.01:
                 continue
-            la = sc.last_activity_date or sc.contract_date
-            if not la:
-                # No activity date on record: cannot be aged, tracked separately.
-                undated_balance += bal
+            due = move.invoice_date_due
+            if not due:
+                # A due date is required for aging; tracked separately.
+                undated_balance += residual
                 continue
-            age_days = (today - la).days
-            if age_days <= 30:
+            age_days = (today - due).days
+            if age_days <= 0:
                 bucket = 0
-            elif age_days <= 60:
+            elif age_days <= 30:
                 bucket = 1
-            elif age_days <= 90:
+            elif age_days <= 60:
                 bucket = 2
-            elif age_days <= 180:
+            elif age_days <= 90:
                 bucket = 3
             else:
                 bucket = 4
             aging_buckets[bucket]['count'] += 1
-            aging_buckets[bucket]['amount'] += bal
-
-        # Admin fees
-        admin_fees = self.env['property.details'].sudo().search([
-            ('admin_fee', '>', 0), ('company_id', 'in', self.env.companies.ids)]
-            + ([('project_id', 'in', project_ids)] if project_ids else []))
-        admin_fees_total = sum(pd.admin_fee for pd in admin_fees)
+            aging_buckets[bucket]['amount'] += residual
 
         # --- Escrow compliance ---
-        # The escrow app is optional: without it the escrow tiles read zero instead of the dashboard crashing.
+        # Optional integration guard (2026-10-27): the Layer 3 tenant template
+        # ships WITHOUT sgc_escrow. Render an empty escrow block instead of
+        # aborting the whole development dashboard when the model is absent.
         if 'escrow.allocation' in self.env:
-            escrow_records = self.env['escrow.allocation'].sudo().search(
-                company_domain + ([('project_id', 'in', project_ids)] if project_ids else []))
+            escrow_records = self.env['escrow.allocation'].sudo().search(company_domain + extra_escrow_domain)
         else:
             escrow_records = []
         required_escrow = sum(rec.required_amount for rec in escrow_records if rec.required_amount)
@@ -1018,12 +1058,19 @@ class PropertyDetails(models.Model):
             allocated = sum(rec.allocated_amount for rec in pr_escrow if rec.allocated_amount)
             variance = required - allocated
             recon = [rec for rec in pr_escrow if rec.has_source_data and abs(rec.variance_amount or 0.0) <= 0.01]
+            pr_admin_fee = sum(d.admin_fee or 0.0 for d in admin_fee_units if d.project_id == pr_recs)
+            pr_offplan_fee = sum((sc.offplan_reg_fee_amount or 0.0) for sc in sold_contracts
+                                 if sc.property_id and sc.property_id.project_id == pr_recs)
+            pr_fees = pr_admin_fee + pr_offplan_fee
             per_project[pr.code] = {
                 'units': units_by_project.get(pr_id, 0),
                 'sold': sold_cnt,
                 'sell_pct': (sold_cnt / (units_by_project.get(pr_id, 1) or 1) * 100.0),
                 'sales_value': sold_val,
                 'collected': collected_val,
+                'fees': pr_fees,
+                'balance_due': (sold_val - collected_val) + pr_fees,
+                'collection_pct': (collected_val / sold_val * 100.0) if sold_val else 0.0,
                 'required_escrow': required,
                 'allocated_escrow': allocated,
                 'variance': variance,
@@ -1047,7 +1094,7 @@ class PropertyDetails(models.Model):
             # Company context for the frontend (the web client has no env.company,
             # so the JS reads these instead of crashing on undefined).
             'currency_symbol': (self.env.company.currency_id.symbol or 'AED') if self.env.company else 'AED',
-            'company_name': (self.env.company.name or 'Park Group') if self.env.company else 'Park Group',
+            'company_name': (self.env.company.name if self.env.company else '') or '',
             # Inventory & sales
             'total_units': total_units,
             'sold_units': sold_units,
@@ -1060,7 +1107,12 @@ class PropertyDetails(models.Model):
             'unit_mix_values': unit_mix_values,
             # Collections & receivables
             'collected': round(collected_total, 2),
+            'collections_by_month': collections_by_month,
             'balance_due': round(balance_due, 2),
+            'overdue_amount': round(overdue_amount, 2),
+            'invoiced_overdue_amount': round(invoiced_overdue_amount, 2),
+            'overdue_installments': overdue_installments,
+            'overdue_contracts': overdue_contracts,
             'collection_pct': round(collection_pct, 2),
             'dso_days': round(dso_days, 2),
             'aged_overdue_units': aged_overdue_units,
@@ -1068,6 +1120,8 @@ class PropertyDetails(models.Model):
             'aging_buckets': aging_buckets,
             'undated_balance': round(undated_balance, 2),
             'admin_fees_total': round(admin_fees_total, 2),
+            'offplan_fee_total': round(offplan_fee_total, 2),
+            'fees_total': round(fees_total, 2),
             # Escrow compliance
             'required_escrow': round(required_escrow, 2),
             'allocated_escrow': round(allocated_escrow, 2),
@@ -1081,4 +1135,8 @@ class PropertyDetails(models.Model):
             'project_map': project_map,
             # Drill-down filters
             'company_domain': company_domain,
+            'available_projects': [{'id': p.id, 'name': p.name or p.code or ''} for p in all_projects],
+            'available_states': [st for st, _lbl in self.env['property.details']._fields['state'].selection],
+            'active_filters': {'project_ids': fp, 'sale_lease': sale_lease, 'states': fstates,
+                               'date_from': date_from, 'date_to': date_to},
         }

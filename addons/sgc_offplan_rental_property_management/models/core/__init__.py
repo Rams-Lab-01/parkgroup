@@ -17,6 +17,7 @@ from . import file_validation_mixin
 from . import ir_action
 from . import ir_actions_report
 from . import ir_ui_view
+from . import res_company_report
 from . import maintenance
 from . import mail_message
 from . import product_product
@@ -45,7 +46,9 @@ from . import res_partner
 from . import res_users_audit_hooks
 from . import sale_contract
 from . import sale_contract_installment
+from . import sale_contract_installment_statement
 from . import sale_inquiry
 from . import tenancy_details
 from . import rera_form_a
 from . import tenancy_inquiry
+from . import sale_contract_fee

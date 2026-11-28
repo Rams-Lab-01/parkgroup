@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <menuitem id="menu_offplan_reg_root"
+              name="Off-Plan Registration"
+              parent="sgc_offplan_rental_property_management.main_menu_rental_management"
+              sequence="36"
+              groups="sgc_offplan_rental_property_management.property_rental_officer"/>
+
+    <menuitem id="menu_offplan_reg_dashboard"
+              name="Dashboard"
+              parent="menu_offplan_reg_root"
+              action="action_offplan_reg_dashboard"
+              sequence="5"/>
+
+    <menuitem id="menu_offplan_reg_registrations"
+              name="Registrations"
+              parent="menu_offplan_reg_root"
+              action="action_offplan_reg_registrations"
+              sequence="10"/>
+
+    <menuitem id="menu_offplan_reg_needs_review"
+              name="Needs Review"
+              parent="menu_offplan_reg_root"
+              action="action_offplan_reg_needs_review"
+              sequence="20"/>
+
+    <menuitem id="menu_offplan_reg_share_log"
+              name="Share Log"
+              parent="menu_offplan_reg_root"
+              action="action_offplan_reg_share_log"
+              sequence="30"/>
+
+    <menuitem id="menu_offplan_reg_rules"
+              name="Rules"
+              parent="menu_offplan_reg_root"
+              action="action_offplan_reg_rule"
+              sequence="90"
+              groups="sgc_offplan_rental_property_management.property_rental_manager"/>
+
+</odoo>

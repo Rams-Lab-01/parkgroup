@@ -6,8 +6,9 @@
         <field name="inherit_id" ref="account.view_move_form"/>
         <field name="arch" type="xml">
             <xpath expr="//group[@id='header_left_group']" position="inside">
+                <field name="manual_project_id" readonly="1" invisible="not manual_property_id"/>
                 <field name="manual_property_id" options="{'no_create': True}" groups="account.group_account_user"
-                       invisible="move_type not in ('out_invoice', 'out_refund')"/>
+                       invisible="move_type not in ('out_invoice', 'out_refund') or (not manual_link_ready and not manual_property_id)"/>
             </xpath>
         </field>
     </record>
@@ -18,8 +19,9 @@
         <field name="inherit_id" ref="account.view_account_payment_form"/>
         <field name="arch" type="xml">
             <xpath expr="//group[@name='group2']" position="inside">
+                <field name="manual_project_id" readonly="1" invisible="not manual_property_id"/>
                 <field name="manual_property_id" options="{'no_create': True}" groups="account.group_account_user"
-                       invisible="payment_type != 'inbound'"/>
+                       invisible="payment_type != 'inbound' or (not manual_link_ready and not manual_property_id)"/>
             </xpath>
         </field>
     </record>

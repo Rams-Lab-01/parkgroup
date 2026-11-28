@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- Payment Schedule Tree View -->
     <record id="payment_schedule_view_tree" model="ir.ui.view">
@@ -38,7 +38,7 @@
                             <field name="sequence"/>
                         </group>
                         <group>
-                            <field name="total_percentage" widget="percentage"/>
+                            <field name="total_percentage_ratio" widget="percentage"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>

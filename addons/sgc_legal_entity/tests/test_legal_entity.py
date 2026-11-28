@@ -46,15 +46,6 @@ class TestLegalEntity(AccountTestInvoicingCommon):
         move.action_post()
         self.assertEqual(move.state, 'posted')
 
-    def test_wrong_company_invoice_can_be_credited(self):
-        self.project.legal_company_id = False          # posted before the owner was known
-        self.line._generate_invoices(post=True)
-        wrong = self.line.invoice_id
-        self.project.legal_company_id = self.spv
-        refund = wrong._reverse_moves(cancel=True)
-        self.assertEqual(refund.state, 'posted')
-        self.assertEqual(wrong.payment_state, 'reversed')
-
     def test_project_without_owner_keeps_contract_company(self):
         self.project.legal_company_id = False
         self.line._generate_invoices(post=True)

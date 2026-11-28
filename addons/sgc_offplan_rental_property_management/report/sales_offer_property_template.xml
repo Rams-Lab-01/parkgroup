@@ -6,17 +6,16 @@
             <t t-set="company" t-value="o.company_id or env.company"/>
             <t t-set="fd" t-value="lambda d: d.strftime('%d %b %Y') if d else ' - '"/>
             <t t-set="mon" t-value="o.currency_id or o.company_id.currency_id"/>
-            <t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
-            <div class="o_pmg_doc article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
+            <div class="o_pmg_doc article o_pmg_theme_rera" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
                 <t t-set="report_ref" t-value="o.name or ' - '"/>
                 <t t-set="report_date" t-value="fd(datetime.date.today())"/>
-                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
                 <t t-set="report_title">Sales Offer</t>
+                <t t-set="report_title_ar">عرض بيع</t>
                 <t t-set="report_subtitle">Property Offer Sheet  -  United Arab Emirates</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
 
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">1</span>Property Information</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Property Information</span><span class="o_pmg_h-ar" dir="rtl">بيانات العقار</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr><td class="o_pmg_dl-label">Property Name</td><td class="o_pmg_dl-value" t-out="o.name or ' - '"/></tr>
@@ -35,7 +34,7 @@
                 </div>
 
                 <div class="o_pmg_section" t-if="o.description">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">2</span>Description</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Description</span><span class="o_pmg_h-ar" dir="rtl">الوصف</span></div>
                     <div class="o_pmg_section-body">
                         <div t-out="o.description"/>
                     </div>
@@ -45,7 +44,7 @@
                 <t t-set="prop_plan_total" t-value="0"/>
                 <t t-set="prop_basis" t-value="o.sale_price or 0.0"/>
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">3</span>Payment Plan Schedule</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Payment Plan Schedule</span><span class="o_pmg_h-ar" dir="rtl">جدول خطة السداد</span></div>
                     <div class="o_pmg_section-body" style="padding: 0; overflow: hidden;">
                         <t t-if="prop_plan">
                             <p class="o_pmg_clause" style="margin: 12px 12px 8px;">
@@ -123,7 +122,7 @@
 
                 <t t-set="offer_fp" t-value="o._report_floor_plan_data()"/>
                 <div class="o_pmg_section" t-if="offer_fp.get('has')">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">4</span>Floor Plan</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Floor Plan</span><span class="o_pmg_h-ar" dir="rtl">المخطط الطابقي</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr><td class="o_pmg_dl-label">Property</td><td class="o_pmg_dl-value" t-out="o.name or ' - '"/></tr>

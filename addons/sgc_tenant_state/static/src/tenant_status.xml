@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="sgc_tenant_state.TenantStatus">
+        <div t-if="info.data and info.data.level" class="o_sgc_tenant_status d-flex align-items-center px-2">
+            <a t-if="info.data.billing_url" t-att-href="info.data.billing_url" target="_blank" rel="noopener"
+               t-att-class="'badge rounded-pill text-bg-' + info.data.level" t-att-title="info.data.message">
+                <t t-esc="info.data.label"/>
+            </a>
+            <span t-else="" t-att-class="'badge rounded-pill text-bg-' + info.data.level" t-att-title="info.data.message">
+                <t t-esc="info.data.label"/>
+            </span>
+        </div>
+    </t>
+</templates>

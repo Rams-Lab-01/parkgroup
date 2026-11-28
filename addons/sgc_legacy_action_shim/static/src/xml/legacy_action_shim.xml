@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="sgc_legacy_action_shim.LegacyActionRedirect">
+        <div class="o_legacy_action_redirect d-flex align-items-center justify-content-center p-4 text-muted">
+            <span>This report is no longer available. Redirecting…</span>
+        </div>
+    </t>
+</templates>

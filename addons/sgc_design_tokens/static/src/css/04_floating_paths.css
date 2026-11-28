@@ -1,0 +1,115 @@
+/* ==========================================================================
+   SGC Floating Paths Background — Animated SVG paths
+   Gold (#C8A24A) on Dark Navy (#0E1B2D) — Premium finish
+   Adapted from React/Framer Motion → Pure CSS @keyframes
+   ========================================================================== */
+
+/* Container: fixed, full viewport, behind all content */
+#sgc-floating-paths {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  /* Negative z-index puts this in the "behind non-positioned content"
+     stacking category. z-index:0 would instead paint it ABOVE ordinary
+     static in-flow content (cards, text, images), since positioned
+     z-index:0/auto elements paint after non-positioned in-flow content -
+     that was the cause of the background overlapping page content. */
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+#sgc-floating-paths svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ─── Path animations ─── */
+
+/* Animate stroke drawing (pathLength effect) */
+@keyframes sgc-path-draw {
+  0%   { stroke-dashoffset: 340; }
+  100% { stroke-dashoffset: -1000; }
+}
+
+/* Opacity pulsing: 0.15 → 0.45 → 0.15.
+   Animates stroke-opacity, NOT opacity: animating `opacity` on 36 overlapping,
+   viewport-sized SVG paths makes the browser paint each path into its own
+   off-screen surface, which flickers (lines blink in/out) on large/maximised
+   windows. stroke-opacity multiplies the stroke colour alpha identically for
+   an unfilled path (same look) but is painted directly. Measured on the live
+   site at 1920x1080: 95 -> 6 big frame jumps, 12 -> 1 blink. */
+@keyframes sgc-path-opacity {
+  0%   { stroke-opacity: 0.15; }
+  50%  { stroke-opacity: 0.45; }
+  100% { stroke-opacity: 0.15; }
+}
+
+/* Base path style */
+#sgc-floating-paths path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* The view still carries a per-path opacity="0.1..1.0" attribute (legacy).
+     A non-1 group opacity forces an off-screen surface per path (blink on big
+     windows); the shade it encoded lives in the stroke rgba alpha already, so
+     neutralise it here instead of editing 36 attributes. */
+  opacity: 1;
+  /* Each path gets its own animation duration/delay via inline style from JS */
+  animation:
+    sgc-path-draw var(--sgc-path-duration, 25s) var(--sgc-path-delay, 0s) linear infinite,
+    sgc-path-opacity var(--sgc-path-duration, 25s) var(--sgc-path-delay, 0s) ease-in-out infinite;
+  stroke-dasharray: 500 1500;
+}
+
+/* ==========================================================================
+   Streak geometry (all tenants) - design strength, do NOT dim.
+   Paths carry pathLength="1000" so dash units are path-relative. A 340 dash
+   (~1/3 of the path, matching the original look) with a 2000 gap never
+   repeats inside the path; keyframe offset 340 -> -1000 starts and ends fully
+   off-path, so the loop is seamless with no dead time or pop-in.
+   The layer must stay at full opacity: the paths already pulse 0.15-0.45
+   themselves, and capping the layer on top made the effect read as removed.
+   ========================================================================== */
+#sgc-floating-paths path { stroke-dasharray: 340 2000; }
+
+/* ==========================================================================
+   Page bands must not hide the fixed lines.
+   Sections/footer paint an opaque navy/slate (inline `background:#0E1B2D` /
+   `#0F172A`, or the footer's .o_cc colour combination) which covers the
+   z-index:-1 layer, so the lines only showed inside the hero.
+   Only background-COLOR is cleared: hero gradients (rgba scrims) and photos are
+   untouched. Light content surfaces (cards, forms, KYC portal) are deliberately
+   NOT listed - their text is dark and would become unreadable on navy.
+   ========================================================================== */
+#wrapwrap section[style*="#0E1B2D" i],
+#wrapwrap section[style*="#0F172A" i],
+#wrapwrap footer#bottom,
+#wrapwrap .o_footer_copyright {
+  background-color: transparent !important;
+}
+
+/* ==========================================================================
+   KYC portal (/contact/kyc): same "navy page, white cards" treatment as
+   /offplan/properties so the lines show around the cards. The portal's own
+   inline <style> (kyc_management, shared module) sets a light wrapper and
+   black text; override it here only. Cards/inputs stay white (dark text).
+   ========================================================================== */
+#wrapwrap .o_website_kyc_portal { background: transparent !important; color: #F6F2EA; }
+#wrapwrap .o_website_kyc_portal .kyc-hero { background: transparent !important; border-bottom: 1px solid rgba(246, 242, 234, .15) !important; }
+#wrapwrap .o_website_kyc_portal .kyc-hero h1,
+#wrapwrap .o_website_kyc_portal .kyc-hero p { color: #F6F2EA !important; }
+#wrapwrap .o_website_kyc_portal .kyc-stepper::before { background: rgba(246, 242, 234, .25); }
+#wrapwrap .o_website_kyc_portal .kyc-step .lbl { color: rgba(246, 242, 234, .78); }
+#wrapwrap .o_website_kyc_portal .kyc-step.active .lbl,
+#wrapwrap .o_website_kyc_portal .kyc-step.done .lbl { color: #C8A24A; }
+#wrapwrap .o_website_kyc_portal .kyc-step.active .num,
+#wrapwrap .o_website_kyc_portal .kyc-step.done .num { background: #C8A24A; color: #0E1B2D; border-color: #C8A24A; }
+#wrapwrap .o_website_kyc_portal .step-indicator { color: rgba(246, 242, 234, .78); }
+#wrapwrap .o_website_kyc_portal .btn-next,
+#wrapwrap .o_website_kyc_portal .btn-submit { background: #C8A24A; color: #0E1B2D; }
+#wrapwrap .o_website_kyc_portal .btn-next:hover,
+#wrapwrap .o_website_kyc_portal .btn-submit:hover { background: #D8B65E; }

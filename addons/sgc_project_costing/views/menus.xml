@@ -11,11 +11,25 @@
               web_icon="sgc_project_costing,static/description/icon.png"
               groups="sgc_project_costing.group_project_cost_user"/>
 
+    <menuitem id="menu_project_cost_budget"
+              name="Budget by Category"
+              parent="menu_project_costing_root"
+              action="action_project_cost_budget"
+              sequence="5"
+              groups="sgc_project_costing.group_project_cost_user"/>
+
     <menuitem id="menu_project_cost_milestones"
               name="Cost Milestones"
               parent="menu_project_costing_root"
               action="action_project_cost_milestone"
               sequence="10"
+              groups="sgc_project_costing.group_project_cost_user"/>
+
+    <menuitem id="menu_project_cost_category"
+              name="Cost Categories"
+              parent="menu_project_costing_root"
+              action="action_project_cost_category"
+              sequence="15"
               groups="sgc_project_costing.group_project_cost_user"/>
 
     <menuitem id="menu_project_cost_report"

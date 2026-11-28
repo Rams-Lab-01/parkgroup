@@ -22,6 +22,5 @@ class ResPartner(models.Model):
     sgc_goaml_id = fields.Char(string='goAML ID')
     sgc_emirates_id = fields.Char(string='Emirates ID')
     sgc_passport_no = fields.Char(string='Passport No.')
-    sgc_nationality_id = fields.Many2one('res.country', string='Nationality')
     sgc_broker_application_id = fields.Many2one('sgc.broker.application', string='Broker Application',
                                                 readonly=True, copy=False)

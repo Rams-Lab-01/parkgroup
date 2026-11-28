@@ -1,9 +1,10 @@
 {
     "name": "SGC Unit Link",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.1",
     "category": "Accounting/Property Management",
-    "summary": "Connect invoices and payments to a unit by hand: a manual unit on each "
-               "record that wins over the derived one, and a Link to Unit wizard.",
+    "summary": "Connect invoices and payments to a unit by hand - only when unit "
+               "detection failed (no contract/tenancy or invoice attribution). The "
+               "link is always the Project + Unit pair.",
     "author": "SGC TECH AI",
     "license": "OPL-1",
     "depends": [

@@ -4,6 +4,9 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 from odoo.addons.sgc_offplan_rental_property_management.services import sgc_audit_internal_service
+from odoo.addons.sgc_offplan_rental_property_management.models.core.payment_schedule import (
+    _apply_booking_day_milestones,
+)
 
 
 class PropertyVendor(models.Model):
@@ -19,9 +22,6 @@ class PropertyVendor(models.Model):
     customer_id = fields.Many2one('res.partner', string='Customer')
     broker_id = fields.Many2one('res.partner', string='Broker',
                                 domain=[('user_type', '=', 'broker')])
-    salesperson_id = fields.Many2one(
-        'res.users', string='Salesperson', default=lambda self: self.env.user, copy=False, index=True,
-        help='Credited with the sale in the dashboard ranking. Empty = the user who created the record.')
     sale_price = fields.Monetary(string='Sale Price', currency_field='currency_id')
     currency_id = fields.Many2one(
         'res.currency', string='Currency',
@@ -319,9 +319,12 @@ class PropertyVendor(models.Model):
         schedule = self.payment_schedule_id or (
             contract.payment_schedule_id if contract else False)
         basis = self.sale_price or (contract.sale_price or 0.0)
+        anchor = self.contract_date or self.date or fields.Date.today()
         if contract and contract.installment_ids and not self.payment_schedule_id:
-            return contract._report_payment_plan_lines()
+            rows = contract._report_payment_plan_lines()
+            return _apply_booking_day_milestones(
+                rows, contract.contract_date or anchor)
         if not schedule or not basis:
             return []
-        anchor = self.contract_date or self.date or fields.Date.today()
-        return schedule._project_report_rows(basis, anchor)
+        rows = schedule._project_report_rows(basis, anchor)
+        return _apply_booking_day_milestones(rows, anchor)

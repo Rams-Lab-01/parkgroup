@@ -16,21 +16,27 @@
                 <field name="buyer_id"/>
                 <field name="sale_price" widget="monetary" options="{'currency_field': 'currency_id'}" sum="Total"/>
                 <field name="balance_due" widget="monetary" options="{'currency_field': 'currency_id'}" sum="Total" optional="show"/>
-                <field name="collection_pct" optional="show"/>
+                <field name="collection_pct_ratio" widget="percentage" optional="show"/>
+                <field name="plan_overdue_amount" widget="monetary" options="{'currency_field': 'currency_id'}" sum="Plan Overdue" optional="show"/>
+                <field name="last_payment_date" optional="show"/>
                 <field name="last_activity_date" optional="show"/>
+                <field name="booking_amount" widget="monetary" options="{'currency_field': 'currency_id'}" optional="hide"/>
+                <field name="total_paid" widget="monetary" options="{'currency_field': 'currency_id'}" sum="Total Paid" optional="hide"/>
+                <field name="company_id" optional="hide" groups="base.group_multi_company"/>
                 <field name="currency_id" column_invisible="1"/>
                 <field name="contract_date"/>
                 <field name="state"
                        widget="badge"
-                       decoration-info="state == 'draft'"
-                       decoration-success="state in ('signed', 'completed')"
-                       decoration-danger="state == 'cancelled'"/>
+                       decoration-info="state in ('draft', 'eoi')"
+                       decoration-success="state in ('spa_signed', 'certificate_issued', 'in_progress', 'handover')"
+                       decoration-warning="state in ('booked', 'confirmed', 'spa_issued')"
+                       decoration-danger="state in ('cancelled', 'refunded')"/>
                 <field name="overall_payment_state"
                        widget="badge"
-                       decoration-success="overall_payment_state == 'paid'"
-                       decoration-warning="overall_payment_state == 'partial'"
-                       decoration-danger="overall_payment_state == 'not_paid'"
-                       decoration-muted="overall_payment_state == 'no_invoices'"/>
+                       decoration-success="overall_payment_state in ('settled', 'advance')"
+                       decoration-info="overall_payment_state == 'on_track'"
+                       decoration-danger="overall_payment_state == 'behind'"
+                       decoration-muted="overall_payment_state == 'no_plan'"/>
             </list>
         </field>
     </record>
@@ -44,29 +50,24 @@
         <field name="arch" type="xml">
             <form string="Sale Contract">
                 <header>
-                    <button name="action_sign"
-                            string="Sign Contract"
+                    <button name="action_draft"
+                            string="Set to Draft"
                             type="object"
-                            class="btn-primary"
-                            invisible="state != 'draft'"/>
-                    <button name="action_complete"
-                            string="Mark Complete"
-                            type="object"
-                            invisible="state != 'signed'"/>
-                    <button name="action_cancel"
+                            invisible="state not in ('eoi', 'booked', 'confirmed', 'spa_issued', 'spa_signed', 'certificate_issued', 'in_progress', 'handover', 'cancelled')"/>
+                    <button name="action_cancel_reason"
                             string="Cancel"
                             type="object"
-                            class="btn-danger"
-                            invisible="state in ('completed', 'cancelled')"/>
+                            class="btn-secondary"
+                            invisible="state in ('cancelled', 'refunded')"/>
                     <field name="state"
                            widget="statusbar"
-                           statusbar_visible="draft,signed,completed"/>
+                           statusbar_visible="draft,cancelled"/>
                     <field name="overall_payment_state"
                            widget="badge"
-                           decoration-success="overall_payment_state == 'paid'"
-                           decoration-warning="overall_payment_state == 'partial'"
-                           decoration-danger="overall_payment_state == 'not_paid'"
-                           decoration-muted="overall_payment_state == 'no_invoices'"/>
+                           decoration-success="overall_payment_state in ('settled', 'advance')"
+                           decoration-info="overall_payment_state == 'on_track'"
+                           decoration-danger="overall_payment_state == 'behind'"
+                           decoration-muted="overall_payment_state == 'no_plan'"/>
                 </header>
                 <sheet>
                     <!-- Smart buttons -->
@@ -84,6 +85,13 @@
                                 invisible="not invoice_count">
                             <field name="invoice_count" widget="statinfo" string="Invoices"/>
                         </button>
+                        <button name="action_view_payments"
+                                type="object"
+                                class="oe_stat_button"
+                                icon="fa-credit-card"
+                                invisible="not payment_count">
+                            <field name="payment_count" widget="statinfo" string="Payments"/>
+                        </button>
                         <button name="action_view_commission_bills"
                                 type="object"
                                 class="oe_stat_button"
@@ -91,6 +99,23 @@
                                 invisible="not commission_bill_count">
                             <field name="commission_bill_count" widget="statinfo" string="Commission Bills"/>
                         </button>
+                    </div>
+
+                    <!-- Live overdue banner: renders only when installments are
+                         past due, so it never shows an empty/zero strip. -->
+                    <div class="alert alert-danger d-flex align-items-center gap-2"
+                         role="alert"
+                         invisible="plan_overdue_count == 0">
+                        <i class="fa fa-exclamation-triangle" aria-hidden="true"/>
+                        <span>
+                            <strong>
+                                <field name="plan_overdue_count" class="oe_inline" readonly="1"/>
+                                installment(s) overdue
+                            </strong>
+                            <span class="ms-2">
+                                <field name="plan_overdue_amount" class="oe_inline" readonly="1"/>
+                            </span>
+                        </span>
                     </div>
 
                     <!-- Cancelled ribbon -->
@@ -254,7 +279,7 @@
                                             invisible="bill_id or state != 'approved'"
                                             class="btn-sm btn-primary"/>
                                     <button name="action_view_bill"
-                                            string="View Bill"
+                                            string="View Invoice"
                                             type="object"
                                             icon="fa-search"
                                             invisible="not bill_id"
@@ -278,6 +303,7 @@
                         </page>
                         <page string="Notes" name="notes">
                             <field name="notes" placeholder="Internal notes about this contract…"/>
+                            <field name="cancel_reason" readonly="1" invisible="not cancel_reason"/>
                         </page>
                     </notebook>
                 </sheet>
@@ -348,6 +374,24 @@
     </record>
 
     <!-- ======================================================
+         SALE CONTRACT — Pivot View
+    ====================================================== -->
+    <record id="sale_contract_pivot_view" model="ir.ui.view">
+        <field name="name">sale.contract.pivot</field>
+        <field name="model">sale.contract</field>
+        <field name="arch" type="xml">
+            <pivot string="Sale Contracts" sample="1">
+                <field name="property_id" type="row"/>
+                <field name="company_id" type="row"/>
+                <field name="state" type="col"/>
+                <field name="sale_price" type="measure"/>
+                <field name="booking_amount" type="measure"/>
+                <field name="total_paid" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <!-- ======================================================
          SALE CONTRACT — Search View
     ====================================================== -->
     <record id="sale_contract_search_view" model="ir.ui.view">
@@ -356,17 +400,20 @@
         <field name="arch" type="xml">
             <search string="Sale Contracts">
                 <field name="name" string="Reference"/>
-                <field name="property_id"/>
+                <field name="property_id"
+                       string="Unit"
+                       filter_domain="['|', '|', ('property_id.unit_number', 'ilike', self), ('property_id.name', 'ilike', self), ('property_id.property_code', 'ilike', self)]"/>
                 <field name="buyer_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
                 <filter name="filter_draft"
                         string="Draft"
                         domain="[('state', '=', 'draft')]"/>
                 <filter name="filter_signed"
-                        string="Signed"
-                        domain="[('state', '=', 'signed')]"/>
+                        string="SPA Signed"
+                        domain="[('state', '=', 'spa_signed')]"/>
                 <filter name="filter_completed"
-                        string="Completed"
-                        domain="[('state', '=', 'completed')]"/>
+                        string="Sold (Certificate / Handover)"
+                        domain="[('state', 'in', ('certificate_issued', 'in_progress', 'handover'))]"/>
                 <filter name="filter_cancelled"
                         string="Cancelled"
                         domain="[('state', '=', 'cancelled')]"/>
@@ -374,8 +421,15 @@
                         string="Status"
                         context="{'group_by': 'state'}"/>
                 <filter name="group_by_property"
-                        string="Property"
+                        string="Unit"
                         context="{'group_by': 'property_id'}"/>
+                <filter name="group_by_buyer"
+                        string="Buyer"
+                        context="{'group_by': 'buyer_id'}"/>
+                <filter name="group_by_company"
+                        string="Company"
+                        context="{'group_by': 'company_id'}"
+                        groups="base.group_multi_company"/>
             </search>
         </field>
     </record>
@@ -386,7 +440,7 @@
     <record id="action_sale_contract" model="ir.actions.act_window">
         <field name="name">Sale Contracts</field>
         <field name="res_model">sale.contract</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,pivot,form</field>
         <field name="search_view_id" ref="sale_contract_search_view"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
@@ -402,3 +456,4 @@
     </record>
 
 </odoo>
+

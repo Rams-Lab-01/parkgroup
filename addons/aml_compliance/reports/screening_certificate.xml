@@ -6,8 +6,9 @@
     Report : aml_compliance.report_screening_certificate
     Purpose: UAE DNFBP compliance certificate — goAML / MLRO audit / FATF Rec.6
     Author : SGC TECH AI
-    Depends: kyc_management (partner KYC fields). Styling is self-contained
-             below (no external CSS module required).
+    Depends: kyc_management (partner KYC fields) and
+             kyc_management.kyc_report_styles for shared styling (see
+             kyc_management/reports/kyc_report_common.xml).
 -->
 <odoo>
     <data>
@@ -24,6 +25,7 @@
             <field name="print_report_name">'Screening_Certificate_%s' % (object.name or object.id)</field>
             <field name="binding_model_id" ref="model_aml_screening_result"/>
             <field name="binding_type">report</field>
+            <field name="paperformat_id" ref="base.paperformat_euro"/>
         </record>
 
         <!-- ============================================================ -->
@@ -33,46 +35,17 @@
             <t t-call="web.html_container">
                 <t t-foreach="docs" t-as="o">
                     <t t-call="web.external_layout">
-                        <style>
-                            .document-title {
-                                text-align: center;
-                                background: linear-gradient(135deg, #10243B 0%, #1B3A5C 100%);
-                                color: #ffffff;
-                                padding: 14pt 10pt;
-                                border-radius: 4pt;
-                                margin-bottom: 10pt;
-                                -webkit-print-color-adjust: exact;
-                                print-color-adjust: exact;
-                            }
-                            hr.sgc-divider, hr.gold-divider {
-                                border: none;
-                                border-top: 2px solid #C8A24A;
-                                margin: 10pt 0;
-                            }
-                            .signature-block {
-                                border-top: 2px solid #10243B;
-                                padding-top: 8pt;
-                                margin-top: 10pt;
-                                text-align: center;
-                            }
-                            .note-box {
-                                border-left: 5px solid #C8A24A;
-                                background-color: #FAF7EE;
-                                padding: 8pt 12pt;
-                                margin: 8pt 0;
-                                font-size: 8.5pt;
-                            }
-                        </style>
-                        <div class="page">
+                        <t t-call="kyc_management.kyc_report_styles"/>
+                        <div class="page kyc_doc">
 
                             <!-- =========================================== -->
                             <!-- CERTIFICATE TITLE BAND                       -->
                             <!-- =========================================== -->
-                            <div class="document-title text-center">
-                                <div style="font-size:15pt; font-weight:800; letter-spacing:1.2pt;">
+                            <div class="kyc_title-band">
+                                <div class="kyc_title-main">
                                     SANCTIONS SCREENING CERTIFICATE
                                 </div>
-                                <div style="font-size:8pt; font-weight:400; margin-top:4pt; opacity:0.88;">
+                                <div class="kyc_title-sub">
                                     Issued pursuant to UAE Federal Decree-Law No. 20 of 2018 on
                                     Anti-Money Laundering and Combating the Financing of Terrorism
                                 </div>
@@ -95,13 +68,13 @@
                                 </div>
                             </div>
 
-                            <hr class="sgc-divider"/>
+                            <hr class="kyc_divider"/>
 
                             <!-- =========================================== -->
                             <!-- SECTION 1 — SCREENED SUBJECT                -->
                             <!-- =========================================== -->
-                            <h3>Section 1 &#8212; Screened Subject</h3>
-                            <table class="table table-sm table-bordered">
+                            <div class="kyc_section-title">Section 1 &#8212; Screened Subject</div>
+                            <table class="kyc_table">
                                 <tbody>
                                     <!-- Row: Full Name | Customer Type -->
                                     <tr>
@@ -112,10 +85,10 @@
                                         <td style="width:20%;"><strong>Customer Type</strong></td>
                                         <td style="width:20%;">
                                             <t t-if="o.partner_id.is_company">
-                                                <span class="badge badge-info">Company / Legal Entity</span>
+                                                <span class="kyc_badge kyc_badge-info">Company / Legal Entity</span>
                                             </t>
                                             <t t-else="">
-                                                <span class="badge badge-info">Individual</span>
+                                                <span class="kyc_badge kyc_badge-info">Individual</span>
                                             </t>
                                         </td>
                                     </tr>
@@ -182,8 +155,8 @@
                             <!-- =========================================== -->
                             <!-- SECTION 2 — SCREENING DETAILS               -->
                             <!-- =========================================== -->
-                            <h3>Section 2 &#8212; Screening Details</h3>
-                            <table class="table table-sm table-bordered">
+                            <div class="kyc_section-title">Section 2 &#8212; Screening Details</div>
+                            <table class="kyc_table">
                                 <tbody>
                                     <tr>
                                         <td style="width:25%;"><strong>Screening Reference</strong></td>
@@ -235,29 +208,23 @@
                                 </tbody>
                             </table>
 
-                            <!-- Lists screened (badge grid, no table to avoid table CSS) -->
+                            <!-- Lists screened: stacked lines (not a row/col grid - the
+                                 Bootstrap grid doesn't reliably wrap multi-item rows under
+                                 wkhtmltopdf's print engine; a full-width stack is simpler,
+                                 reads better, and uses the page width just as well). -->
                             <p style="margin-top:6pt; margin-bottom:4pt;">
                                 <strong>Sanctions Lists Screened Against:</strong>
                             </p>
-                            <div class="row" style="font-size:9pt; margin-bottom:4pt;">
-                                <div class="col-6" style="padding:3pt 8pt;">
-                                    <span class="badge badge-primary">UN</span>&#160;
-                                    UN Security Council Consolidated List
-                                </div>
-                                <div class="col-6" style="padding:3pt 8pt;">
-                                    <span class="badge badge-danger">UAE</span>&#160;
-                                    UAE Local Terrorist List (National Committee)
-                                </div>
-                                <div class="col-6" style="padding:3pt 8pt;">
-                                    <span class="badge badge-warning">OFAC</span>&#160;
-                                    OFAC SDN / Consolidated List (US Treasury)
-                                </div>
-                                <div class="col-6" style="padding:3pt 8pt;">
-                                    <span class="badge badge-info">EU</span>&#160;
-                                    EU Financial Sanctions List
-                                </div>
-                                <div class="col-12" style="padding:3pt 8pt;">
-                                    <span class="badge badge-success">OpenSanctions</span>&#160;
+                            <div style="font-size:9pt; margin-bottom:4pt; line-height:2;">
+                                <div><span class="kyc_badge kyc_badge-info">UN</span>&#160;
+                                    UN Security Council Consolidated List</div>
+                                <div><span class="kyc_badge kyc_badge-fail">UAE</span>&#160;
+                                    UAE Local Terrorist List (National Committee)</div>
+                                <div><span class="kyc_badge kyc_badge-warn">OFAC</span>&#160;
+                                    OFAC SDN / Consolidated List (US Treasury)</div>
+                                <div><span class="kyc_badge kyc_badge-info">EU</span>&#160;
+                                    EU Financial Sanctions List</div>
+                                <div><span class="kyc_badge kyc_badge-ok">OpenSanctions</span>&#160;
                                     OpenSanctions Global Database (100+ sources) &#8212;
                                     <em class="text-muted xsmall">
                                         Via OpenSanctions API &#8212;
@@ -266,36 +233,26 @@
                                 </div>
                             </div>
 
-                            <hr class="gold-divider"/>
+                            <hr class="kyc_divider"/>
 
                             <!-- =========================================== -->
                             <!-- SECTION 3 — SCREENING RESULT (primary block)-->
                             <!-- =========================================== -->
-                            <h3>Section 3 &#8212; Screening Result</h3>
+                            <div class="kyc_section-title">Section 3 &#8212; Screening Result</div>
 
                             <!-- ——— CLEARED / FALSE POSITIVE ——— -->
                             <t t-if="o.state in ('cleared', 'false_positive')">
-                                <div class="no-break" style="
-                                        background-color: #1a7a3c;
-                                        color: #ffffff;
-                                        border-radius: 4pt;
-                                        padding: 12pt 18pt;
-                                        margin: 6pt 0 10pt 0;
-                                        border-left: 7px solid #0d5c2c;
-                                        -webkit-print-color-adjust: exact;
-                                        print-color-adjust: exact;">
-                                    <div style="font-size:15pt; font-weight:800; letter-spacing:0.6pt;">
+                                <div class="kyc_verdict kyc_verdict-ok no-break">
+                                    <div class="kyc_verdict-head">
                                         &#10003;&#160; NO MATCH FOUND &#8212; CLEARED
                                     </div>
-                                    <div style="font-size:9pt; margin-top:7pt; font-weight:400; line-height:1.5;">
+                                    <div class="kyc_verdict-body">
                                         The above-named subject was screened against all applicable
                                         international and UAE sanctions lists. No sanctioned entity
                                         matching the subject was identified.
                                     </div>
                                     <t t-if="o.state == 'false_positive'">
-                                        <div style="font-size:8pt; margin-top:6pt; font-style:italic;
-                                                    border-top:1px solid rgba(255,255,255,0.4);
-                                                    padding-top:5pt; opacity:0.92;">
+                                        <div class="kyc_verdict-note">
                                             &#9432;&#160; An initial potential match was reviewed and
                                             formally determined to be a <strong>false positive</strong>
                                             by the compliance officer. See Section 4 for review details
@@ -307,19 +264,11 @@
 
                             <!-- ——— CONFIRMED MATCH ——— -->
                             <t t-if="o.state == 'match'">
-                                <div class="no-break" style="
-                                        background-color: #8b0000;
-                                        color: #ffffff;
-                                        border-radius: 4pt;
-                                        padding: 12pt 18pt;
-                                        margin: 6pt 0 10pt 0;
-                                        border-left: 7px solid #5c0000;
-                                        -webkit-print-color-adjust: exact;
-                                        print-color-adjust: exact;">
-                                    <div style="font-size:15pt; font-weight:800; letter-spacing:0.6pt;">
+                                <div class="kyc_verdict kyc_verdict-danger no-break">
+                                    <div class="kyc_verdict-head">
                                         &#9888;&#160; CONFIRMED MATCH DETECTED
                                     </div>
-                                    <div style="font-size:9pt; margin-top:7pt; font-weight:400; line-height:1.5;">
+                                    <div class="kyc_verdict-body">
                                         A confirmed match against an international or UAE sanctions
                                         list entry has been identified for the above-named subject.
                                         This record must be escalated to the MLRO
@@ -329,7 +278,7 @@
                                 </div>
 
                                 <!-- Match details table -->
-                                <table class="table table-sm table-bordered no-break"
+                                <table class="kyc_table no-break"
                                        style="margin-top:6pt;">
                                     <thead>
                                         <tr>
@@ -406,19 +355,11 @@
 
                             <!-- ——— PENDING REVIEW ——— -->
                             <t t-if="o.state == 'pending'">
-                                <div class="no-break" style="
-                                        background-color: #996600;
-                                        color: #ffffff;
-                                        border-radius: 4pt;
-                                        padding: 12pt 18pt;
-                                        margin: 6pt 0 10pt 0;
-                                        border-left: 7px solid #664400;
-                                        -webkit-print-color-adjust: exact;
-                                        print-color-adjust: exact;">
-                                    <div style="font-size:15pt; font-weight:800; letter-spacing:0.6pt;">
-                                        &#8987;&#160; PENDING REVIEW
+                                <div class="kyc_verdict kyc_verdict-warning no-break">
+                                    <div class="kyc_verdict-head">
+                                        &#9888;&#160; PENDING REVIEW
                                     </div>
-                                    <div style="font-size:9pt; margin-top:7pt; font-weight:400; line-height:1.5;">
+                                    <div class="kyc_verdict-body">
                                         This screening result is currently under review by the
                                         compliance team. A final determination has not yet been
                                         recorded. This certificate is issued as an interim record
@@ -431,48 +372,50 @@
                             <!-- =========================================== -->
                             <!-- SECTION 4 — REVIEW AND SIGN-OFF             -->
                             <!-- =========================================== -->
-                            <h3>Section 4 &#8212; Review &amp; Sign-Off</h3>
-                            <table class="table table-sm table-bordered">
-                                <tbody>
-                                    <tr>
-                                        <td style="width:25%;"><strong>Reviewed By</strong></td>
-                                        <td style="width:35%;">
-                                            <t t-if="o.reviewed_by_id">
-                                                <span t-field="o.reviewed_by_id"/>
-                                            </t>
-                                            <t t-else="">
-                                                <em class="text-muted">Pending assignment</em>
-                                            </t>
-                                        </td>
-                                        <td style="width:20%;"><strong>Review Date</strong></td>
-                                        <td style="width:20%;">
-                                            <t t-if="o.review_date">
-                                                <span t-field="o.review_date"
-                                                      t-options='{"widget": "datetime"}'/>
-                                            </t>
-                                            <t t-else="">
-                                                <em class="text-muted">Pending</em>
-                                            </t>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>Review Notes</strong></td>
-                                        <td colspan="3">
-                                            <t t-if="o.review_notes">
-                                                <span t-field="o.review_notes"/>
-                                            </t>
-                                            <t t-else="">
-                                                <em class="text-muted">No notes recorded.</em>
-                                            </t>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                            <div class="kyc_keep">
+                                <div class="kyc_section-title">Section 4 &#8212; Review &amp; Sign-Off</div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td style="width:25%;"><strong>Reviewed By</strong></td>
+                                            <td style="width:35%;">
+                                                <t t-if="o.reviewed_by_id">
+                                                    <span t-field="o.reviewed_by_id"/>
+                                                </t>
+                                                <t t-else="">
+                                                    <em class="text-muted">Pending assignment</em>
+                                                </t>
+                                            </td>
+                                            <td style="width:20%;"><strong>Review Date</strong></td>
+                                            <td style="width:20%;">
+                                                <t t-if="o.review_date">
+                                                    <span t-field="o.review_date"
+                                                          t-options='{"widget": "datetime"}'/>
+                                                </t>
+                                                <t t-else="">
+                                                    <em class="text-muted">Pending</em>
+                                                </t>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Review Notes</strong></td>
+                                            <td colspan="3">
+                                                <t t-if="o.review_notes">
+                                                    <span t-field="o.review_notes"/>
+                                                </t>
+                                                <t t-else="">
+                                                    <em class="text-muted">No notes recorded.</em>
+                                                </t>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
 
-                            <!-- Signature blocks — Bootstrap grid + global .signature-block class -->
+                            <!-- Signature blocks — Bootstrap grid + global .kyc_signature-block class -->
                             <div class="row no-break" style="margin-top:18pt;">
                                 <div class="col-5">
-                                    <div class="signature-block">
+                                    <div class="kyc_signature-block">
                                         <strong>Compliance Officer</strong><br/>
                                         <span class="xsmall">Name, Signature &amp; Date</span>
                                     </div>
@@ -481,7 +424,7 @@
                                     <!-- spacer -->
                                 </div>
                                 <div class="col-5">
-                                    <div class="signature-block">
+                                    <div class="kyc_signature-block">
                                         <strong>MLRO</strong><br/>
                                         <span class="xsmall">Money Laundering Reporting Officer</span><br/>
                                         <span class="xsmall">Name, Signature &amp; Date</span>
@@ -492,7 +435,7 @@
                             <!-- =========================================== -->
                             <!-- SECTION 5 — REGULATORY REFERENCE BOX        -->
                             <!-- =========================================== -->
-                            <div class="note-box no-break" style="margin-top:16pt;">
+                            <div class="kyc_note-box no-break" style="margin-top:16pt;">
                                 <strong style="font-size:8.5pt;">
                                     Regulatory Compliance Reference
                                 </strong>

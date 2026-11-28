@@ -1,7 +1,6 @@
 """PGRE Sync applier: account.move paths."""
 
 import logging
-from datetime import timedelta
 
 from odoo import fields
 
@@ -31,7 +30,7 @@ class MoveMixin:
     """
 
     # -- entry point -------------------------------------------------------
-    def apply_move(self, record, binding, deleted_id=0):
+    def apply_move(self, record, binding):
         tag = self.company_tag(record.get('company_id'))
         vals = self.move_header_vals(record, tag)
         source_state = record.get('state') or 'draft'
@@ -48,20 +47,14 @@ class MoveMixin:
                 return self.skip_covered_move(
                     record, 'already loaded by the migration as account.move %s '
                     '(%s)' % (twin.id, twin.name))
-            billed = self.find_locally_billed(record, vals)
-            if billed:
-                raise DependencyMissing(
-                    'Already billed locally: instalment invoice %s (%s) has the same customer, '
-                    'unit and amount; decide which one stands'
-                    % (billed.name, billed.invoice_origin or billed.id),
-                    model='account.move', pgre_id=record.get('id'))
-            if deleted_id:
-                # Someone deleted the mirror and nothing else books it: rebuilding
-                # would override that decision, so ask.
-                raise DependencyMissing(
-                    'Its local copy (account.move %s) was deleted and nothing else books it; '
-                    'set the binding VPS id to 0 to rebuild it' % deleted_id,
-                    model='account.move', pgre_id=record.get('id'))
+            if vals['move_type'] != 'entry':
+                twin = self.find_installment_twin(
+                    record.get('ref'), vals['company_id'], (vals['move_type'],),
+                    vals.get('partner_id'), record.get('amount_total'))
+                if twin:
+                    return self.skip_covered_move(
+                        record, 'already booked locally as account.move %s (%s), same '
+                        'partner, amount and reference' % (twin.id, twin.name))
             self.create_move(record, vals, tag, source_state)
             return 'created'
         return self.update_move(record, binding, vals, source_state)
@@ -76,37 +69,6 @@ class MoveMixin:
                   % (record.get('id'), record.get('name'), why),
                   model='account.move', pgre_id=record.get('id'))
         return 'skipped'
-
-    def find_locally_billed(self, record, vals):
-        """Contract instalment invoice already billing this source invoice, or empty.
-
-        Odoo's instalment generator bills the contract schedule on its own, so
-        a pgre invoice for the same instalment (same company, customer, amount
-        and unit, invoice dates within 10 days) would bill the customer twice.
-        """
-        Move = self.env['account.move'].sudo()
-        day = fields.Date.to_date(record.get('invoice_date') or record.get('date'))
-        if (vals['move_type'] != 'out_invoice' or not vals.get('partner_id') or not day
-                or 'sale.contract.installment' not in self.env):
-            return Move.browse()
-        candidates = self.env['sale.contract.installment'].sudo().search([
-            ('invoice_id.company_id', '=', vals['company_id']),
-            ('invoice_id.partner_id', '=', vals['partner_id']),
-            ('invoice_id.move_type', '=', 'out_invoice'),
-            ('invoice_id.state', '!=', 'cancel'),
-            ('invoice_id.invoice_date', '>=', day - timedelta(days=10)),
-            ('invoice_id.invoice_date', '<=', day + timedelta(days=10)),
-        ]).invoice_id
-        for move in candidates:
-            if abs(move.amount_total - (record.get('amount_total') or 0.0)) >= 0.01:
-                continue
-            if move.property_id and vals.get('property_id') and move.property_id.id != vals['property_id']:
-                continue
-            if self.binding_model.search_count([('model', '=', 'account.move'),
-                                                ('vps_id', '=', move.id)]):
-                continue
-            return move
-        return Move.browse()
 
     def move_header_vals(self, record, tag):
         partner = self.resolve_partner(record.get('partner_id'))
@@ -193,14 +155,12 @@ class MoveMixin:
             # new, so the payment-entry and migrated-twin guards run before any
             # rebuild - mirrors were deleted precisely because the migration
             # already holds the entry.
-            self._log('info', 'Binding pgre #%s %s; treating the source as new.'
-                      % (pgre_id, 'points at a missing VPS record' if binding.vps_id
-                         else 'is a queued retry'),
+            self._log('info', 'Binding pgre #%s points at a missing VPS record; '
+                      'treating the source as new.' % pgre_id,
                       model='account.move', pgre_id=pgre_id)
-            deleted_id = binding.vps_id
             if not self.dry_run:
                 binding.unlink()
-            return self.apply_move(record, None, deleted_id=deleted_id)
+            return self.apply_move(record, None)
         self.conflict_guard(binding, move)
         self.fill_blank_unit(move, header_vals)
 
@@ -225,18 +185,14 @@ class MoveMixin:
         if changed:
             move.write({k: header_vals[k] for k in changed})
         line_note = self.sync_lines(record, move)
-        drift = line_note == POSTED_LINE_DRIFT
-        if drift:
-            line_note = ' (posted move line drift flagged)'
-        mutated = self.finalize_state(record, binding, move, pgre_id, source_state,
-                                      created=False, changed=changed, line_note=line_note)
-        if drift and binding.exists():
-            # After finalize_state, which would otherwise reset the flag to synced.
-            binding.write({'state': 'needs_review',
-                           'note': 'Source lines changed on a posted mirror'})
+        if line_note == POSTED_LINE_DRIFT:
+            binding.state = 'needs_review'
             self._log('conflict', 'Source line drift on POSTED move %s (pgre #%s) - '
                       'lines untouched, needs review.' % (move.name, pgre_id),
                       model='account.move', pgre_id=pgre_id, vps_id=move.id)
+            line_note = ' (posted move line drift flagged)'
+        mutated = self.finalize_state(record, binding, move, pgre_id, source_state,
+                                      created=False, changed=changed, line_note=line_note)
         return 'updated' if (changed or line_note or mutated) else 'skipped'
 
     # -- line synchronization ----------------------------------------------
@@ -477,10 +433,29 @@ class MoveMixin:
                 move.unlink()
             self._log('delete', 'Source move pgre #%s is cancelled; draft mirror removed.'
                       % pgre_id, model='account.move', pgre_id=pgre_id, vps_id=move.id)
+        elif move.state == 'cancel':
+            binding.write({'state': 'synced', 'last_error': False,
+                           'source_write_date': source_write_date_str(record),
+                           'last_applied': fields.Datetime.now()})
+            self._log('skip', 'Source move pgre #%s is cancelled and so is the VPS copy %s.'
+                      % (pgre_id, move.name),
+                      model='account.move', pgre_id=pgre_id, vps_id=move.id)
+        elif not self.is_applied(move):
+            # Nothing is matched to it, so following the source loses nothing.
+            if not self.dry_run:
+                move.button_draft()
+                move.button_cancel()
+                binding.write({'state': 'synced', 'last_error': False,
+                               'source_write_date': source_write_date_str(record),
+                               'last_applied': fields.Datetime.now()})
+            self._log('write', 'Source move pgre #%s is cancelled; the VPS copy %s had '
+                      'nothing applied to it and was cancelled too.' % (pgre_id, move.name),
+                      model='account.move', pgre_id=pgre_id, vps_id=move.id)
         else:
             binding.state = 'needs_review'
             self._log('conflict', 'Source move pgre #%s is cancelled but the VPS copy '
-                      '(%s) is posted - left untouched, needs review.' % (pgre_id, move.name),
+                      '(%s) is posted and has payments applied - left untouched, needs '
+                      'review.' % (pgre_id, move.name),
                       model='account.move', pgre_id=pgre_id, vps_id=move.id)
 
     def state_transition_log_only(self, record, binding, move, source_state):
@@ -495,9 +470,15 @@ class MoveMixin:
                 self._log('delete', 'Would delete draft mirror of cancelled source move '
                           'pgre #%s.' % pgre_id,
                           model='account.move', pgre_id=pgre_id, vps_id=move.id)
+            elif move.state == 'cancel':
+                pass
+            elif not self.is_applied(move):
+                self._log('write', 'Source cancelled (pgre #%s): would cancel the VPS copy '
+                          '%s, nothing is applied to it.' % (pgre_id, move.name),
+                          model='account.move', pgre_id=pgre_id, vps_id=move.id)
             else:
-                self._log('conflict', 'Source cancelled, VPS posted (pgre #%s) - would '
-                          'flag needs_review.' % pgre_id,
+                self._log('conflict', 'Source cancelled, VPS posted with payments applied '
+                          '(pgre #%s) - would flag needs_review.' % pgre_id,
                           model='account.move', pgre_id=pgre_id, vps_id=move.id)
         elif source_state == 'draft' and move.state == 'posted':
             self._log('conflict', 'Source back to draft while VPS posted (pgre #%s) - '

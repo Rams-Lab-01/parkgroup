@@ -8,6 +8,32 @@
 
     Odoo 19 groups attach to a ``res.groups.privilege`` (which carries the
     ``ir.module.category``); the old ``res.groups.category_id`` field is gone.
+
+    Access model
+    ============
+    The property group runs company 1 plus SPVs 58/65/66/67. Project Costing
+    is the finance-facing read model over that spend, so:
+
+    * ``group_project_cost_user``: read-only. For the Financial Controller, the
+      project accountants and anyone who needs to see cost without being able to
+      change a budget. Implies ``base.group_user`` so the module is usable by an
+      ordinary internal user without also being granted a second role.
+    * ``group_project_cost_manager``: read-write. For the budget owner(s) who
+      set budgets and maintain milestones.
+
+    Neither group is granted to anybody by default. The 19.0.3.0.0 cut-over
+    shipped with the groups empty, which made every costing element invisible to
+    everyone except ``admin``; that is corrected in 19.0.3.1.0 by the migration,
+    which grants User to the finance-role holders and leaves Manager to be
+    assigned deliberately by management.
+
+    Why the escrow implication was removed
+    ======================================
+    The original ``group_project_cost_user`` implied
+    ``sgc_escrow.group_escrow_user``. That was a privilege escalation: read
+    access to a cost report silently became read access to the buyer-money
+    escrow register. The two are different data with different owners, so the
+    implication is gone. Grant escrow separately if someone needs it.
 -->
 <odoo>
 
@@ -25,7 +51,7 @@
     <record id="group_project_cost_user" model="res.groups">
         <field name="name">User</field>
         <field name="privilege_id" ref="privilege_project_costing"/>
-        <field name="implied_ids" eval="[(4, ref('sgc_escrow.group_escrow_user'))]"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
         <field name="comment">Read-only access to project budgets, costs and milestones.</field>
     </record>
 
@@ -33,7 +59,7 @@
         <field name="name">Manager</field>
         <field name="privilege_id" ref="privilege_project_costing"/>
         <field name="implied_ids"
-               eval="[(4, ref('group_project_cost_user')), (4, ref('sgc_escrow.group_escrow_manager'))]"/>
+               eval="[(4, ref('group_project_cost_user'))]"/>
         <field name="comment">Set project budgets, link analytic accounts and maintain cost milestones.</field>
     </record>
 

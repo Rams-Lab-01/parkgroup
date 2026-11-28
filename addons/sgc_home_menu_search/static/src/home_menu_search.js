@@ -98,7 +98,7 @@ patch(HomeMenu.prototype, {
 
     /** Park Group branded background (dimmed so the app grid stays legible). */
     get backgroundImageStyle() {
-        const url = "/sgc_home_menu_search/static/img/background-park.jpg";
+        const url = "/sgc_home_menu_search/static/img/background-park-architecture.jpg";
         return (
             `background-image: linear-gradient(rgba(7, 12, 24, 0.5), rgba(7, 12, 24, 0.5)), ` +
             `url("${url}") !important; ` +

@@ -2,9 +2,25 @@
 <odoo>
     <!-- ============================================================= -->
     <!-- Shared property-management report design system.              -->
+    <!--                                                               -->
     <!-- Single source of truth for the layout of EVERY printable PM   -->
     <!-- report (brochures excluded: they ship their own full-bleed    -->
     <!-- design + paperformat).                                        -->
+    <!--                                                               -->
+    <!-- Chrome (page header/footer): the Park Group brand - navy      -->
+    <!--   #0D2A48 / gold #B4945C, company logo, document title,       -->
+    <!--   reference/date and navy footer band with page n / N. The    -->
+    <!--   chrome is owned by sgc_brand; this module delegates to it.  -->
+    <!-- Body: the official DLD / RERA form language -               -->
+    <!--   titles  : Arabic over English, centred                      -->
+    <!--   bands   : solid DLD green #37983F (RERA family) or          -->
+    <!--             Ejari navy #252C50 (tenancy family), white text   -->
+    <!--   rows    : 1px grid, #EDEDEE label cells, striped values     -->
+    <!--                                                               -->
+    <!-- Two body themes are available on the root .o_pmg_doc element: -->
+    <!--   o_pmg_theme_rera  (default)  - green RERA contract family   -->
+    <!--   o_pmg_theme_ejari            - navy Ejari tenancy family    -->
+    <!-- Set <t t-set="report_theme">ejari</t> to switch.              -->
     <!--                                                               -->
     <!-- Rendered by wkhtmltopdf 0.12.6 (Qt WebKit):                   -->
     <!--   display:flex / display:grid are NOT supported -> the layout -->
@@ -13,122 +29,151 @@
     <!-- ============================================================= -->
 
     <template id="property_report_styles">
+        <style t-out="env.company._pmg_font_css()"/>
         <style>
+            /* ── Design tokens (DLD / RERA) ───────────────────────── */
+            /*   green #37983F · light green #ABCAA2 · navy #252C50    */
+            /*   label #EDEDEE · stripe #F7F7F7 · grid #C3C8CD         */
+            /*   ink #1A1A1A · muted #555B60 · rule #1F2A33            */
+
             /* ── Base typography ─────────────────────────────────── */
             .o_pmg_doc {
-                font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-                font-size: 10pt;
-                line-height: 1.45;
-                color: #1f2937;
+                font-family: 'PMGSans', 'Noto Sans', 'DejaVu Sans', Arial, sans-serif;
+                font-size: 9.2pt;
+                line-height: 1.42;
+                color: #1a1a1a;
                 margin: 0;
                 padding: 0;
             }
             .o_pmg_doc p { margin: 0 0 5px; orphans: 3; widows: 3; }
             .o_pmg_doc p:last-child { margin-bottom: 0; }
             .o_pmg_doc h1, .o_pmg_doc h2, .o_pmg_doc h3, .o_pmg_doc h4 {
-                margin: 0 0 6px; font-weight: 700; color: #0f172a;
+                margin: 0 0 6px; font-weight: 700; color: #1a1a1a;
             }
             .o_pmg_doc ul, .o_pmg_doc ol { margin: 0 0 5px; padding-left: 18px; }
             .o_pmg_doc li { margin-bottom: 2px; }
             .o_pmg_doc td, .o_pmg_doc th, .o_pmg_doc p, .o_pmg_doc li, .o_pmg_doc div {
                 overflow-wrap: break-word;
             }
+            .o_pmg_doc .o_pmg_ar, .o_pmg_doc [dir="rtl"] {
+                font-family: 'PMGArabic', 'Noto Naskh Arabic', serif;
+                direction: rtl;
+            }
             .o_pmg_doc thead { display: table-header-group; }
             .o_pmg_doc tbody tr { page-break-inside: avoid; }
 
-            /* ── Letterhead (brand left / meta right, CSS-table) ─── */
-            .o_pmg_letterhead {
-                border-bottom: 2px solid #0f172a;
-                padding-bottom: 12px;
-                margin-bottom: 16px;
-            }
-            .o_pmg_letterhead-row { display: table; width: 100%; table-layout: fixed; }
-            .o_pmg_letterhead-row > div { display: table-cell; vertical-align: top; }
-            .o_pmg_letterhead-brand { width: 62%; padding-right: 12px; }
-            .o_pmg_letterhead-logo { width: 38%; text-align: right; }
-            .o_pmg_logo_img { max-height: 48px; max-width: 200px; vertical-align: top; }
-            .o_pmg_brand-name { font-size: 18pt; font-weight: 700; color: #0f172a; letter-spacing: -0.5px; line-height: 1.15; }
-            .o_pmg_brand-tag { font-size: 8pt; color: #64748b; margin-top: 3px; text-transform: uppercase; letter-spacing: 1.2px; }
-            .o_pmg_meta { text-align: right; font-size: 8.5pt; color: #475569; line-height: 1.45; margin-top: 8px; }
-            .o_pmg_meta-label { font-weight: 600; color: #334155; }
-
-            /* ── Title bar ───────────────────────────────────────── */
+            /* ── Title block (Arabic over English, centred) ──────── */
             .o_pmg_title-bar {
-                background: #0f172a; color: #ffffff; text-align: center;
-                padding: 11px 18px; margin: 0 0 16px; border-radius: 4px;
+                background: transparent; color: #1a1a1a; text-align: center;
+                padding: 0 0 4px; margin: 0 0 10px;
                 page-break-inside: avoid; page-break-after: avoid;
             }
-            .o_pmg_title { font-size: 13pt; font-weight: 700; letter-spacing: 0.4px; }
-            .o_pmg_subtitle { font-size: 8.5pt; color: #cbd5e1; margin-top: 3px; }
+            .o_pmg_title-ar {
+                font-family: 'PMGArabic', 'Noto Naskh Arabic', serif;
+                direction: rtl; font-size: 14pt; font-weight: 700;
+                line-height: 1.35; color: #0D2A48; margin: 0 0 1px;
+            }
+            .o_pmg_title {
+                font-size: 12.5pt; font-weight: 700; letter-spacing: 0.2px;
+                text-transform: uppercase; color: #0D2A48; line-height: 1.3;
+            }
+            .o_pmg_subtitle { font-size: 8pt; color: #7E8895; margin-top: 2px; }
+            .o_pmg_title-meta {
+                width: 100%; border-collapse: collapse; table-layout: fixed;
+                background: #FBF9F3;
+                border-top: 1px solid #B4945C; border-bottom: 1px solid #E2E6EB;
+                margin-top: 7px; font-size: 8.2pt; color: #1a1a1a;
+            }
+            .o_pmg_title-meta td { padding: 3px 6px; vertical-align: middle; }
+            .o_pmg_title-meta .o_pmg_tm-en { text-align: left; }
+            .o_pmg_title-meta .o_pmg_tm-ar {
+                text-align: right; font-family: 'PMGArabic', 'Noto Naskh Arabic', serif;
+                direction: rtl;
+            }
 
-            /* ── Sections ────────────────────────────────────────── */
-            .o_pmg_section { margin-bottom: 14px; page-break-inside: auto; }
+            /* ── Sections (solid DLD band, bilingual) ────────────── */
+            .o_pmg_section { margin-bottom: 11px; page-break-inside: auto; }
             .o_pmg_section-heading {
-                background: #1e3a8a; color: #ffffff; font-size: 10pt; font-weight: 600;
-                padding: 7px 12px; border-radius: 4px 4px 0 0;
-                page-break-after: avoid; line-height: 1.3;
+                background: #37983F; color: #ffffff;
+                font-size: 9.2pt; font-weight: 700; line-height: 1.3;
+                padding: 5px 9px; border: 1px solid #2e7c35;
+                page-break-after: avoid;
             }
-            .o_pmg_num {
-                display: inline-block; background: #312e81; color: #c7d2fe;
-                width: 20px; height: 20px; line-height: 20px; text-align: center;
-                border-radius: 50%; font-size: 8pt; margin-right: 8px;
+            .o_pmg_section-heading .o_pmg_h-ar {
+                float: right; direction: rtl;
+                font-family: 'PMGArabic', 'Noto Naskh Arabic', serif;
+                font-size: 9.8pt; font-weight: 700;
             }
+            /* number badges from the previous design are not part of the
+               DLD forms: keep the markup harmless and hide the circle */
+            .o_pmg_num { display: none; }
             .o_pmg_section-body {
-                border: 1px solid #e2e8f0; border-top: none; padding: 10px 12px;
-                border-radius: 0 0 4px 4px;
+                border: 1px solid #c3c8cd; border-top: none;
+                padding: 8px 9px; background: #ffffff;
             }
             .o_pmg_keep { page-break-inside: avoid; }
             .o_pmg_break-before { page-break-before: always; }
 
-            /* ── Definition list (label : value) ─────────────────── */
+            /* ── Definition list (label : value, DLD grid) ───────── */
             .o_pmg_dl { width: 100%; border-collapse: collapse; table-layout: fixed; }
             .o_pmg_dl td {
-                padding: 5px 10px; border-bottom: 1px solid #f1f5f9;
-                font-size: 9.5pt; vertical-align: top;
+                padding: 4px 8px; border: 1px solid #c9ced4;
+                font-size: 8.6pt; vertical-align: top;
             }
-            .o_pmg_dl td.o_pmg_dl-label { background: #f8fafc; font-weight: 600; color: #475569; width: 32%; }
-            .o_pmg_dl td.o_pmg_dl-value { color: #1e293b; }
-            .o_pmg_dl tr:last-child td { border-bottom: none; }
+            .o_pmg_dl td.o_pmg_dl-label {
+                background: #EDEDEE; font-weight: 700; color: #1a1a1a; width: 31%;
+            }
+            .o_pmg_dl td.o_pmg_dl-value { background: #ffffff; color: #1a1a1a; }
+            .o_pmg_dl tr:nth-child(even) td.o_pmg_dl-value { background: #F7F7F7; }
+            .o_pmg_dl tr:last-child td { border-bottom: 1px solid #c9ced4; }
 
             /* ── Data tables ─────────────────────────────────────── */
             .o_pmg_table { width: 100%; border-collapse: collapse; }
             .o_pmg_table thead { display: table-header-group; }
-            .o_pmg_table thead tr { background: #1e3a8a; page-break-inside: avoid; page-break-after: avoid; }
+            .o_pmg_table thead tr { background: #37983F; page-break-inside: avoid; page-break-after: avoid; }
             .o_pmg_table thead th {
-                color: #ffffff; font-size: 8.5pt; font-weight: 600; padding: 6px 9px;
-                text-transform: uppercase; letter-spacing: 0.4px; text-align: left;
+                color: #ffffff; font-size: 8.2pt; font-weight: 700; padding: 5px 8px;
+                border: 1px solid #2e7c35; text-align: left;
             }
             .o_pmg_table tbody td {
-                padding: 5px 9px; font-size: 9.5pt; border-bottom: 1px solid #e2e8f0; vertical-align: top;
+                padding: 4px 8px; font-size: 8.6pt; border: 1px solid #d5dade; vertical-align: top;
             }
             .o_pmg_table tbody tr { page-break-inside: avoid; }
-            .o_pmg_table tbody tr:nth-child(even) { background: #f8fafc; }
-            .o_pmg_table tfoot tr { background: #eef2f7; font-weight: 700; font-size: 9.5pt; page-break-inside: avoid; }
-            .o_pmg_table tfoot th, .o_pmg_table tfoot td { padding: 6px 9px; border-top: 2px solid #1e3a8a; }
+            .o_pmg_table tbody tr:nth-child(even) { background: #EDEDEE; }
+            .o_pmg_table tfoot tr { background: #EDEDEE; font-weight: 700; font-size: 8.6pt; page-break-inside: avoid; }
+            .o_pmg_table tfoot th, .o_pmg_table tfoot td { padding: 5px 8px; border: 1px solid #9aa0a6; }
             .o_pmg_table .text-right, .o_pmg_text-right { text-align: right; }
             .o_pmg_table .text-center, .o_pmg_text-center { text-align: center; }
+            .o_pmg_table .o_pmg_balance_neg { color: #b3261e; }
+            .o_pmg_table .o_pmg_late { color: #b3261e; font-weight: 700; }
+            .o_pmg_table .o_pmg_installment { font-weight: 700; }
+            .o_pmg_table .o_pmg_coltotals, .o_pmg_table .o_pmg_last_row,
+            .o_pmg_table .o_pmg_totals { background: #EDEDEE; font-weight: 700; }
+            .o_pmg_table .o_pmg_ageing { text-align: right; white-space: nowrap; }
+            .o_pmg_nowrap { white-space: nowrap; }
+            .o_pmg_plain { color: inherit; }
 
-            /* ── Cards &amp; KPI cards ──────────────────────────── */
+            /* ── Cards &amp; KPI cards ───────────────────────────────── */
             .o_pmg_card {
-                border: 1px solid #e2e8f0; border-top: 3px solid #1e3a8a; border-radius: 4px;
-                padding: 10px 12px; page-break-inside: avoid;
+                border: 1px solid #c3c8cd; border-top: 3px solid #37983F;
+                padding: 8px 10px; page-break-inside: avoid; background: #ffffff;
             }
-            .o_pmg_card-label { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 1px; color: #64748b; margin-bottom: 4px; }
-            .o_pmg_card-value { font-size: 10pt; font-weight: 600; color: #1e293b; }
+            .o_pmg_card-label { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 1px; color: #555b60; margin-bottom: 4px; }
+            .o_pmg_card-value { font-size: 10pt; font-weight: 700; color: #1a1a1a; }
             .o_pmg_kpi-card {
-                border: 1px solid #e2e8f0; border-top: 3px solid #1e3a8a; border-radius: 4px;
-                padding: 10px 8px; text-align: center; page-break-inside: avoid;
+                border: 1px solid #c3c8cd; border-top: 3px solid #37983F;
+                padding: 9px 8px; text-align: center; page-break-inside: avoid; background: #ffffff;
             }
-            .o_pmg_kpi-label { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; margin-bottom: 4px; }
-            .o_pmg_kpi-value { font-size: 15pt; font-weight: 700; color: #1e293b; line-height: 1.15; }
-            .o_pmg_kpi-sub { font-size: 7.5pt; color: #64748b; margin-top: 3px; }
+            .o_pmg_kpi-label { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.8px; color: #555b60; margin-bottom: 4px; }
+            .o_pmg_kpi-value { font-size: 15pt; font-weight: 700; color: #1a1a1a; line-height: 1.15; }
+            .o_pmg_kpi-sub { font-size: 7.5pt; color: #555b60; margin-top: 3px; }
 
             /* ── Grids (CSS tables, wkhtmltopdf-safe) ────────────── */
             .o_pmg_grid-2, .o_pmg_grid-3, .o_pmg_grid-4, .o_pmg_grid-5 {
-                display: table; width: 100%; table-layout: fixed; margin-bottom: 10px;
+                display: table; width: 100%; table-layout: fixed; margin-bottom: 8px;
             }
             .o_pmg_grid-2 > *, .o_pmg_grid-3 > *, .o_pmg_grid-4 > *, .o_pmg_grid-5 > * {
-                display: table-cell; vertical-align: top; padding-right: 10px;
+                display: table-cell; vertical-align: top; padding-right: 8px;
             }
             .o_pmg_grid-2 > *:last-child, .o_pmg_grid-3 > *:last-child,
             .o_pmg_grid-4 > *:last-child, .o_pmg_grid-5 > *:last-child { padding-right: 0; }
@@ -139,148 +184,156 @@
 
             /* ── Badges ──────────────────────────────────────────── */
             .o_pmg_badge {
-                display: inline-block; padding: 2px 9px; border-radius: 10px;
-                font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px;
+                display: inline-block; padding: 1px 8px; border: 1px solid transparent;
+                font-size: 7.8pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px;
             }
-            .o_pmg_badge-green { background: #d1fae5; color: #065f46; }
-            .o_pmg_badge-red { background: #fee2e2; color: #991b1b; }
-            .o_pmg_badge-amber { background: #fef3c7; color: #92400e; }
-            .o_pmg_badge-blue { background: #dbeafe; color: #1e40af; }
-            .o_pmg_badge-indigo { background: #e0e7ff; color: #3730a3; }
-            .o_pmg_badge-rose { background: #fce7f3; color: #9f1239; }
-            .o_pmg_badge-gray { background: #e2e8f0; color: #334155; }
+            .o_pmg_badge-green { background: #e3f2e4; color: #1f6b26; border-color: #ABCAA2; }
+            .o_pmg_badge-red { background: #fbe9e7; color: #9c2118; border-color: #e8a49c; }
+            .o_pmg_badge-amber { background: #fdf3d8; color: #8a5a00; border-color: #eccf8a; }
+            .o_pmg_badge-blue { background: #e7eef9; color: #1d3f78; border-color: #a9bfe0; }
+            .o_pmg_badge-indigo { background: #e9eaf7; color: #2f2f7a; border-color: #b4b8e2; }
+            .o_pmg_badge-rose { background: #fbe8ef; color: #8d1a45; border-color: #e3a8c0; }
+            .o_pmg_badge-gray { background: #EDEDEE; color: #3a4046; border-color: #c3c8cd; }
 
             /* ── Alerts / verdicts ───────────────────────────────── */
             .o_pmg_alert {
-                background: #fef3c7; border: 1px solid #fcd34d; border-radius: 4px;
-                padding: 8px 12px; font-size: 9pt; color: #92400e; margin: 10px 0; page-break-inside: avoid;
+                background: #fdf3d8; border: 1px solid #eccf8a;
+                padding: 7px 10px; font-size: 8.6pt; color: #7a5200; margin: 8px 0; page-break-inside: avoid;
             }
-            .o_pmg_alert-info { background: #e0f2fe; border-color: #7dd3fc; color: #075985; }
-            .o_pmg_alert-success { background: #d1fae5; border-color: #6ee7b7; color: #065f46; }
-            .o_pmg_alert-danger { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
-            .o_pmg_verdict { padding: 12px 16px; border-radius: 4px; font-size: 11pt; font-weight: 600; page-break-inside: avoid; }
-            .o_pmg_verdict-ok { background: #d1fae5; border: 1px solid #6ee7b7; color: #065f46; }
-            .o_pmg_verdict-fail { background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; }
-            .o_pmg_verdict-note { font-size: 9pt; font-weight: 400; margin-top: 4px; }
-            .o_pmg_hash { font-family: 'Courier New', monospace; font-size: 7.5pt; color: #475569; }
-            .o_pmg_clause { font-size: 9.5pt; line-height: 1.55; text-align: justify; margin: 0 0 8px; color: #1f2937; }
+            .o_pmg_alert-info { background: #e7eef9; border-color: #a9bfe0; color: #1d3f78; }
+            .o_pmg_alert-success { background: #e3f2e4; border-color: #ABCAA2; color: #1f6b26; }
+            .o_pmg_alert-danger { background: #fbe9e7; border-color: #e8a49c; color: #9c2118; }
+            .o_pmg_verdict { padding: 10px 14px; font-size: 10.5pt; font-weight: 700; page-break-inside: avoid; }
+            .o_pmg_verdict-ok { background: #e3f2e4; border: 1px solid #ABCAA2; color: #1f6b26; }
+            .o_pmg_verdict-fail { background: #fbe9e7; border: 1px solid #e8a49c; color: #9c2118; }
+            .o_pmg_verdict-note { font-size: 8.6pt; font-weight: 400; margin-top: 4px; }
+            .o_pmg_hash { font-family: 'Courier New', monospace; font-size: 7.2pt; color: #555b60; }
+            .o_pmg_clause { font-size: 8.8pt; line-height: 1.5; text-align: justify; margin: 0 0 7px; color: #1a1a1a; }
             .o_pmg_clause:last-child { margin-bottom: 0; }
-            .o_pmg_clause strong { color: #0f172a; }
-            .o_pmg_note-box { background: #f8fafc; border-left: 3px solid #1e3a8a; padding: 7px 10px; font-size: 9pt; color: #334155; white-space: pre-line; }
-            .o_pmg_note-box-muted { border-left-color: #cbd5e1; }
+            .o_pmg_clause strong { color: #111111; }
+            .o_pmg_note-box { background: #F7F7F7; border-left: 3px solid #37983F; padding: 6px 9px; font-size: 8.6pt; color: #1a1a1a; white-space: pre-line; }
+            .o_pmg_note-box-muted { border-left-color: #c3c8cd; }
 
             /* ── Progress bars ───────────────────────────────────── */
-            .o_pmg_progress { background: #e2e8f0; border-radius: 5px; height: 9px; overflow: hidden; }
-            .o_pmg_progress > div { background: #1e3a8a; height: 9px; }
-            .o_pmg_bar { background: #e2e8f0; border-radius: 4px; height: 20px; overflow: hidden; }
-            .o_pmg_bar > div { float: left; height: 20px; line-height: 20px; text-align: right; padding-right: 8px; font-size: 8pt; font-weight: 600; color: #ffffff; box-sizing: border-box; }
+            .o_pmg_progress { background: #EDEDEE; height: 9px; overflow: hidden; }
+            .o_pmg_progress > div { background: #37983F; height: 9px; }
+            .o_pmg_progress-wrap { margin: 3px 0 7px; }
+            .o_pmg_bar { background: #EDEDEE; height: 18px; overflow: hidden; }
+            .o_pmg_bar > div { float: left; height: 18px; line-height: 18px; text-align: right; padding-right: 8px; font-size: 7.8pt; font-weight: 700; color: #ffffff; box-sizing: border-box; }
 
-            /* ── Signatures (CSS-table) ──────────────────────────── */
+            /* ── Signatures (DLD boxes) ──────────────────────────── */
             .o_pmg_signatures {
-                display: table; width: 100%; table-layout: fixed; margin-top: 16px;
-                padding-top: 12px; border-top: 1px solid #cbd5e1; page-break-inside: avoid;
+                display: table; width: 100%; table-layout: fixed; margin-top: 14px;
+                border: 1px solid #c3c8cd; page-break-inside: avoid;
             }
-            .o_pmg_sig-block { display: table-cell; width: 33%; text-align: center; padding: 0 10px; vertical-align: top; }
-            .o_pmg_sig-line { border-top: 1.5px solid #475569; margin: 34px 8px 6px; }
-            .o_pmg_sig-label { font-size: 8pt; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.4px; }
-            .o_pmg_sig-name { font-size: 9pt; color: #1e293b; margin-top: 2px; }
-            .o_pmg_sig-extra { font-size: 7.5pt; color: #475569; margin-top: 2px; }
-
-            /* ── Footer ──────────────────────────────────────────── */
-            .o_pmg_footer {
-                margin-top: 14px; padding-top: 8px; border-top: 1px solid #e2e8f0; page-break-inside: avoid;
-                text-align: center; font-size: 7.5pt; color: #64748b;
+            .o_pmg_sig-block {
+                display: table-cell; width: 33%; text-align: left; padding: 8px 10px 9px;
+                vertical-align: bottom; border-left: 1px solid #c3c8cd; height: 22mm;
             }
-            .o_pmg_footer p { margin: 0 0 2px; }
+            .o_pmg_sig-block:first-child { border-left: none; }
+            .o_pmg_sig-line { border-top: 1px solid #9aa0a6; margin: 20px 0 5px; }
+            .o_pmg_sig-label { font-size: 7.8pt; font-weight: 700; color: #1a1a1a; text-transform: uppercase; letter-spacing: 0.3px; }
+            .o_pmg_sig-name { font-size: 8.6pt; color: #1a1a1a; margin-top: 2px; }
+            .o_pmg_sig-extra { font-size: 7.2pt; color: #555b60; margin-top: 2px; }
 
-            /* ── Page setup (mirrors the shared A4 Property Report
-                  paperformat: 14/14/15/15 mm) ───────────────────── */
-            @page { margin: 14mm 15mm 14mm 15mm; }
-            p, li { orphans: 2; widows: 2; }
+            /* ── Masthead / reference blocks used by older reports ── */
+            .o_pmg_masthead { border-bottom: 1px solid #1f2a33; padding-bottom: 6px; margin-bottom: 10px; }
+            .o_pmg_eyebrow { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 1.4px; color: #555b60; }
+            .o_pmg_refbox { border: 1px solid #c3c8cd; background: #F7F7F7; padding: 6px 9px; font-size: 8.4pt; }
+            .o_pmg_scorecard { border: 1px solid #c3c8cd; border-top: 3px solid #37983F; padding: 8px 10px; }
+            .o_pmg_legend { font-size: 7.6pt; color: #555b60; }
+            .o_pmg_summary-row { background: #EDEDEE; font-weight: 700; }
+            .o_pmg_totals { background: #EDEDEE; font-weight: 700; }
+            .o_pmg_totals_table { width: 100%; border-collapse: collapse; }
+            .o_pmg_wrap { width: 100%; }
+            .o_pmg_desc { color: #555b60; font-size: 8pt; }
 
-            /* ── Floor plans and reconciled payment-plan rows ─── */
+            /* ── Floor plans and reconciled payment-plan rows ─────── */
             .o_pmg_floorplan { max-width: 740px; max-height: 920px; display: block;
-                               margin: 10px auto 4px; border: 1px solid #dee2e6; }
-            .o_pmg_row-reconciled td { border-bottom: 2px solid #c9c9c9; }
+                               margin: 10px auto 4px; border: 1px solid #c3c8cd; }
+            .o_pmg_row-reconciled td { border-bottom: 2px solid #9aa0a6; }
+
+            /* ── Theme: Ejari tenancy family (navy bands) ─────────── */
+            .o_pmg_doc.o_pmg_theme_ejari .o_pmg_section-heading {
+                background: #252C50; border-color: #1d2340;
+            }
+            .o_pmg_doc.o_pmg_theme_ejari .o_pmg_table thead tr { background: #252C50; }
+            .o_pmg_doc.o_pmg_theme_ejari .o_pmg_table thead th { border-color: #1d2340; }
+            .o_pmg_doc.o_pmg_theme_ejari .o_pmg_card,
+            .o_pmg_doc.o_pmg_theme_ejari .o_pmg_kpi-card { border-top-color: #252C50; }
+            .o_pmg_doc.o_pmg_theme_ejari .o_pmg_progress > div { background: #252C50; }
+            .o_pmg_doc.o_pmg_theme_ejari .o_pmg_note-box { border-left-color: #252C50; }
+
+            /* ── Theme: DLD lease-brokerage family (light-green bands) ── */
+            .o_pmg_doc.o_pmg_theme_dld .o_pmg_section-heading {
+                background: #ABCAA2; border-color: #8FB886; color: #111111;
+            }
+            .o_pmg_doc.o_pmg_theme_dld .o_pmg_section-heading .o_pmg_h-ar { color: #111111; }
+            .o_pmg_doc.o_pmg_theme_dld .o_pmg_table thead tr { background: #ABCAA2; }
+            .o_pmg_doc.o_pmg_theme_dld .o_pmg_table thead th {
+                border-color: #8FB886; color: #111111;
+            }
+            .o_pmg_doc.o_pmg_theme_dld .o_pmg_card,
+            .o_pmg_doc.o_pmg_theme_dld .o_pmg_kpi-card { border-top-color: #ABCAA2; }
+            .o_pmg_doc.o_pmg_theme_dld .o_pmg_progress > div { background: #ABCAA2; }
+            .o_pmg_doc.o_pmg_theme_dld .o_pmg_note-box { border-left-color: #ABCAA2; }
+
+            /* ── Page setup ──────────────────────────────────────── */
+            /* Margins come from the report paperformat (A4 Property Report:
+               40/22/14/14 mm with an 8 mm header spacing). Do NOT declare an
+               @page rule here: a CSS @page margin overrides the wkhtmltopdf
+               command line margins and would clip the letterhead again. */
+            p, li { orphans: 2; widows: 2; }
         </style>
     </template>
 
-      <!--
-          Shared letterhead for every printable PM report.
+    <!--
+        Per-page Park Group letterhead.
 
-          Project logo resolution
-          ========================
-          The logo is taken from `docs`, which every report template always has in
-          scope. It deliberately does NOT read an optional variable: QWeb
-          expressions are evaluated in a sandbox that raises on an undefined name
-          and does not expose globals(), so a `report_project if 'report_project'
-          in globals() else None` guard is a KeyError at render time, not a
-          fallback.
+        The div carries the class "header": Odoo's report engine extracts
+        every .header/.footer div and hands it to wkhtmltopdf, which repeats
+        it on every printed page. The actual design lives in sgc_brand.letterhead
+        (navy/gold, company logo, document title, reference and date) so every
+        printable document in the suite shares one letterhead.
+    -->
+    <template id="property_report_letterhead">
+        <!-- Park Group letterhead (sgc_brand): navy/gold, company logo, document
+             title and reference. Rendered by the report's .header div and
+             repeated on every page by wkhtmltopdf. -->
+        <t t-if="not o and doc"><t t-set="o" t-value="doc"/></t>
+        <t t-if="not company"><t t-set="company" t-value="env.company"/></t>
+        <t t-call="sgc_brand.letterhead"/>
+    </template>
 
-          Reports that iterate several projects must therefore narrow `docs` for
-          the letterhead. Use property_report_project_letterhead, which does it:
+    <!--
+        Narrow `docs` to a single project before delegating to the letterhead, so
+        a report that loops over projects still gets the right logo on each page.
+        `project` is supplied by the caller's t-call body.
+    -->
+    <template id="property_report_project_letterhead">
+        <t t-set="docs" t-value="project"/>
+        <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
+    </template>
 
-              <t t-call="..._module.property_report_project_letterhead">
-                  <t t-set="project" t-value="o"/>
-              </t>
-
-          Cases:
-            - docs is exactly one property.project  -> that project's logo
-            - docs is exactly one record with a project_id (property.details,
-              escrow.allocation) -> its project's logo
-            - docs spans several projects           -> no logo, which is correct:
-              there is no single project to speak for
-            - the model has no project_id at all     -> no logo
-
-          image_data_uri() is the Odoo 19 QWeb builtin (ir_qweb.py registers
-          _get_converted_image_data_uri under that name), so the Binary field is
-          inlined and needs no /web/image round trip inside wkhtmltopdf.
-
-          Layout note: CSS tables only. wkhtmltopdf 0.12.6 (Qt WebKit) supports
-          neither display:flex nor display:grid - see the note at the top of this
-          file.
-      -->
-      <template id="property_report_letterhead">
-          <t t-set="_lp_one" t-value="docs if docs and len(docs) == 1 else False"/>
-          <t t-set="_lp_project"
-             t-value="(_lp_one if _lp_one._name == 'property.project'
-                        else (_lp_one.project_id if 'project_id' in _lp_one._fields
-                              else False)) if _lp_one else False"/>
-          <div class="o_pmg_letterhead">
-              <div class="o_pmg_letterhead-row">
-                  <div class="o_pmg_letterhead-brand">
-                      <div class="o_pmg_brand-name" t-out="company.name or ''"/>
-                      <div class="o_pmg_brand-tag" t-out="letterhead_tag or ''"/>
-                  </div>
-                  <div class="o_pmg_letterhead-logo"
-                       t-if="_lp_project and _lp_project.report_logo">
-                      <img class="o_pmg_logo_img"
-                           t-att-src="image_data_uri(_lp_project.report_logo)"
-                           t-att-alt="_lp_project.name"/>
-                  </div>
-              </div>
-              <div class="o_pmg_meta">
-                  <div t-if="report_ref"><span class="o_pmg_meta-label" t-out="report_ref_label or 'Ref:'"/> <span t-out="report_ref"/></div>
-                  <div t-if="report_date"><span class="o_pmg_meta-label">Date:</span> <span t-out="report_date"/></div>
-                  <div t-if="company.vat"><span class="o_pmg_meta-label">VAT:</span> <span t-out="company.vat"/></div>
-              </div>
-          </div>
-      </template>
-
-      <!--
-          Narrow `docs` to a single project before delegating to the letterhead, so
-          a report that loops over projects still gets the right logo on each page.
-          `project` is supplied by the caller's t-call body.
-      -->
-      <template id="property_report_project_letterhead">
-          <t t-set="docs" t-value="project"/>
-          <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
-      </template>
-
+    <!-- Bilingual title block: Arabic line over the English title, then the
+         DLD-style contract-number strip (English left / Arabic right). -->
     <template id="property_report_title">
         <div class="o_pmg_title-bar">
+            <div class="o_pmg_title-ar" t-if="report_title_ar" dir="rtl" t-out="report_title_ar"/>
             <div class="o_pmg_title" t-out="report_title"/>
             <div class="o_pmg_subtitle" t-if="report_subtitle" t-out="report_subtitle"/>
+            <table class="o_pmg_title-meta" t-if="report_ref or report_date">
+                <tr>
+                    <td class="o_pmg_tm-en">
+                        <t t-out="report_ref_label or 'Contract Number:'"/>
+                        <strong t-out="' ' + (report_ref or '-')"/>
+                    </td>
+                    <td class="o_pmg_tm-ar">
+                        <t t-out="report_ref_label_ar or 'رقم العقد:'"/>
+                        <strong t-out="' ' + (report_ref or '-')"/>
+                    </td>
+                </tr>
+            </table>
         </div>
     </template>
 
@@ -299,11 +352,16 @@
         </div>
     </template>
 
+    <!--
+        Per-page Park Group footer band (navy, gold rule, company contact,
+        page n / N), repeated on every page through the "footer" class
+        extraction. The actual design lives in sgc_brand.footer.
+    -->
     <template id="property_report_footer">
-        <div class="o_pmg_footer">
-            <p t-out="report_footer_note or 'This is a computer-generated document.'"/>
-            <p><t t-out="report_name"/>  -  Generated on <span t-out="context_timestamp(datetime.datetime.now()).strftime('%d %b %Y at %H:%M')"/></p>
-            <p style="font-size:7px;letter-spacing:1.5px;color:#b9b2a5;text-transform:uppercase;">Powered by SGC TECH AI</p>
-        </div>
+        <!-- Park Group footer band (sgc_brand): navy, gold rule, company contact
+             and page n / N. Rendered by the report's .footer div and repeated
+             on every page by wkhtmltopdf. -->
+        <t t-if="not company"><t t-set="company" t-value="env.company"/></t>
+        <t t-call="sgc_brand.footer"/>
     </template>
 </odoo>

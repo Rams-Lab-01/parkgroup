@@ -25,31 +25,31 @@
         <field name="interval_type">days</field>
         <field name="active" eval="True"/>
     </record>
-
-    <!-- Invoice sale-contract installments 7 days before their due date and apply the buyer's open advances. -->
-    <record id="sale_installment_due_invoice_cron" model="ir.cron">
-        <field name="name">Property Management: Invoice Installments Due in 7 Days</field>
+    <record id="sale_contract_installment_due_invoice_cron" model="ir.cron">
+        <field name="name">Sales: Generate due installment invoices (5 days before)</field>
         <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract_installment"/>
         <field name="state" eval="'code'"/>
-        <field name="code" eval="'model._cron_generate_due_invoices(days_before=7)'"/>
+        <field name="code" eval="'model._cron_generate_due_invoices(days_before=5)'"/>
         <field name="interval_number">1</field>
         <field name="interval_type">days</field>
         <field name="active" eval="True"/>
     </record>
-
-    <!--
-      Total Paid follows the money, and money moves without touching an
-      installment: a receipt posted against the unit, or a reconciliation
-      between two invoices, leaves the stored total where it was. A daily
-      refresh keeps it honest.
-    -->
-    <record id="sale_contract_totals_cron" model="ir.cron">
-        <field name="name">Property Management: Refresh Contract Collection Totals</field>
+    <record id="sale_contract_payment_monitor_cron" model="ir.cron">
+        <field name="name">Sales: Refresh Unit Payment Monitor</field>
         <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract"/>
         <field name="state" eval="'code'"/>
-        <field name="code" eval="'model._cron_refresh_totals()'"/>
+        <field name="code" eval="'model._cron_refresh_payment_monitor()'"/>
         <field name="interval_number">1</field>
         <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+    <record id="sale_contract_commission_autobill_cron" model="ir.cron">
+        <field name="name">Sales: Draft Commission Invoices for Eligible Contracts</field>
+        <field name="model_id" ref="sgc_offplan_rental_property_management.model_sale_contract"/>
+        <field name="state" eval="'code'"/>
+        <field name="code" eval="'model._cron_generate_eligible_commission_bills()'"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">weeks</field>
         <field name="active" eval="True"/>
     </record>
 </odoo>

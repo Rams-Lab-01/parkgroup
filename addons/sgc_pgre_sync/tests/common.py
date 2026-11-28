@@ -40,11 +40,6 @@ SRC_ENTRY_LINE_DEBIT_ID = 61011
 SRC_ENTRY_LINE_CREDIT_ID = 61012
 SRC_ENTRY_MOVE_ID = 5002
 
-# Source labels; setUpClass gives the bound local records the same names,
-# since a binding whose names disagree is not trusted (owner rule).
-SRC_COMPANY = [1, 'PARK HOMES INTERNATIONAL REAL ESTATE LLC']
-ACCOUNT_LABELS = {SRC_RECEIVABLE_ID: 'Accounts Receivable', SRC_INCOME_ID: 'Income'}
-
 
 def source_move(state='draft', line_ids=(SRC_MOVE_LINE_ID,), write_date='2026-10-07 08:00:00'):
     lines = list(line_ids)
@@ -58,10 +53,9 @@ def source_move(state='draft', line_ids=(SRC_MOVE_LINE_ID,), write_date='2026-10
         'invoice_date_due': '2026-10-21',
         'ref': 'INV-5001',
         'partner_id': [SRC_PARTNER_ID, 'Test Buyer'],
-        'journal_id': [SRC_JOURNAL_ID, 'PGRESync Customer Invoices'],
+        'journal_id': [SRC_JOURNAL_ID, 'Customer Invoices'],
         'currency_id': [1, 'AED'],
-        'company_id': SRC_COMPANY,
-        'amount_total': 1000.0,
+        'company_id': [1, 'PARK HOMES INTERNATIONAL REAL ESTATE LLC'],
         'invoice_line_ids': lines,
         'line_ids': [],
         'write_date': write_date,
@@ -69,13 +63,13 @@ def source_move(state='draft', line_ids=(SRC_MOVE_LINE_ID,), write_date='2026-10
 
 
 def source_move_line(line_id=SRC_MOVE_LINE_ID, name='Unit sale', quantity=1.0,
-                     price_unit=1000.0, account_id=SRC_INCOME_ID):
+                     price_unit=1000.0):
     return {
         'id': line_id,
         'name': name,
         'quantity': quantity,
         'price_unit': price_unit,
-        'account_id': [account_id, ACCOUNT_LABELS[account_id]],
+        'account_id': [SRC_RECEIVABLE_ID, 'Accounts Receivable'],
         'tax_ids': [],
         'product_id': False,
         'display_type': 'product',
@@ -102,9 +96,9 @@ def source_entry_move(state='draft', write_date='2026-10-07 08:00:00'):
         'date': '2026-10-07',
         'ref': 'MISC-5002',
         'partner_id': [SRC_PARTNER_ID, 'Test Buyer'],
-        'journal_id': [SRC_MISC_JOURNAL_ID, 'PGRESync Misc'],
+        'journal_id': [SRC_MISC_JOURNAL_ID, 'Misc'],
         'currency_id': [1, 'AED'],
-        'company_id': SRC_COMPANY,
+        'company_id': [1, 'PARK HOMES INTERNATIONAL REAL ESTATE LLC'],
         'invoice_line_ids': lines,
         'line_ids': lines,
         'write_date': write_date,
@@ -119,7 +113,7 @@ def source_entry_line(line_id=SRC_ENTRY_LINE_DEBIT_ID,
         'name': name,
         'quantity': 1.0,
         'price_unit': 0.0,
-        'account_id': [account_id, ACCOUNT_LABELS[account_id]],
+        'account_id': [account_id, 'Accounts Receivable'],
         'tax_ids': [],
         'product_id': False,
         'display_type': 'product',
@@ -141,10 +135,10 @@ def source_payment(state='draft', write_date='2026-10-07 09:00:00'):
         'amount': 500.0,
         'currency_id': [1, 'AED'],
         'date': '2026-10-07',
-        'journal_id': [SRC_BANK_JOURNAL_ID, 'PGRESync Bank'],
+        'journal_id': [SRC_BANK_JOURNAL_ID, 'Bank'],
         'memo': 'Rcpt 5001',
         'ref': '',
-        'company_id': SRC_COMPANY,
+        'company_id': [1, 'PARK HOMES INTERNATIONAL REAL ESTATE LLC'],
         'state': state,
         'write_date': write_date,
     }
@@ -167,7 +161,7 @@ class FakeClient:
     def call(self, model, method, args, kwargs=None):
         raise AssertionError('FakeClient.call should not be used by the applier')
 
-    def search_read(self, model, domain, fields, order=None, batch=500):
+    def search_read(self, model, domain, fields, order=None, batch=500, context=None):
         if model == 'account.move':
             return list(self.moves)
         if model == 'account.payment':
@@ -177,10 +171,10 @@ class FakeClient:
     def read(self, model, ids, fields):
         if model == 'product.template':
             return [dict(self.templates[i]) for i in ids if i in self.templates]
-        rows = {'account.move': self.moves, 'account.payment': self.payments,
-                'account.move.line': self.move_lines}.get(model, [])
+        if model != 'account.move.line':
+            return []
         wanted = set(ids)
-        return [dict(row) for row in rows if row['id'] in wanted]
+        return [dict(row) for row in self.move_lines if row['id'] in wanted]
 
 
 @tagged('post_install', '-at_install')
@@ -200,7 +194,6 @@ class PgreSyncCommon(common.TransactionCase):
                 'sgc_pgre_sync tests need a dedicated database: this one '
                 'already carries migrated PGRE bindings.')
         cls.company = cls.env.company
-        cls.company.name = SRC_COMPANY[1]
 
         cls.journal = cls.env['account.journal'].create({
             'name': 'PGRESync Customer Invoices',
@@ -235,8 +228,6 @@ class PgreSyncCommon(common.TransactionCase):
             cls.income = cls.env['account.account'].search(
                 [('account_type', '=', 'income')], limit=1)
         assert cls.income, 'No income account in the test chart'
-        cls.receivable.name = ACCOUNT_LABELS[SRC_RECEIVABLE_ID]
-        cls.income.name = ACCOUNT_LABELS[SRC_INCOME_ID]
 
         Binding = cls.env['pgre.sync.binding']
         cls.binding = lambda: Binding  # noqa: E731  (handy accessor in tests)

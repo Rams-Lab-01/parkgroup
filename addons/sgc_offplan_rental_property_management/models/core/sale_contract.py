@@ -3,6 +3,10 @@
 # Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
+import logging
+
+_logger = logging.getLogger(__name__)
+from markupsafe import Markup, escape
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 
@@ -70,14 +74,11 @@ class SaleContract(models.Model):
         help='Deposit paid upfront at time of booking.',
     )
     notes = fields.Text(string='Notes')
-    signed_via_portal = fields.Boolean(
-        string='Signed via Portal',
-        default=False,
-        help='Marked when the customer clicked "I agree & sign" from the portal.')
+    cancel_reason = fields.Text(
+        string='Sale Cancellation Reason', readonly=True, copy=False, tracking=True,
+    )
     state = fields.Selection([
         ('draft', 'Draft'),
-        ('signed', 'Signed'),
-        ('completed', 'Completed'),
         ('cancelled', 'Cancelled'),
     ], string='Status', default='draft', tracking=True)
     company_id = fields.Many2one(
@@ -210,14 +211,16 @@ class SaleContract(models.Model):
         currency_field='currency_id',
         compute='_compute_total_paid',
         store=True,
+        help="How much has actually been received against this unit so far, "
+             "whatever stage the contract is in. Partly paid instalments count.",
     )
     total_paid_fees = fields.Monetary(
         string='of which Fees',
         currency_field='currency_id',
         compute='_compute_total_paid_fees',
         store=True,
-        help='DLD, admin, registration, Oqood and RAK charges settled on top of '
-             'the sale price. Part of Total Paid, shown apart so a unit that is '
+        help='DLD, admin, registration and Oqood charges settled on top of the '
+             'sale price. Part of Total Paid, shown apart so a unit that is '
              'fully paid does not read as over-paid.',
     )
 
@@ -240,6 +243,42 @@ class SaleContract(models.Model):
         digits=(5, 2),
         help='Paid share of the sale price (0..100). 100 when fully paid.',
     )
+    collection_pct_ratio = fields.Float(
+        string='Collection %',
+        compute='_compute_collection_pct_ratio',
+        digits=(5, 2),
+        help='Same as Collection % but expressed as a 0..1 ratio so the '
+             'percentage widget renders an exact figure with the %% sign.',
+    )
+    last_payment_date = fields.Date(
+        string='Last Payment Date',
+        compute='_compute_last_payment_date',
+        help='Most recent date a payment was actually received against this '
+             'contract (reconciled payment / paid installment).',
+    )
+
+    @api.depends('collection_pct')
+    def _compute_collection_pct_ratio(self):
+        for contract in self:
+            contract.collection_pct_ratio = (contract.collection_pct or 0.0) / 100.0
+
+    @api.depends('installment_ids.invoice_id.payment_state',
+                 'installment_ids.invoice_id.state',
+                 'installment_ids.state',
+                 'installment_ids.due_date',
+                 'contract_date')
+    def _compute_last_payment_date(self):
+        for contract in self:
+            dates = []
+            for line in contract.installment_ids.sudo():
+                inv = line.invoice_id.sudo()
+                if not inv or inv.state != 'posted':
+                    continue
+                if inv.payment_state in ('paid', 'in_payment', 'partial'):
+                    ref = inv.invoice_date or line.due_date
+                    if ref:
+                        dates.append(ref)
+            contract.last_payment_date = max(dates) if dates else False
     last_activity_date = fields.Date(
         string='Last Activity Date',
         compute='_compute_last_activity_date',
@@ -283,10 +322,23 @@ class SaleContract(models.Model):
         for contract in self:
             contract.installment_count = len(contract.installment_ids)
 
-    @api.depends('installment_ids.amount', 'installment_ids.state')
-    def _compute_total_paid(self):
-        for contract in self:
-            contract.total_paid = contract._sgc_settled_amount()
+    def _sgc_received_amount(self):
+        """The money actually received against this contract's unit.
+
+        The receipts are the truth: an instalment that is only partly paid is
+        still money in the bank, and money can arrive before the invoice is
+        raised. When the unit carries no receipt (a sale that never started),
+        what is settled on the contract's own invoices is the fallback.
+        """
+        self.ensure_one()
+        helper = self.env.get('sgc.eoi.receipt.helper')
+        if helper is not None and self.property_id:
+            received = helper._received_for_unit(self.property_id)
+            if received:
+                return received
+        invoices = self.installment_ids.sudo().filtered(
+            lambda line: line.invoice_id and line.invoice_id.state == 'posted').mapped('invoice_id')
+        return sum(invoices.mapped('amount_total')) - sum(invoices.mapped('amount_residual'))
 
     # Invoices that are fees charged on top of the sale price, not the price.
     FEE_REF_KEYWORDS = (
@@ -317,7 +369,7 @@ class SaleContract(models.Model):
 
     @api.model
     def _sgc_is_fee_move(self, move):
-        """A fee invoice: DLD, admin, registration, Oqood, RAK - not the price."""
+        """A fee invoice: DLD, admin, registration, Oqood - not the price."""
         ref = (move.ref or '').lower()
         return any(keyword in ref for keyword in self.FEE_REF_KEYWORDS)
 
@@ -334,13 +386,16 @@ class SaleContract(models.Model):
         settled = sum(invoices.mapped('amount_total')) - sum(invoices.mapped('amount_residual'))
         if settled:
             return settled
-        received = self.env.get('sgc.eoi.receipt.helper')
-        if received is not None and self.property_id:
-            return received._received_for_unit(self.property_id)
-        return sum(
-            line.amount for line in self.installment_ids
-            if line.state == 'paid'
-        )
+        return self._sgc_received_amount()
+
+    @api.depends('property_id',
+                 'installment_ids.amount',
+                 'installment_ids.state',
+                 'installment_ids.invoice_id.state',
+                 'installment_ids.invoice_id.amount_residual')
+    def _compute_total_paid(self):
+        for contract in self:
+            contract.total_paid = contract._sgc_settled_amount()
 
     def _compute_total_paid_fees(self):
         for contract in self:
@@ -349,15 +404,151 @@ class SaleContract(models.Model):
             contract.total_paid_fees = (
                 sum(fees.mapped('amount_total')) - sum(fees.mapped('amount_residual')))
 
-    @api.model
-    def _cron_refresh_totals(self):
-        """Total Paid follows the money, and money moves without touching an
-        installment: a receipt posted against the unit, or a reconciliation
-        between two invoices, leaves the stored total where it was.
-        """
+    # ------------------------------------------------------------------
+    # Unit payment monitoring: payment plan vs collection, per contract.
+    # Stored so the monitor list can filter and sort; the due-date boundary
+    # is date-sensitive, so a daily cron refreshes these values.
+    # ------------------------------------------------------------------
+    plan_total = fields.Monetary(
+        string='Plan Total', currency_field='currency_id',
+        compute='_compute_payment_monitor', store=True)
+    plan_due_to_date = fields.Monetary(
+        string='Due To Date', currency_field='currency_id',
+        compute='_compute_payment_monitor', store=True)
+    plan_collected = fields.Monetary(
+        string='Collected', currency_field='currency_id',
+        compute='_compute_payment_monitor', store=True)
+    plan_outstanding = fields.Monetary(
+        string='Outstanding', currency_field='currency_id',
+        compute='_compute_payment_monitor', store=True)
+    plan_overdue_amount = fields.Monetary(
+        string='Plan Overdue Amount', currency_field='currency_id',
+        compute='_compute_payment_monitor', store=True)
+    plan_overdue_count = fields.Integer(
+        string='Plan Overdue Instalments',
+        compute='_compute_payment_monitor', store=True)
+    plan_first_missed_date = fields.Date(
+        string='First Missed',
+        compute='_compute_payment_monitor', store=True)
+    payment_monitor_status = fields.Selection([
+        ('no_plan', 'No Plan'),
+        ('settled', 'Settled'),
+        ('advance', 'Advance'),
+        ('on_track', 'On Track'),
+        ('underpaid', 'Underpaid'),
+        ('overdue', 'Overdue'),
+    ], string='Plan Status',
+        compute='_compute_payment_monitor', store=True)
+
+    @api.depends('installment_ids.amount', 'installment_ids.due_date',
+                 'installment_ids.state',
+                 'installment_ids.invoice_id.state',
+                 'installment_ids.invoice_id.amount_total',
+                 'installment_ids.invoice_id.amount_residual')
+    def _compute_payment_monitor(self):
+        today = fields.Date.context_today(self)
+        for contract in self:
+            lines = contract.installment_ids.sudo().filtered(
+                lambda l: l.state != 'cancelled')
+            plan_total = sum(lines.mapped('amount'))
+            due_to_date = collected = overdue_amount = 0.0
+            overdue_count = 0
+            first_missed = False
+            for line in lines:
+                amt = line.amount or 0.0
+                paid = 0.0
+                inv = line.invoice_id.sudo()
+                if inv and inv.state == 'posted':
+                    paid = min(max(amt - (inv.amount_residual or 0.0), 0.0), amt)
+                collected += paid
+                if line.due_date and line.due_date <= today:
+                    due_to_date += amt
+                # Standard aging: an installment due *today* is still current,
+                # not overdue. This keeps the plan overdue identical to the
+                # invoice list's `invoice_date_due < today` filter.
+                if line.due_date and line.due_date < today and paid + 0.005 < amt:
+                    overdue_amount += amt - paid
+                    overdue_count += 1
+                    if not first_missed or line.due_date < first_missed:
+                        first_missed = line.due_date
+            outstanding = plan_total - collected
+            contract.plan_total = plan_total
+            contract.plan_due_to_date = due_to_date
+            contract.plan_collected = collected
+            contract.plan_outstanding = outstanding
+            contract.plan_overdue_amount = overdue_amount
+            contract.plan_overdue_count = overdue_count
+            contract.plan_first_missed_date = first_missed or False
+            if not lines:
+                status = 'no_plan'
+            elif outstanding <= 0.005:
+                status = 'settled'
+            elif collected > due_to_date + 0.005:
+                status = 'advance'
+            elif overdue_count:
+                status = 'overdue'
+            elif collected + 0.005 < due_to_date:
+                status = 'underpaid'
+            else:
+                status = 'on_track'
+            contract.payment_monitor_status = status
+
+    def _cron_refresh_payment_monitor(self):
+        # Daily refresh of the date-sensitive fields. Stored computes re-run only when their inputs
+        # change, never when a date passes: an installment invoiced before its due date stayed
+        # 'Invoiced' after it fell due unpaid, while the contract already said 'Behind Schedule'.
+        today = fields.Date.context_today(self)
+        self.env['sale.contract.installment'].search(
+            [('due_date', '<', today), ('state', 'in', ('pending', 'invoiced'))])._compute_state()
         contracts = self.search([])
+        contracts._compute_overall_payment_state()
+        contracts._compute_payment_monitor()
+        # Total Paid follows the money, and money moves without touching an
+        # installment: a receipt posted against the unit, or a reconciliation
+        # between two invoices, leaves the stored total where it was.
         contracts._compute_total_paid()
         contracts._compute_total_paid_fees()
+        return True
+
+    @api.model
+    def _cron_generate_eligible_commission_bills(self):
+        """Weekly: raise DRAFT invoices for approved, unbilled commission lines
+        on contracts that meet the eligibility criteria.
+
+        Draft only - Finance reviews and posts them. Once raised, neither the
+        line nor the invoice can be reset or deleted (guards on
+        property.commission.line and account.move), so the audit trail stays
+        intact. Disable with the config parameter
+        sgc_offplan_rental_property_management.commission_auto_draft_bills = 0.
+        """
+        params = self.env['ir.config_parameter'].sudo()
+        if params.get_param(
+                'sgc_offplan_rental_property_management.commission_auto_draft_bills',
+                '1') not in ('1', 'True', 'true'):
+            _logger.info('Commission auto-billing is disabled by configuration.')
+            return True
+        created = 0
+        contracts = self.search([('commission_line_ids', '!=', False)])
+        for contract in contracts:
+            lines = contract.commission_line_ids.filtered(
+                lambda l: l.state == 'approved' and not l.bill_id and l.partner_id)
+            if not lines or not contract.is_commission_eligible:
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    moves = lines._generate_bills(post=False)
+                    if moves:
+                        lines.write({'auto_generated': True})
+                        created += len(moves)
+                        _logger.info(
+                            'Commission auto-billing: %s draft invoice(s) for %s',
+                            len(moves), contract.display_name)
+            except (UserError, ValidationError) as exc:
+                _logger.warning(
+                    'Commission auto-billing skipped for %s: %s',
+                    contract.display_name, exc)
+        _logger.info(
+            'Commission auto-billing run finished: %s draft invoice(s).', created)
         return True
 
     def _report_payment_plan_lines(self):
@@ -418,33 +609,69 @@ class SaleContract(models.Model):
                 vals['name'] = self.env['ir.sequence'].next_by_code('sale.contract') or _('New')
         return super(SaleContract, self).create(vals_list)
 
-    def action_sign(self):
-        for contract in self:
-            if contract.state != 'draft':
-                raise UserError(_('Only draft contracts can be signed.'))
-            contract._assign_reference()
-            contract.state = 'signed'
-            # Signing reserves the property; it isn't actually sold until the
-            # contract is completed (handover/final payment) via action_complete.
-            if contract.property_id:
-                contract.property_id.state = 'booked'
-
-    def action_complete(self):
-        for contract in self:
-            if contract.state != 'signed':
-                raise UserError(_('Only signed contracts can be marked as completed.'))
-            contract._assign_reference()
-            contract.state = 'completed'
-            if contract.property_id:
-                contract.property_id.state = 'sold'
-
     def action_cancel(self):
+        """Direct cancel (programmatic). The UI uses ``action_cancel_reason``."""
+        return self._apply_cancellation(None, 'cancelled')
+
+    def action_cancel_reason(self):
+        """Open the governed-cancel wizard (an operator reason is mandatory)."""
+        self.ensure_one()
+        if self.state in ('cancelled', 'refunded'):
+            raise UserError(_('This contract is already %s.', self.state))
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Cancel Sale Contract'),
+            'res_model': 'sale.contract.cancel.wizard',
+            'view_mode': 'form',
+            'view_id': self.env.ref(
+                'sgc_offplan_rental_property_management.sale_contract_cancel_wizard_form'
+            ).id,
+            'target': 'new',
+            'context': {
+                'default_contract_id': self.id,
+                'default_new_state': 'cancelled',
+            },
+        }
+
+    def _apply_cancellation(self, reason, new_state='cancelled'):
+        """Single executor for every sale-contract cancellation.
+
+        Logs ``reason`` on the chatter BEFORE changing the status (the ordering
+        the business requires), then moves the contract to ``new_state`` and
+        releases the linked unit. Called by the wizard (reason required) and by
+        the legacy direct ``action_cancel`` (no reason).
+        """
+        valid_states = dict(self._fields['state'].selection)
+        if new_state not in valid_states:
+            raise UserError(_('Unsupported cancellation outcome: %s.', new_state))
         for contract in self:
-            if contract.state in ('completed', 'cancelled'):
-                raise UserError(_('Completed or already cancelled contracts cannot be cancelled.'))
-            contract.state = 'cancelled'
+            if contract.state in ('cancelled', 'refunded'):
+                raise UserError(_('%s is already %s.', contract.name, contract.state))
+            if reason:
+                body = Markup('<b>Cancellation reason:</b><br/>') + escape(reason)
+            else:
+                body = (Markup('Contract status set to %s.')
+                        % escape(valid_states.get(new_state, new_state)))
+            # Log first, then change state (business ordering).
+            contract.message_post(body=body)
+            vals = {'state': new_state}
+            if reason:
+                vals['cancel_reason'] = reason
+            contract.write(vals)
             if contract.property_id:
-                contract.property_id.state = 'available'
+                contract.property_id.write({'state': 'available'})
+        return True
+
+    def action_draft(self):
+        for contract in self:
+            if contract.state not in (
+                    'eoi', 'booked', 'confirmed', 'spa_issued', 'spa_signed',
+                    'certificate_issued', 'in_progress', 'handover',
+                    'cancelled'):
+                raise UserError(_(
+                    'Only contracts in an active or cancelled stage can be '
+                    'set back to draft.'))
+            contract.state = 'draft'
 
     # -------------------------------------------------------------------------
     # Installment generation
@@ -475,7 +702,7 @@ class SaleContract(models.Model):
 
         # Replace every installment that has no live invoice. Was: only state 'pending', so an
         # uninvoiced line already past due ('overdue') survived and the plan was doubled.
-        draft_lines = self.installment_ids.filtered(lambda l: not l.invoice_id or l.invoice_id.state == 'cancel')
+        draft_lines = self.installment_ids.sudo().filtered(lambda l: not l.invoice_id or l.invoice_id.state == 'cancel')
         draft_lines.unlink()
 
         sequence = 1
@@ -532,6 +759,22 @@ class SaleContract(models.Model):
                 })
                 sequence += 1
 
+        # Percentage lines are rounded to the currency precision one by one, so
+        # the stored installments can sum to a few cents less or more than the
+        # contract value (David Vobornik: 553,019.42 vs 553,019.20). The last
+        # installment absorbs that residual so the statement's Total Invoiced
+        # always reconciles with the contract value.
+        currency = self.currency_id or self.company_id.currency_id
+        total = 0.0
+        for vals in installment_vals:
+            vals['amount'] = currency.round(vals['amount'])
+            total += vals['amount']
+        if installment_vals:
+            residual = currency.round(self.sale_price - total)
+            if residual:
+                installment_vals[-1]['amount'] = currency.round(
+                    installment_vals[-1]['amount'] + residual)
+
         self.env['sale.contract.installment'].create(installment_vals)
 
     # -------------------------------------------------------------------------
@@ -563,11 +806,54 @@ class SaleContract(models.Model):
         compute='_compute_invoice_ids',
     )
 
-    @api.depends('installment_ids.invoice_id')
+    @api.depends('installment_ids.invoice_id', 'property_id')
     def _compute_invoice_ids(self):
+        """Every invoice that belongs to this contract.
+
+        Three links count: the installment that generated the invoice, the
+        contract's own Sale Contract field on the invoice, and the legacy
+        ``sold_id``.  The smart button used to read only the installment link,
+        so invoices raised outside the payment plan (fees, commissions and
+        migrated invoices) were silently missing from the contract.
+        """
+        if not self:
+            return
+        Move = self.env['account.move'].sudo()
+        by_contract = {contract.id: set() for contract in self}
+        installments = self.env['sale.contract.installment'].sudo().search([
+            ('contract_id', 'in', self.ids),
+            ('invoice_id', '!=', False),
+        ])
+        for line in installments:
+            by_contract[line.contract_id.id].add(line.invoice_id.id)
+        link_fields = [f for f in ('sold_id', 'sgc_sale_contract_id')
+                       if f in Move._fields]
+        if link_fields:
+            link_domain = ['|'] * (len(link_fields) - 1)
+            link_domain += [(f, 'in', self.ids) for f in link_fields]
+            linked = Move.search(
+                [('move_type', 'in', ('out_invoice', 'out_refund', 'out_receipt'))]
+                + link_domain)
+            for move in linked:
+                # The contract that issued the invoice (sold_id) owns it. The
+                # Property Contract link (sgc_sale_contract_id) only counts when
+                # no contract issued the invoice, and only when it governs the
+                # invoice's own unit: a stale link must never pull another
+                # unit's invoice - and its payments - onto this contract.
+                owner = move.sold_id if 'sold_id' in link_fields else False
+                if owner:
+                    if owner.id in by_contract:
+                        by_contract[owner.id].add(move.id)
+                    continue
+                if 'sgc_sale_contract_id' in link_fields:
+                    linked_contract = move.sgc_sale_contract_id
+                    if linked_contract.id in by_contract:
+                        unit = move.property_id if 'property_id' in move._fields else False
+                        if not unit or not linked_contract.property_id                                 or unit == linked_contract.property_id:
+                            by_contract[linked_contract.id].add(move.id)
         for contract in self:
-            invoices = contract.installment_ids.invoice_id
-            contract.invoice_ids = invoices
+            invoices = Move.browse(list(by_contract[contract.id]))
+            contract.sudo().invoice_ids = invoices
             contract.invoice_count = len(invoices)
 
     def action_view_invoices(self):
@@ -578,6 +864,59 @@ class SaleContract(models.Model):
             'res_model': 'account.move',
             'view_mode': 'list,form',
             'domain': [('id', 'in', self.invoice_ids.ids)],
+            'context': {'create': False},
+        }
+
+    # -------------------------------------------------------------------------
+    # Payments smart button (money actually received against the invoices)
+    # -------------------------------------------------------------------------
+
+    payment_ids = fields.Many2many(
+        'account.payment',
+        compute='_compute_payment_ids',
+        string='Payments',
+    )
+    payment_count = fields.Integer(
+        string='Payment Count',
+        compute='_compute_payment_ids',
+    )
+    payment_total = fields.Monetary(
+        string='Collected via Payments',
+        currency_field='currency_id',
+        compute='_compute_payment_ids',
+        help='Sum of the posted payments reconciled to this contract\'s '
+             'invoices, in the contract currency.',
+    )
+
+    @api.depends('invoice_ids')
+    def _compute_payment_ids(self):
+        Payment = self.env['account.payment']
+        # Odoo 17+ links payments to invoices via reconciled_invoice_ids; the
+        # older invoice_ids field was removed. Support both so the button keeps
+        # working across upgrades.
+        link_field = next(
+            (f for f in ('reconciled_invoice_ids', 'invoice_ids')
+             if f in Payment._fields), None)
+        for contract in self:
+            payments = Payment
+            invoices = contract.invoice_ids
+            if invoices and link_field:
+                payments = Payment.search([
+                    (link_field, 'in', invoices.ids),
+                    ('state', '!=', 'draft'),
+                ])
+            contract.payment_ids = payments
+            contract.payment_count = len(payments)
+            contract.payment_total = sum(payments.mapped('amount'))
+
+    def action_view_payments(self):
+        self.ensure_one()
+        return {
+            'name': _('Payments'),
+            'type': 'ir.actions.act_window',
+            'res_model': 'account.payment',
+            'view_mode': 'list,form',
+            'domain': [('id', 'in', self.payment_ids.ids)],
             'context': {'create': False},
         }
 
@@ -600,8 +939,8 @@ class SaleContract(models.Model):
     @api.depends('commission_line_ids.bill_id')
     def _compute_commission_bill_ids(self):
         for contract in self:
-            bills = contract.commission_line_ids.bill_id
-            contract.commission_bill_ids = bills
+            bills = contract.commission_line_ids.sudo().bill_id
+            contract.sudo().commission_bill_ids = bills
             contract.commission_bill_count = len(bills)
 
     def action_view_commission_bills(self):
@@ -623,24 +962,71 @@ class SaleContract(models.Model):
     # -------------------------------------------------------------------------
 
     overall_payment_state = fields.Selection([
-        ('no_invoices', 'No Invoices'),
-        ('not_paid', 'Not Paid'),
-        ('partial', 'Partially Paid'),
-        ('paid', 'Fully Paid'),
+        ('no_plan', 'No Plan'),
+        ('settled', 'Fully Paid'),
+        ('advance', 'Advance Paid'),
+        ('on_track', 'On Track'),
+        ('behind', 'Behind Schedule'),
     ], string='Payment Status', compute='_compute_overall_payment_state', store=True)
 
-    @api.depends('installment_ids.invoice_id.payment_state', 'installment_ids.invoice_id.state')
+    @api.depends('installment_ids.amount',
+                 'installment_ids.due_date',
+                 'installment_ids.state',
+                 'installment_ids.invoice_id.state',
+                 'installment_ids.invoice_id.amount_total',
+                 'installment_ids.invoice_id.amount_residual',
+                 'sale_price')
     def _compute_overall_payment_state(self):
+        """Schedule performance: is this buyer behind, on track, or ahead?
+
+        The label answers the only question that matters day to day - has the
+        buyer paid what the plan says is due so far?
+
+          Fully Paid      - nothing left to collect on the whole plan
+          Advance Paid   - collected more than the plan has fallen due
+          On Track       - collected at least what has fallen due
+          Behind Schedule- collected less than has fallen due
+          No Plan        - the contract has no installment schedule
+
+        Deliberately NOT derived from which invoices happen to exist: a
+        contract with a valid plan and no overdue installment is 'On Track'
+        even when its future invoices have not been raised yet.
+        """
+        today = fields.Date.context_today(self)
         for contract in self:
-            invoices = contract.installment_ids.invoice_id.filtered(lambda m: m.state == 'posted')
-            if not invoices:
-                contract.overall_payment_state = 'no_invoices'
-            elif all(inv.payment_state == 'paid' for inv in invoices):
-                contract.overall_payment_state = 'paid'
-            elif any(inv.payment_state in ('paid', 'partial', 'in_payment') for inv in invoices):
-                contract.overall_payment_state = 'partial'
+            lines = contract.installment_ids.sudo().filtered(lambda l: l.state != 'cancelled')
+            if not lines:
+                contract.overall_payment_state = 'no_plan'
+                continue
+
+            collected = due_to_date = 0.0
+            for line in lines:
+                amount = line.amount or 0.0
+                inv = line.invoice_id.sudo()
+                paid = 0.0
+                if inv and inv.state == 'posted':
+                    paid = min(max(amount - (inv.amount_residual or 0.0), 0.0), amount)
+                collected += paid
+                if line.due_date and line.due_date <= today:
+                    due_to_date += amount
+
+            plan_total = sum(lines.mapped('amount'))
+            outstanding = plan_total - collected
+            # "Fully Paid" must mean the buyer owes nothing at all. A plan that
+            # was generated for less than the sale price (under-planned
+            # contract) can be fully collected while a large balance remains,
+            # so the sale price - not the plan - is the final authority.
+            sale_outstanding = (contract.sale_price or 0.0) - collected
+            if sale_outstanding <= 0.01:
+                state = 'settled'
+            elif collected > due_to_date + 0.01:
+                state = 'advance'
+            elif collected + 0.01 >= due_to_date:
+                state = 'on_track'
             else:
-                contract.overall_payment_state = 'not_paid'
+                state = 'behind'
+            contract.overall_payment_state = state
+
 
     # -------------------------------------------------------------------------
     # Bulk installment invoicing — one click generates the customer invoice
@@ -724,3 +1110,21 @@ class SaleContract(models.Model):
                 body=_('%d commission bill(s) generated for %d line(s).') % (
                     len(bills), len(billable)))
         return True
+
+    # -------------------------------------------------------------------------
+    # Project-bound SPA template resolution
+    # -------------------------------------------------------------------------
+
+    def _get_spa_agreement_template_html(self):
+        """Return the rendered HTML of the project-bound agreement template
+        for this contract, or an empty string when no template applies.
+
+        Called from the SPA QWeb report template so that projects with a
+        dedicated SPA *agreement template* (a record on ``agreement.template``
+        tagged with ``model == 'sale.contract'`` and linked to a project)
+        can render their custom clauses instead of the hardcoded template.
+        """
+        self.ensure_one()
+        AgreementTemplate = self.env['agreement.template']
+        from markupsafe import Markup
+        return Markup(AgreementTemplate._resolve_contract_template(self) or '')

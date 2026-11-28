@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_sale_contract_payment_monitor_list" model="ir.ui.view">
+        <field name="name">sale.contract.payment.monitor.list</field>
+        <field name="model">sale.contract</field>
+        <field name="arch" type="xml">
+            <list string="Unit Payment Monitor" create="false" edit="false" delete="false">
+                <field name="name"/>
+                <field name="buyer_id"/>
+                <field name="property_id"/>
+                <field name="contract_date"/>
+                <field name="plan_total" sum="Plan Total"/>
+                <field name="plan_due_to_date" sum="Due To Date"/>
+                <field name="plan_collected" sum="Collected"/>
+                <field name="plan_outstanding" sum="Outstanding"/>
+                <field name="plan_overdue_amount" sum="Plan Overdue"/>
+                <field name="plan_overdue_count"/>
+                <field name="plan_first_missed_date"/>
+                <field name="payment_monitor_status" widget="badge"
+                       decoration-danger="payment_monitor_status == 'overdue'"
+                       decoration-warning="payment_monitor_status in ('underpaid', 'no_plan')"
+                       decoration-success="payment_monitor_status in ('settled', 'on_track', 'advance')"/>
+                <field name="currency_id" invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_sale_contract_payment_monitor_search" model="ir.ui.view">
+        <field name="name">sale.contract.payment.monitor.search</field>
+        <field name="model">sale.contract</field>
+        <field name="arch" type="xml">
+            <search string="Unit Payment Monitor">
+                <field name="name"/>
+                <field name="buyer_id"/>
+                <field name="property_id"/>
+                <filter name="f_outstanding" string="Has Outstanding" domain="[('plan_outstanding', '&gt;', 0)]"/>
+                <filter name="f_overdue" string="Overdue"
+                        domain="[('plan_overdue_amount', '&gt;', 0), ('state', 'in', ('spa_signed','certificate_issued','in_progress','handover'))]"
+                        help="Sold contracts with at least one past-due unpaid installment. Matches the dashboard's Plan Overdue card."/>
+                <separator/>
+                <filter name="g_buyer" string="Buyer" context="{'group_by': 'buyer_id'}"/>
+                <filter name="g_property" string="Property" context="{'group_by': 'property_id'}"/>
+                <filter name="g_status" string="Status" context="{'group_by': 'payment_monitor_status'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_sale_contract_payment_monitor" model="ir.actions.act_window">
+        <field name="name">Unit Payment Monitor</field>
+        <field name="res_model">sale.contract</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_sale_contract_payment_monitor_search"/>
+        <field name="context">{'search_default_f_outstanding': 1}</field>
+    </record>
+
+    <menuitem id="menu_sale_contract_payment_monitor"
+              name="Unit Payment Monitor"
+              parent="sgc_offplan_rental_property_management.menu_property_vendor"
+              action="action_sale_contract_payment_monitor"
+              sequence="3"
+              groups="sgc_offplan_rental_property_management.property_rental_manager,sgc_offplan_rental_property_management.property_rental_officer"/>
+
+</odoo>

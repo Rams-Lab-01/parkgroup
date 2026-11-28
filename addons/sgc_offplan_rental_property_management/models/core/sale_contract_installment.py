@@ -1,22 +1,13 @@
 # -*- coding: utf-8 -*-
 # Copyright 2025 SGC TECH AI
 # Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
-import logging
 import re
 from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
-_logger = logging.getLogger(__name__)
-
-INSTALLMENT_NO_RE = re.compile(r'installment\s*(\d+)', re.I)
-
-
-def installment_number(text):
-    """The N of 'Installment N' in an installment name or an invoice reference, else None."""
-    found = INSTALLMENT_NO_RE.search(text or '')
-    return int(found.group(1)) if found else None
+SOON_STATES = ('spa_signed', 'certificate_issued', 'in_progress', 'handover')
 
 
 class SaleContractInstallment(models.Model):
@@ -96,16 +87,17 @@ class SaleContractInstallment(models.Model):
         for line in self:
             inv = line.invoice_id
             if inv and inv.state == 'cancel':
-                line.state = 'cancelled'
+                # A cancelled *invoice* does not cancel the *installment*: the
+                # customer still owes it, and the auto-invoice cron must be able
+                # to re-issue it. Only a genuinely cancelled installment (one
+                # with no invoice and a cancelled state set elsewhere) is
+                # excluded. Mapping this to 'cancelled' silently dropped the
+                # line from the plan and its overdue.
+                line.state = 'overdue' if line.due_date and line.due_date < today else 'pending'
                 continue
             if inv and inv.state == 'posted':
                 ps = inv.payment_state
-                # NOTE (migration): 'in_payment' means the invoice is fully
-                # settled by a posted receipt (residual 0) but the payment has
-                # not yet been cleared against a bank statement. For the
-                # historic-migration context the money is genuinely received and
-                # matched to the installment, so it counts as paid -- the SPA
-                # due date (not the bank-clearing date) drives overdue.
+                # migration: in_payment (settled by a posted receipt, residual 0) counts as paid
                 if ps in ('paid', 'in_payment'):
                     line.state = 'paid'
                 elif ps == 'partial':
@@ -152,50 +144,18 @@ class SaleContractInstallment(models.Model):
     def action_generate_invoices_bulk(self):
         return self._generate_invoices(post=True)
 
-    @api.model
-    def _cron_generate_due_invoices(self, days_before=7, batch_size=200):
-        """Invoice installments falling due within `days_before` days, then apply the buyer's open advances.
-
-        Window is [today, today + days_before]: older uninvoiced (migrated) installments are never back-billed.
-        An installment whose invoice was cancelled is eligible again.
-        """
-        today = fields.Date.context_today(self)
-        lines = self.search([
-            ('due_date', '>=', today),
-            ('due_date', '<=', today + timedelta(days=days_before)),
-            ('amount', '>', 0),
-            ('contract_id.state', 'in', ('signed', 'completed')),
-            '|', ('invoice_id', '=', False), ('invoice_id.state', '=', 'cancel'),
-        ], limit=batch_size)
-        for line in lines:
-            company = line.contract_id.company_id or self.env.company
-            line.with_company(company)._generate_invoices(post=True)
-            line.invoice_id._apply_open_advances()
-        return len(lines)   # ponytail: batch_size per daily run; raise it if >200 installments fall due in a week
-
-    def _generate_invoices(self, post=False):
+    def _generate_invoices(self, post=False, invoice_date=None):
+        """Invoice each line. ``invoice_date`` (a receipt's date) raises it
+        early: invoice and due date both move to that day."""
         AccountMove = self.env['account.move']
         for line in self:
+            # A cancelled invoice is replaced (the test and the business both
+            # require re-issue); only a live invoice blocks generation.
             if line.invoice_id and line.invoice_id.state != 'cancel':
                 continue
             contract = line.contract_id
             if not contract.buyer_id:
                 raise UserError(_('Cannot generate invoice for installment on contract %s - no buyer is set.') % contract.display_name)
-            twin, review = line._find_twin_invoice()
-            if review:
-                line._flag_twin_review(review)
-                continue
-            if twin:
-                line.invoice_id = twin
-                contract.message_post(body=_('%s linked to the existing invoice %s instead of generating a duplicate.')
-                                      % (line.name, twin.name))
-                continue
-            number = installment_number(line.name)
-            if number is not None and line._obligation_busy(
-                    contract.buyer_id, number, line.amount,
-                    lambda env, i=line.id: any(env['sale.contract.installment'].browse(i)._find_twin_invoice())):
-                _logger.info('installment %s: another transaction is deciding this obligation, skipped for now', line.id)
-                continue
             product = line._get_invoice_product()
             line_vals = {
                 'name': _('%s - %s') % (contract.display_name, line.name),
@@ -209,167 +169,123 @@ class SaleContractInstallment(models.Model):
                 income_account = product.product_tmpl_id._get_product_accounts().get('income')
                 if income_account:
                     line_vals['account_id'] = income_account.id
-            move = AccountMove.create({
+            # Reuse the contract's existing OC reference so the PGRE sync can
+            # recognise this invoice as the twin of the source installment
+            # instead of creating another copy on its next poll.
+            ref = line.name
+            for existing in contract.invoice_ids:
+                match = re.search(r'(OC/\d{4}/\d+)', existing.ref or '')
+                if match:
+                    ref = '%s - %s' % (match.group(1), line.name)
+                    break
+            vals = {
                 'move_type': 'out_invoice',
                 'partner_id': contract.buyer_id.id,
-                'invoice_date': line.due_date or fields.Date.context_today(self),
+                'invoice_date': invoice_date or line.due_date or fields.Date.context_today(self),
                 'invoice_origin': contract.name,
+                'ref': ref,
                 'sold_id': contract.id,
                 'currency_id': contract.currency_id.id,
                 'invoice_line_ids': [(0, 0, line_vals)],
-            })
+            }
+            # Set the due date explicitly: with no payment term Odoo keeps the
+            # creation day, so a bill raised 5 days early showed overdue at once.
+            vals['invoice_date_due'] = vals['invoice_date']
+            move = AccountMove.create(vals)
             if post:
                 move.action_post()
             line.invoice_id = move.id
 
-    def _billing_companies(self):
-        """Companies this contract is billed in: its own plus those of its linked and sold_id invoices.
+    def _apply_open_advances(self):
+        """Apply unallocated customer receipts to the just-created invoices.
 
-        Migrated ledgers book the installment invoices in other legal entities than the contract's
-        (2,518 of 5,069 linked invoices sit in company 65, 2,228 in 66), so the contract's own company
-        alone would hide the real twins. An invoice of any other company is never a twin.
+        Only payments for the same partner/company/currency are considered, and
+        a payment already tied to this contract's unit is preferred over an
+        unlinked one.  Reconcile() applies the available amount, so a larger
+        advance can pay several installments.
         """
-        contract = self.contract_id
-        invoices = contract.installment_ids.invoice_id | self.env['account.move'].sudo().search(
-            [('sold_id', '=', contract.id)])
-        return (contract.company_id | invoices.filtered(lambda m: m.state != 'cancel').sudo().company_id
-                ) or self.env.company
-
-    def _contract_link_verdict(self, move):
-        """Whether `move` belongs to this installment's contract: yes / unlinked / other / conflict.
-
-        sold_id and sgc_sale_contract_id are two separate contract links. Set and different
-        on one invoice is a conflict: neither is trusted, a person decides.
-        """
-        contract = self.contract_id
-        links = move.sold_id
-        if 'sgc_sale_contract_id' in move._fields:
-            links |= move.sgc_sale_contract_id
-        if len(links) > 1:
-            return 'conflict'
-        if links:
-            return 'yes' if links == contract else 'other'
-        if move.property_id and contract.property_id and move.property_id != contract.property_id:
-            return 'other'
-        return 'unlinked'
-
-    def _twin_rivals(self, number, unit):
-        """Other uninvoiced installments of the same buyer that fit the same invoice equally well."""
-        contract = self.contract_id
-        rivals = self.sudo().search([
-            ('id', '!=', self.id),
-            ('contract_id.buyer_id.commercial_partner_id', '=', contract.buyer_id.commercial_partner_id.id),
-            ('contract_id.state', '!=', 'cancelled'),
-            ('name', 'ilike', 'installment'),
-            ('amount', '=', self.amount),
-            '|', ('invoice_id', '=', False), ('invoice_id.state', '=', 'cancel'),
-        ])
-        return rivals.filtered(lambda r: installment_number(r.name) == number
-                               and (not unit or r.contract_id.property_id == unit))
-
-    def _find_twin_invoice(self):
-        """(twin, review): the one invoice that already bills this installment, or why a person must decide.
-
-        PGRE invoices reach Odoo before the contract's own plan does, so generating blindly
-        bills one installment twice (contract 559: INV/2026/00736 next to the paid
-        INV/2026/00603, 498,163.13 shown overdue). A twin is a customer invoice of the same
-        company, currency, buyer, installment number and amount that is not credited away,
-        not another installment's invoice and not tied to another contract. It is linked
-        automatically only when it is the single candidate, posted, and either tied to this
-        contract or contested by no other installment of the buyer. Anything else returns a
-        review reason and links nothing: equal amounts alone never make a twin.
-        """
-        self.ensure_one()
-        contract, none = self.contract_id, self.env['account.move']
-        number = installment_number(self.name)
-        buyer = contract.buyer_id.commercial_partner_id
-        if number is None or not buyer:
-            return none, None
-        currency = self.currency_id
-        candidates = none.sudo().search([
-            ('move_type', '=', 'out_invoice'),
-            ('state', 'in', ('draft', 'posted')),
-            ('company_id', 'in', self._billing_companies().ids),
-            ('currency_id', '=', currency.id),
-            ('commercial_partner_id', '=', buyer.id),
-            ('ref', 'ilike', 'installment'),
-        ])
-        eligible, conflicts = none, none
-        for move in candidates:
-            if (installment_number(move.ref) != number or move == self.invoice_id
-                    or currency.compare_amounts(move.amount_total, self.amount)
-                    or move.reversal_move_ids.filtered(lambda r: r.state == 'posted')
-                    or self.sudo().search_count([('invoice_id', '=', move.id)])):
+        Payment = self.env['account.payment']
+        for line in self.filtered('invoice_id'):
+            invoice = line.invoice_id
+            if invoice.state != 'posted' or invoice.payment_state in ('paid', 'in_payment', 'reversed'):
                 continue
-            verdict = self._contract_link_verdict(move)
-            if verdict == 'conflict':
-                conflicts |= move
-            elif verdict != 'other':
-                eligible |= move
-        if conflicts:
-            return none, _('%s: sold_id and sgc_sale_contract_id disagree') % ', '.join(conflicts.mapped('name'))
-        if len(eligible) > 1:
-            return none, _('several invoices fit (%s)') % ', '.join(eligible.mapped('name'))
-        if not eligible:
-            return none, None
-        if eligible.state != 'posted':
-            return none, _('invoice %s fits but is not posted') % eligible.name
-        if self._contract_link_verdict(eligible) == 'unlinked':
-            rivals = self._twin_rivals(number, eligible.property_id)
-            if rivals:
-                return none, _('invoice %s also fits %s') % (
-                    eligible.name, ', '.join(rivals.mapped('contract_id.name')))
-        return eligible, None
-
-    def _flag_twin_review(self, reason):
-        """Hold this installment and say why, once, on the contract (the cron would repeat it daily)."""
-        contract = self.contract_id
-        body = _('%s not invoiced: possible duplicate, needs review - %s.') % (self.name, reason)
-        if not any(body in (m.body or '') for m in contract.message_ids[:50]):
-            contract.message_post(body=body)
-
-    @api.model
-    def _obligation_busy(self, partner, number, amount, probe):
-        """True when this obligation must wait for a later run: the generator and the sync race here.
-
-        The twin check reads this transaction's snapshot, which cannot see an invoice the other path
-        committed after we started. So once the check found nothing we take a non-blocking
-        per-obligation advisory lock (held to commit; a held lock means the other path is mid-way)
-        and let probe(env) look again on a fresh snapshot. Either way the caller skips and the next
-        run decides with an ordinary snapshot. Skipping never blocks and cannot deadlock.
-        """
-        key = 'installment:%s:%s:%s' % (partner.commercial_partner_id.id, number, round(amount * 100))
-        self.env.cr.execute('SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))', [key])
-        if not self.env.cr.fetchone()[0]:
-            return True
-        self.env.flush_all()    # the fresh snapshot (or a test's shared cursor) must see our own pending writes too
-        with self.env.registry.cursor() as cr:
-            return bool(probe(api.Environment(cr, self.env.uid, self.env.context)))
+            inv_recv = invoice.line_ids.filtered(
+                lambda l: l.account_id.account_type == 'asset_receivable' and not l.reconciled)
+            if not inv_recv:
+                continue
+            payments = Payment.search([
+                ('partner_id', '=', invoice.partner_id.id),
+                ('payment_type', '=', 'inbound'),
+                ('state', 'in', ('paid', 'in_process')),
+                ('company_id', '=', invoice.company_id.id),
+                ('currency_id', '=', invoice.currency_id.id),
+            ])
+            unit = line.contract_id.property_id
+            preferred = payments.filtered(
+                lambda p: (p.property_id and p.property_id == unit)
+                or (p.manual_property_id and p.manual_property_id == unit))
+            if not preferred:
+                preferred = payments.filtered(
+                    lambda p: not p.property_id and not p.manual_property_id)
+            for payment in preferred:
+                pay_recv = payment.move_id.line_ids.filtered(
+                    lambda l: l.account_id.account_type == 'asset_receivable' and not l.reconciled)
+                if not pay_recv:
+                    continue
+                (inv_recv | pay_recv).reconcile()
+                invoice.invalidate_recordset()
+                inv_recv = invoice.line_ids.filtered(
+                    lambda l: l.account_id.account_type == 'asset_receivable' and not l.reconciled)
+                if not inv_recv or invoice.payment_state in ('paid', 'in_payment'):
+                    break
 
     @api.model
-    def _billing_installment(self, company, currency, partner, number, amount, unit=False):
-        """Sync path: (installments, invoice) for an incoming invoice whose obligation may already be billed.
+    def _cron_generate_due_invoices(self, days_before=5):
+        """Generate invoices for installments due within ``days_before`` days.
 
-        Same identity as _find_twin_invoice seen from the other side: the buyer's installment of
-        that number and amount in a live contract of the unit. One installment with a posted
-        invoice is a twin (invoice returned); several installments are returned without an
-        invoice, for a person to decide; none returns two empty recordsets.
+        This is the 5-day early-billing automation that was missing from the
+        deployed module. Past-due lines are intentionally not back-billed here
+        (the one-off backfill below handles the existing arrears); cancelled
+        invoices are re-issued because ``_generate_invoices`` now replaces them.
         """
-        none, buyer = self.env['account.move'], partner.commercial_partner_id
-        if number is None or not buyer:
-            return self.browse(), none
-        lines = self.sudo().search([
-            ('contract_id.buyer_id.commercial_partner_id', '=', buyer.id),
-            ('contract_id.state', '!=', 'cancelled'),
-            ('name', 'ilike', 'installment'),
-            ('amount', '>=', amount - 0.005), ('amount', '<=', amount + 0.005),
-        ]).filtered(lambda l: installment_number(l.name) == number and l.currency_id == currency
-                    and company in l._billing_companies()
-                    and (not unit or l.contract_id.property_id == unit))
-        if len(lines) != 1:
-            return lines, none
-        invoice = lines.invoice_id
-        return lines, invoice if invoice.state == 'posted' else none
+        today = fields.Date.context_today(self)
+        limit = today + timedelta(days=days_before)
+        lines = self.search([
+            '|', ('invoice_id', '=', False), ('invoice_id.state', '=', 'cancel'),
+            ('state', '!=', 'cancelled'),
+            ('due_date', '!=', False),
+            ('due_date', '>=', today),
+            ('due_date', '<=', limit),
+            ('contract_id.state', 'in', SOON_STATES),
+        ])
+        if lines:
+            lines._generate_invoices(post=True)
+            lines._apply_open_advances()
+        return True
+
+    @api.model
+    def _backfill_due_invoices(self, contract_ids=None):
+        """One-off: invoice every already-due, uninvoiced installment.
+
+        Used to make the plan overdue and the invoice aging buckets agree.
+        It is idempotent and does not touch lines that already have a live
+        invoice (cancelled invoices are re-issued).
+        """
+        today = fields.Date.context_today(self)
+        domain = [
+            '|', ('invoice_id', '=', False), ('invoice_id.state', '=', 'cancel'),
+            ('state', '!=', 'cancelled'),
+            ('due_date', '!=', False),
+            ('due_date', '<=', today),
+            ('contract_id.state', 'in', SOON_STATES),
+        ]
+        if contract_ids:
+            domain.append(('contract_id', 'in', contract_ids))
+        lines = self.search(domain)
+        if lines:
+            lines._generate_invoices(post=True)
+            lines._apply_open_advances()
+        return len(lines)
 
     def _get_invoice_product(self):
         product = self.env['product.product'].search([

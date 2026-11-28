@@ -7,7 +7,6 @@
                 <!-- Ensure UTF-8 encoding is properly set -->
                 <t t-set="base_url" t-value="docs.env['ir.config_parameter'].sudo().get_param('web.base.url')"/>
                 <t t-set="currency" t-value="property.company_id.currency_id"/>
-                <t t-set="currency_symbol" t-value="currency.symbol or 'AED'"/>
                 <t t-set="address" t-value="property.address or ''"/>
                 <t t-set="city" t-value="property.city or ''"/>
                 <t t-set="full_address" t-value="'%s, %s' % (address, city) if address and city else address or city or ''"/>
@@ -261,6 +260,21 @@
                          width: 18px;
                          height: 18px;
                      }
+                     .amenity-item, .nearby-item {
+                         page-break-inside: avoid;
+                     }
+                     .amenity-icon img.amenity-img {
+                         width: 28px;
+                         height: 28px;
+                         border-radius: 4px;
+                     }
+                     .nearby-icon {
+                         width: 24px;
+                         height: 24px;
+                         border-radius: 4px;
+                         vertical-align: middle;
+                         margin-right: 10px;
+                     }
 
                     /* ── NEARBY ── */
                     .nearby-list {
@@ -401,13 +415,13 @@
                                 <div class="cover-meta-label">Price</div>
                                 <div class="cover-meta-value">
                                     <t t-if="property.sale_price">
-                                        <t t-out="currency_symbol"/> <t t-out="'{:,.0f}'.format(property.sale_price)"/>
+                                        <t t-out="property.sale_price" t-options="{'widget': 'monetary', 'display_currency': currency}"/>
                                     </t>
                                     <t t-elif="property.rent_price">
-                                        <t t-out="currency_symbol"/> <t t-out="'{:,.0f}'.format(property.rent_price)"/>/yr
+                                        <t t-out="property.rent_price" t-options="{'widget': 'monetary', 'display_currency': currency}"/>/yr
                                     </t>
                                     <t t-elif="property.price">
-                                        <t t-out="currency_symbol"/> <t t-out="'{:,.0f}'.format(property.price)"/>
+                                        <t t-out="property.price" t-options="{'widget': 'monetary', 'display_currency': currency}"/>
                                     </t>
                                     <t t-else="">Price on Request</t>
                                 </div>
@@ -491,11 +505,11 @@
                             </div>
                             <div class="detail-card" t-if="property.sale_price">
                                 <div class="detail-card-label">Sale Price</div>
-                                <div class="detail-card-value price"><t t-out="currency_symbol"/> <t t-out="'{:,.0f}'.format(property.sale_price)"/></div>
+                                <div class="detail-card-value price"><t t-out="property.sale_price" t-options="{'widget': 'monetary', 'display_currency': currency}"/></div>
                             </div>
                             <div class="detail-card" t-if="property.rent_price">
                                 <div class="detail-card-label">Annual Rent</div>
-                                <div class="detail-card-value price"><t t-out="currency_symbol"/> <t t-out="'{:,.0f}'.format(property.rent_price)"/></div>
+                                <div class="detail-card-value price"><t t-out="property.rent_price" t-options="{'widget': 'monetary', 'display_currency': currency}"/></div>
                             </div>
                         </div>
 
@@ -515,7 +529,8 @@
                                 <t t-foreach="amenities" t-as="amenity">
                                     <div class="amenity-item">
                                         <div class="amenity-icon">
-                                            <img t-att-src="'/sgc_offplan_rental_property_management/static/src/img/icons/diamond.svg'" alt="diamond"/>
+                                            <img t-if="amenity.image" class="amenity-img" t-att-src="image_data_uri(amenity.image)" t-att-alt="amenity.title"/>
+                                            <img t-else="" t-att-src="'/sgc_offplan_rental_property_management/static/src/img/icons/diamond.svg'" alt="diamond"/>
                                         </div>
                                         <span t-out="amenity.title"/>
                                     </div>
@@ -531,7 +546,7 @@
                             <ul class="nearby-list">
                                 <t t-foreach="nearby" t-as="n">
                                     <li class="nearby-item">
-                                        <span class="nearby-name" t-out="n.name"/>
+                                        <span class="nearby-name"><img t-if="n.image" class="nearby-icon" t-att-src="image_data_uri(n.image)" t-att-alt="n.name"/><t t-out="n.name"/></span>
                                     </li>
                                 </t>
                             </ul>

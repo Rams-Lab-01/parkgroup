@@ -67,12 +67,23 @@
             <field name="priority">5</field>
         </record>
 
+        <!-- Batch screening is DISABLED by default.
+
+             Rescreening the whole existing customer base hits the sanctions API
+             once per partner and writes a screening record for each — it is a
+             deliberate, opt-in compliance action, not something to run
+             unattended every week. Screening happens when an operator clicks
+             Run Sanctions Screening on the partner.
+
+             To screen the existing book deliberately, enable this cron from
+             Settings > Technical > Scheduled Actions (or run
+             model.run_batch_screening() from the shell). -->
         <record id="cron_batch_screening" model="ir.cron">
             <field name="name">AML: Batch Sanctions Screening</field>
             <field name="ir_actions_server_id" ref="sa_batch_screening"/>
             <field name="interval_number">7</field>
             <field name="interval_type">days</field>
-            <field name="active" eval="True"/>
+            <field name="active" eval="False"/>
             <field name="priority">5</field>
         </record>
 

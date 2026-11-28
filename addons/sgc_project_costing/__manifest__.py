@@ -27,7 +27,7 @@ Features
     "company": "SGC TECH AI",
     "website": "https://sgctech.ai",
     "category": "Real Estate",
-    "version": "19.0.1.0.0",
+    "version": "19.0.3.1.1",
     "license": "LGPL-3",
     "depends": [
         "account",
@@ -40,8 +40,13 @@ Features
         # Security first: groups must exist before ACL rows reference them.
         "security/project_costing_groups.xml",
         "security/ir.model.access.csv",
+        # Record rules after the models they reference are registered.
+        "security/ir_rule.xml",
         # Actions (report + windows) before views/menus reference them.
         "data/ir_actions.xml",
+        # Developer cost taxonomy and the WBS analytic columns.
+        "data/cost_category_data.xml",
+        "data/analytic_plans.xml",
         # Inherited core views.
         "views/core/property_project_costing_views.xml",
         # Wizard view/action.
@@ -50,6 +55,8 @@ Features
         "reports/project_cost_report.xml",
         # Menus last (they reference the actions above).
         "views/menus.xml",
+        # Scheduled jobs (milestone status rollover).
+        "data/ir_cron.xml",
     ],
     "demo": [],
     "installable": True,

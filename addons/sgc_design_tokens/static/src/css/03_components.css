@@ -1,0 +1,315 @@
+/* -- Global link color: Odoo's default `--link-color-rgb` is plum (#65435c,
+      2.06:1 on the site's navy body). Force brand gold everywhere it applies
+      (nav links & buttons keep their own specific colors). ---------------- */
+:root,
+html {
+  --link-color-rgb: 200, 162, 74 !important;
+  --link-opacity: 1 !important;
+}
+/* -- Underline body links so they are distinguishable without relying on
+      color alone (axe link-in-text-block: gold vs ivory surround = 2.15:1
+      against the 3:1 needed for color-alone). Nav/footer/buttons excluded. */
+#wrap a:not(.btn):not(.nav-link):not(.dropdown-item):not(.navbar-brand) {
+  text-decoration: underline;
+}
+
+
+
+/* ==========================================================================
+   SGC Design Tokens — shared components
+   Targets generic Bootstrap classes already used across contactus, jobs,
+   login, portal, and the property/project listing pages, so those pages
+   get reskinned without template edits. Card/surface rules restore
+   dark-on-ivory contrast against the new navy page background (02_base.css
+   made body/heading text ivory by default).
+   ========================================================================== */
+
+/* -- Cards (property cards, project cards, portal dashboard cards, any
+      generic Bootstrap .card) — ivory surface on the navy page. ---------- */
+.card,
+.property-card,
+.filter-section {
+  background-color: var(--re-card-ivory);
+  color: var(--re-text);
+  border: none;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(6, 16, 29, 0.35);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.card h1, .card h2, .card h3, .card h4, .card h5, .card h6,
+.card .h1, .card .h2, .card .h3, .card .h4, .card .h5, .card .h6 {
+  color: var(--re-text);
+}
+
+.card:hover,
+.property-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 16px 40px rgba(200, 162, 74, 0.18), 0 10px 30px rgba(6, 16, 29, 0.4);
+}
+
+/* Location pin + generic muted icon accents inside cards. */
+.card .fa-map-marker,
+.property-card .fa-map-marker {
+  color: var(--re-accent);
+}
+
+/* -- Price displays — ported forward unchanged from the pre-existing
+      sgc_scroll_hero_homepage/views/layout.xml rule (WCAG contrast already
+      verified there: navy-on-ivory is 6.51:1). Bootstrap's .text-primary
+      utility class carries !important, so this must too. --------------- */
+.property-card .text-primary,
+h2.text-primary,
+span.text-primary.font-weight-bold {
+  color: var(--re-primary) !important;
+  font-family: var(--re-font-body);
+  font-weight: 700;
+  font-size: 1.05em;
+}
+
+/* -- Badges — property type / status / bed-bath-sqft metadata chips. ---- */
+.badge.badge-primary,
+.badge.bg-primary {
+  background-color: var(--re-primary) !important;
+  color: var(--re-bg) !important;
+}
+.badge.badge-success,
+.badge.bg-success {
+  background-color: #2A5B3A !important;
+  color: var(--re-bg) !important;
+}
+.badge.badge-secondary,
+.badge.bg-secondary {
+  background-color: #6B3A2A !important;
+  color: var(--re-bg) !important;
+}
+.badge.badge-info,
+.badge.bg-info {
+  background-color: var(--re-surface) !important;
+  color: var(--re-text-page) !important;
+}
+
+/* Older/alternate property-status class names from the original design
+   system — kept in case any template still uses them. */
+.badge.badge-available, .o_property_state_available, .property_state_available {
+  background-color: var(--re-primary);
+  color: var(--re-bg);
+}
+.badge.badge-booked, .o_property_state_booked, .property_state_booked {
+  background-color: #8A6A2A;
+  color: var(--re-bg);
+}
+.badge.badge-sold, .o_property_state_sold, .property_state_sold {
+  background-color: #6B3A2A;
+  color: var(--re-bg);
+}
+.badge.badge-rented, .o_property_state_rented, .property_state_rented {
+  background-color: #2A5B3A;
+  color: var(--re-bg);
+}
+.badge.badge-under_maintenance, .o_property_state_under_maintenance, .property_state_under_maintenance {
+  background-color: var(--re-text-muted);
+  color: var(--re-bg);
+}
+
+/* -- Buttons -------------------------------------------------------------- */
+.btn-primary {
+  background-image: none !important;
+  background-color: var(--re-accent);
+  border-color: var(--re-accent);
+  /* Navy #081B30 on gold #C8A24A = 7.21:1 (WCAG AAA). */
+  color: #081B30;
+  font-family: var(--re-font-body);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.btn-primary:hover, .btn-primary:focus {
+  background-color: #D2AC5E;
+  border-color: #D2AC5E;
+  color: #081B30;
+}
+
+.btn-outline-primary {
+  color: var(--re-accent);
+  border-color: var(--re-accent);
+  border-radius: 999px;
+  font-weight: 600;
+  background-color: transparent;
+}
+.btn-outline-primary:hover, .btn-outline-primary:focus {
+  background-color: var(--re-accent);
+  border-color: var(--re-accent);
+  color: var(--re-primary);
+}
+
+/* -- Listing-page filter / search forms — ported forward unchanged from
+      the pre-existing layout.xml rule. --------------------------------- */
+.o_property_listing_filter .form-control,
+.o_property_listing_filter .form-select,
+.o_wsale_products_searchbar input,
+.o_searchbar input,
+.property_filter_form .form-control,
+.property_filter_form .form-select,
+.filter-section .form-control,
+.filter-section .form-select,
+.o_jobs_topbar_search_bar input,
+.o_jobs_topbar_search_bar select {
+  border-radius: 12px;
+  border: 1px solid rgba(107, 100, 89, 0.25);
+  background-color: #fff;
+}
+
+.o_property_listing_filter .form-control:focus,
+.o_property_listing_filter .form-select:focus,
+.o_wsale_products_searchbar input:focus,
+.o_searchbar input:focus,
+.property_filter_form .form-control:focus,
+.property_filter_form .form-select:focus,
+.filter-section .form-control:focus,
+.filter-section .form-select:focus,
+.o_jobs_topbar_search_bar input:focus,
+.o_jobs_topbar_search_bar select:focus {
+  border-color: var(--re-accent);
+  box-shadow: 0 0 0 4px rgba(200, 162, 74, 0.25);
+  outline: none;
+}
+
+/* -- Utility/meta icons (jobs cards, contact/share snippets) — gold accent
+      tint, matching the .card .fa-map-marker precedent above. ----------- */
+.o_job_infos i.fa,
+i.fa-comment,
+i.fa-envelope,
+i.fa-phone {
+  color: var(--re-accent);
+}
+
+/* -- Generic page-header title band (s_title snippet: Contact Us, Jobs,
+      and other default Odoo pages that use it without a background image)
+      — transparent so the body-level animated gold shader
+      (sgc_design_tokens/05_shader_bg.js) shows through instead of being
+      covered by a flat opaque band. -------------------------------------- */
+.s_title.bg-black-50 {
+  background-color: transparent !important;
+}
+
+/* -- Generic icon badge — circular gold-tinted icon chip, for feature/value
+      lists on any page (About, Services, etc.). Not scoped to a specific
+      module; reusable design-system component. --------------------------- */
+.re-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(200, 162, 74, 0.14);
+  color: var(--re-accent);
+  font-size: 1.1rem;
+}
+.re-icon-badge-lg {
+  width: 56px;
+  height: 56px;
+  font-size: 1.4rem;
+}
+
+/* -- .text-muted contrast fix — Bootstrap's default (rgba(33,37,41,.75), a
+      dark gray meant for light backgrounds) is nearly invisible on the bare
+      navy page (e.g. portal page subtitles sitting directly on body, not
+      inside a card). Give it a legible page-level tone by default, and
+      restore the original dark-muted tone inside ivory surfaces where it
+      already reads fine. --------------------------------------------- */
+.text-muted {
+  color: var(--re-text-page-muted) !important;
+}
+.card .text-muted,
+.property-card .text-muted,
+.filter-section .text-muted,
+.oe_website_login_container .text-muted {
+  color: var(--re-text-muted) !important;
+}
+
+/* -- Portal alert banners (e.g. "Invoices to pay") and secondary buttons —
+      retint Bootstrap's default blue alert / gray button to match the
+      ivory/gold system. ---------------------------------------------- */
+.alert-primary {
+  background-color: rgba(200, 162, 74, 0.14);
+  border-color: var(--re-hairline);
+  color: var(--re-text-page);
+}
+.alert-primary .btn-secondary,
+.btn-secondary {
+  background-color: var(--re-surface);
+  border-color: var(--re-surface);
+  color: var(--re-text-page);
+}
+.btn-secondary:hover {
+  background-color: var(--re-primary);
+  border-color: var(--re-primary);
+  color: var(--re-text-page);
+}
+
+/* -- Login / auth pages (web.login_layout via .oe_website_login_container)
+      — elevate the bare form into an ivory card with gold hairline border
+      so clients never see the default unstyled Odoo login during demos.
+      Pure CSS against Odoo's own wrapper class; no template edits. ------ */
+.oe_website_login_container {
+  max-width: 440px;
+  margin: 96px auto;
+  background: var(--re-card-ivory);
+  border-radius: 20px;
+  padding: 48px 40px;
+  box-shadow: 0 20px 60px rgba(6, 16, 29, 0.45);
+  border: 1px solid var(--re-hairline);
+}
+.oe_website_login_container h1,
+.oe_website_login_container h2,
+.oe_website_login_container label,
+.oe_website_login_container p {
+  color: var(--re-text);
+}
+.oe_website_login_container .form-control {
+  border-radius: 10px;
+  border: 1px solid rgba(107, 100, 89, 0.25);
+}
+
+/* -- Footer — bg is already --re-bg-page (confirmed via computed style),
+      but its links inherit Odoo's Website Builder color-combination (o_cc)
+      link color with !important, which beats an unqualified override;
+      match that specificity here. */
+footer.o_footer,
+footer.o_footer .o_footer_copyright {
+  background-color: var(--re-bg-page) !important;
+  color: var(--re-text-page) !important;
+}
+footer.o_footer h5,
+footer.o_footer h6,
+footer.o_footer .o_footer_title {
+  color: var(--re-text-page) !important;
+}
+footer.o_footer a:not(.btn),
+footer.o_footer .o_footer_copyright a,
+footer.o_footer .o_footer_copyright_name,
+footer.o_footer .o_footer_copyright .small {
+  color: var(--re-text-page) !important;
+}
+footer.o_footer a:not(.btn):hover {
+  color: var(--re-accent-hover) !important;
+}
+
+/* -- /website/info stock Odoo page: plum links (2.06:1 on navy) -> gold --- */
+#wrap.o_website_info a {
+  color: var(--re-accent) !important;
+  text-decoration: underline !important;
+}
+#wrap.o_website_info a:hover {
+  color: #D8B56A !important;
+}
+
+/* -- Spec pills (property detail page: bed/bath/area chips). ------------ */
+.o-spec-pill {
+  background: rgba(200, 162, 74, 0.14);
+  color: var(--re-primary);
+}

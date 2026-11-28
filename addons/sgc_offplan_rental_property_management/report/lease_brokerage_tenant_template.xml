@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ============================================================= -->
+    <!-- Lease Brokerage Agreement  -  Broker and Tenant               -->
+    <!-- (RERA/RL/RB / No.2 / Vr.3  -  Dubai Land Department)          -->
+    <!--                                                               -->
+    <!-- Two-page regulatory clone of the official paper form, printed -->
+    <!-- from a rent.contract (the tenancy the broker is placing for   -->
+    <!-- the tenant). Uses the DLD light-green theme so the header     -->
+    <!-- (Gov. of Dubai emblem + RERA + DLD) and section bands match   -->
+    <!-- the official Word template exactly.                           -->
+    <!-- ============================================================= -->
+
+    <template id="lease_brokerage_tenant_template">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="company" t-value="o.company_id or env.company"/>
+                <t t-set="prop" t-value="o.property_id"/>
+                <t t-set="tenant" t-value="o.tenant_id"/>
+                <t t-set="agent" t-value="prop.listing_agent_id if prop else False"/>
+                <t t-set="mon" t-value="o.currency_id or company.currency_id"/>
+                <t t-set="fd" t-value="lambda d: d.strftime('%d %b %Y') if d else ' - '"/>
+                <t t-set="broker_orn" t-value="(company.partner_id.sgc_broker_orn if 'sgc_broker_orn' in company.partner_id._fields else '') or ((agent.sgc_broker_orn if 'sgc_broker_orn' in agent._fields else '') if agent else '') or ''"/>
+                <t t-set="broker_brn" t-value="((agent.sgc_broker_brn if 'sgc_broker_brn' in agent._fields else '') if agent else '') or (company.partner_id.sgc_broker_brn if 'sgc_broker_brn' in company.partner_id._fields else '') or ''"/>
+                <t t-set="trade_license" t-value="company.partner_id.company_registry or ''"/>
+                <t t-set="owner_lines" t-value="o.commission_line_ids.filtered(lambda l: l.payer_type == 'landlord')"/>
+                <t t-set="tenant_lines" t-value="o.commission_line_ids.filtered(lambda l: l.payer_type == 'tenant')"/>
+                <t t-set="owner_amount" t-value="sum(owner_lines.mapped('amount_total'))"/>
+                <t t-set="tenant_amount" t-value="sum(tenant_lines.mapped('amount_total'))"/>
+                <t t-set="owner_pct" t-value="sum(owner_lines.mapped('commission_percentage'))"/>
+                <t t-set="tenant_pct" t-value="sum(tenant_lines.mapped('commission_percentage'))"/>
+                <t t-set="ptype" t-value="prop.property_type if prop else False"/>
+
+                <div class="o_pmg_doc article o_pmg_theme_dld"
+                     t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+                    <t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
+
+                    <t t-set="report_theme">dld</t>
+                    <t t-set="report_ref" t-value="o.name or ' - '"/>
+                    <t t-set="report_ref_label">Agreement Number:</t>
+                    <t t-set="report_ref_label_ar">رقم الاتفاقية:</t>
+                    <t t-set="report_date" t-value="fd(datetime.date.today())"/>
+
+                    <t t-set="report_title_ar">اتفاقية وساطة في التأجير بين الوسيط والمستأجر</t>
+                    <t t-set="report_title">LEASE BROKERAGE AGREEMENT BETWEEN THE BROKER AND TENANT</t>
+                    <t t-set="report_subtitle">RERA/RL/RB No. 2 / Vr. 3  -  Dubai Land Department  -  United Arab Emirates</t>
+                    <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
+
+                    <!-- ================= PAGE 1 ================= -->
+
+                    <!-- BROKER DETAILS -->
+                    <div class="o_pmg_section o_pmg_keep">
+                        <div class="o_pmg_section-heading">
+                            <span class="o_pmg_h-en">Broker Details</span>
+                            <span class="o_pmg_h-ar" dir="rtl">بيانات الوسيط</span>
+                        </div>
+                        <div class="o_pmg_section-body">
+                            <table class="o_pmg_dl">
+                                <tr>
+                                    <td class="o_pmg_dl-label">ORN</td>
+                                    <td class="o_pmg_dl-value" t-out="broker_orn or ' - '"/>
+                                </tr>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Company Name</td>
+                                    <td class="o_pmg_dl-value" t-out="company.name or ' - '"/>
+                                </tr>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Commercial License Number</td>
+                                    <td class="o_pmg_dl-value" t-out="trade_license or ' - '"/>
+                                </tr>
+                            </table>
+                            <div class="o_pmg_grid-2" style="margin-top:8px;">
+                                <table class="o_pmg_dl">
+                                    <tr><td class="o_pmg_dl-label">BRN</td><td class="o_pmg_dl-value" t-out="broker_brn or ' - '"/></tr>
+                                    <tr><td class="o_pmg_dl-label">Broker's Name</td><td class="o_pmg_dl-value" t-out="(agent.name if agent else '') or company.name or ' - '"/></tr>
+                                </table>
+                                <table class="o_pmg_dl">
+                                    <tr><td class="o_pmg_dl-label">Mobile</td><td class="o_pmg_dl-value" t-out="company.partner_id.phone or (agent.phone if agent else '') or ' - '"/></tr>
+                                    <tr><td class="o_pmg_dl-label">Phone</td><td class="o_pmg_dl-value" t-out="company.partner_id.phone or company.phone or ' - '"/></tr>
+                                </table>
+                            </div>
+                            <table class="o_pmg_dl">
+                                <tr>
+                                    <td class="o_pmg_dl-label">Address</td>
+                                    <td class="o_pmg_dl-value" style="white-space: pre-line;" t-out="company.partner_id.contact_address or company.partner_id.street or ' - '"/>
+                                </tr>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Email</td>
+                                    <td class="o_pmg_dl-value" t-out="company.email or company.partner_id.email or ' - '"/>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- TENANT DETAILS -->
+                    <div class="o_pmg_section o_pmg_keep">
+                        <div class="o_pmg_section-heading">
+                            <span class="o_pmg_h-en">Tenant Details</span>
+                            <span class="o_pmg_h-ar" dir="rtl">بيانات المستأجر</span>
+                        </div>
+                        <div class="o_pmg_section-body">
+                            <table class="o_pmg_dl">
+                                <tr>
+                                    <td class="o_pmg_dl-label">Tenant's Name</td>
+                                    <td class="o_pmg_dl-value" t-out="tenant.name or ' - '"/>
+                                </tr>
+                            </table>
+                            <div class="o_pmg_grid-2" style="margin-top:8px;">
+                                <table class="o_pmg_dl">
+                                    <tr><td class="o_pmg_dl-label">Emirates ID No</td><td class="o_pmg_dl-value" t-out="tenant.x_emirates_id or ' - '"/></tr>
+                                    <tr><td class="o_pmg_dl-label">Expiry Date</td><td class="o_pmg_dl-value" t-out="tenant.x_residency_expiry_date.strftime('%d %b %Y') if tenant.x_residency_expiry_date else ' - '"/></tr>
+                                    <tr><td class="o_pmg_dl-label">Mobile</td><td class="o_pmg_dl-value" t-out="tenant.phone or ' - '"/></tr>
+                                    <tr><td class="o_pmg_dl-label">Phone</td><td class="o_pmg_dl-value" t-out="tenant.phone or ' - '"/></tr>
+                                </table>
+                                <table class="o_pmg_dl">
+                                    <tr><td class="o_pmg_dl-label">Nationality</td><td class="o_pmg_dl-value" t-out="tenant.x_nationality_id.name or tenant.country_id.name or ' - '"/></tr>
+                                    <tr><td class="o_pmg_dl-label">Passport No</td><td class="o_pmg_dl-value" t-out="tenant.x_passport_number or ' - '"/></tr>
+                                    <tr><td class="o_pmg_dl-label">P.O. Box</td><td class="o_pmg_dl-value" t-out="tenant.zip or ' - '"/></tr>
+                                    <tr><td class="o_pmg_dl-label">Email</td><td class="o_pmg_dl-value" t-out="tenant.email or ' - '"/></tr>
+                                </table>
+                            </div>
+                            <table class="o_pmg_dl">
+                                <tr>
+                                    <td class="o_pmg_dl-label">Address</td>
+                                    <td class="o_pmg_dl-value" style="white-space: pre-line;" t-out="tenant.contact_address or tenant.street or ' - '"/>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- PROPERTY DETAILS -->
+                    <div class="o_pmg_section o_pmg_keep">
+                        <div class="o_pmg_section-heading">
+                            <span class="o_pmg_h-en">Property Details</span>
+                            <span class="o_pmg_h-ar" dir="rtl">بيانات العقار</span>
+                        </div>
+                        <div class="o_pmg_section-body">
+                            <table class="o_pmg_dl">
+                                <tr>
+                                    <td class="o_pmg_dl-label">Type</td>
+                                    <td class="o_pmg_dl-value">
+                                        Villa <strong t-out="'( X )' if ptype == 'villa' else '(   )'"/> &#160;
+                                        Apartment <strong t-out="'( X )' if ptype == 'residential' else '(   )'"/> &#160;
+                                        Shop <strong t-out="'( X )' if ptype == 'shop' else '(   )'"/> &#160;
+                                        Office <strong t-out="'( X )' if ptype == 'commercial' else '(   )'"/> &#160;
+                                        Warehouse <strong t-out="'( X )' if ptype == 'industrial' else '(   )'"/> &#160;
+                                        Other <strong t-out="'( X )' if ptype == 'land' else '(   )'"/>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Area</td>
+                                    <td class="o_pmg_dl-value" t-out="(prop.region_id.name if prop and prop.region_id else '') or (prop.city if prop else '') or ' - '"/>
+                                </tr>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Approximate Rental Budget</td>
+                                    <td class="o_pmg_dl-value"><span t-out="o.rent_amount" t-options="{'widget': 'monetary', 'display_currency': mon}"/></td>
+                                </tr>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Services and General information</td>
+                                    <td class="o_pmg_dl-value" style="min-height:22mm;" t-out="o.notes or ' '"/>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- ================= PAGE 2 ================= -->
+                    <div class="o_pmg_break-before">
+                        <div class="o_pmg_section o_pmg_keep">
+                            <div class="o_pmg_section-heading">
+                                <span class="o_pmg_h-en">Commission &amp; Agreement Period</span>
+                                <span class="o_pmg_h-ar" dir="rtl">العمولة ومدة الاتفاقية</span>
+                            </div>
+                            <div class="o_pmg_section-body">
+                                <div class="o_pmg_grid-2">
+                                    <table class="o_pmg_dl">
+                                        <tr><td class="o_pmg_dl-label">Agreement Start Date</td><td class="o_pmg_dl-value" t-out="fd(o.start_date)"/></tr>
+                                    </table>
+                                    <table class="o_pmg_dl">
+                                        <tr><td class="o_pmg_dl-label">Agreement End Date</td><td class="o_pmg_dl-value" t-out="fd(o.end_date)"/></tr>
+                                    </table>
+                                </div>
+                                <table class="o_pmg_dl">
+                                    <tr>
+                                        <td class="o_pmg_dl-label">Commission</td>
+                                        <td class="o_pmg_dl-value"><span t-out="owner_amount + tenant_amount" t-options="{'widget': 'monetary', 'display_currency': mon}"/></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="o_pmg_dl-label">To be Paid by Owner</td>
+                                        <td class="o_pmg_dl-value">
+                                            Amount (AED) <strong t-out="'{:,.2f}'.format(owner_amount)"/>
+                                            &#160;&#160;or&#160;&#160; % <strong t-out="'{:,.2f}'.format(owner_pct)"/>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td class="o_pmg_dl-label">To be Paid by Tenant</td>
+                                        <td class="o_pmg_dl-value">
+                                            Amount (AED) <strong t-out="'{:,.2f}'.format(tenant_amount)"/>
+                                            &#160;&#160;or&#160;&#160; % <strong t-out="'{:,.2f}'.format(tenant_pct)"/>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- SIGNATURE OF THE PARTIES: FIRST PARTY (BROKER OFFICE) -->
+                        <div class="o_pmg_section o_pmg_keep">
+                            <div class="o_pmg_section-heading">
+                                <span class="o_pmg_h-en">Signature of the Parties</span>
+                                <span class="o_pmg_h-ar" dir="rtl">توقيع الأطراف</span>
+                            </div>
+                            <div class="o_pmg_section-body">
+                                <div style="font-weight:700;font-size:9pt;padding-bottom:5px;">
+                                    First Party [The Broker Office]
+                                    <span style="float:right;font-family:'PMGArabic','Noto Naskh Arabic',serif;" dir="rtl">الطرف الأول (مكتب الوساطة)</span>
+                                </div>
+                                <table class="o_pmg_dl">
+                                    <tr><td class="o_pmg_dl-label">Name</td><td class="o_pmg_dl-value" t-out="(agent.name if agent else '') or company.name or ' - '"/></tr>
+                                    <tr><td class="o_pmg_dl-label">Title</td><td class="o_pmg_dl-value">Authorised Signatory</td></tr>
+                                    <tr><td class="o_pmg_dl-label">Date</td><td class="o_pmg_dl-value" t-out="fd(datetime.date.today())"/></tr>
+                                    <tr><td class="o_pmg_dl-label">Signature and stamp</td><td class="o_pmg_dl-value" style="height:20mm;">&#160;</td></tr>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- SIGNATURE OF THE PARTIES: SECOND PARTY (TENANT) -->
+                        <div class="o_pmg_section o_pmg_keep">
+                            <div class="o_pmg_section-heading">
+                                <span class="o_pmg_h-en">Signature of the Parties</span>
+                                <span class="o_pmg_h-ar" dir="rtl">توقيع الأطراف</span>
+                            </div>
+                            <div class="o_pmg_section-body">
+                                <div style="font-weight:700;font-size:9pt;padding-bottom:5px;">
+                                    Second Party (Tenant)
+                                    <span style="float:right;font-family:'PMGArabic','Noto Naskh Arabic',serif;" dir="rtl">الطرف الثاني (المستأجر)</span>
+                                </div>
+                                <table class="o_pmg_dl">
+                                    <tr><td class="o_pmg_dl-label">Name</td><td class="o_pmg_dl-value" t-out="tenant.name or ' - '"/></tr>
+                                    <tr><td class="o_pmg_dl-label">Title</td><td class="o_pmg_dl-value">Tenant</td></tr>
+                                    <tr><td class="o_pmg_dl-label">Date</td><td class="o_pmg_dl-value" t-out="fd(datetime.date.today())"/></tr>
+                                    <tr><td class="o_pmg_dl-label">Signature and stamp</td><td class="o_pmg_dl-value" style="height:20mm;">&#160;</td></tr>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <t t-set="report_name">Lease Brokerage Agreement - Broker &amp; Tenant</t>
+                    <t t-set="report_revision">RERA/RL/RB / No.2 / Vr.3 / Issue Date: March.2017</t>
+                    <t t-set="report_footer_note">This is a computer-generated document. Terms are binding upon signature.</t>
+                    <t t-call="sgc_offplan_rental_property_management.property_report_footer"/>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

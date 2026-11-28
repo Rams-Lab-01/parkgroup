@@ -33,6 +33,44 @@ class CommissionLine(models.Model):
         help='The other beneficiary line this percentage is calculated against, '
              'when Computation Type is "Commission Received".',
     )
+    auto_generated = fields.Boolean(
+        string='Auto Generated',
+        default=False,
+        readonly=True,
+        copy=False,
+        help='Set when the weekly eligibility run raised the draft invoice. '
+             'Auto-generated records cannot be reset or deleted; finance must '
+             'post or cancel the invoice instead.',
+    )
+
+    def write(self, vals):
+        # A line that already produced an invoice is a financial record: it may
+        # not be pushed back to Draft (which would allow a second invoice) and
+        # its vendor may only be corrected by Finance, and only after approval.
+        if vals.get('state') == 'draft':
+            locked = self.sudo().filtered(lambda line: line.bill_id)
+            if locked:
+                raise UserError(_(
+                    'Cannot reset %s to Draft: an invoice has already been '
+                    'generated. Cancel the invoice first.'
+                ) % ', '.join(locked.mapped('display_name')))
+        if 'partner_id' in vals:
+            approved = self.sudo().filtered(
+                lambda line: line.state in ('approved', 'paid'))
+            if approved and not self.env.user.has_group('account.group_account_manager'):
+                raise UserError(_(
+                    'Only Finance can change the vendor once a commission line '
+                    'is approved.'
+                ))
+        return super().write(vals)
+
+    def unlink(self):
+        locked = self.sudo().filtered(lambda line: line.bill_id)
+        if locked:
+            raise UserError(_(
+                'Cannot delete %s: a commission invoice is linked to it.'
+            ) % ', '.join(locked.mapped('display_name')))
+        return super().unlink()
 
     @api.depends('contract_id.sale_price', 'computation_type',
                  'commission_percentage', 'commission_fixed_amount', 'base_line_id')

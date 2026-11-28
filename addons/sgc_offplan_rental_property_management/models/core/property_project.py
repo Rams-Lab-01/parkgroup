@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
+from datetime import timedelta
 
 
 class PropertyProject(models.Model):
@@ -47,7 +48,7 @@ class PropertyProject(models.Model):
     zip = fields.Char(string='ZIP')
 
     # Geographic coordinates (nullable — only populated for live developments so
-    # the dashboard map renders only real, verified pins. Set via the parkgroup ORM
+    # the dashboard map renders only real, verified pins. Set via the ORM
     # during deployment; never from a migration script).
     geo_latitude = fields.Float(string='Geo Latitude', default=0.0)
     geo_longitude = fields.Float(string='Geo Longitude', default=0.0)
@@ -254,3 +255,132 @@ class PropertyProject(models.Model):
                 raise UserError(_('Only cancelled projects can be reset to draft.'))
             rec.state = 'draft'
         return True
+
+    # ------------------------------------------------------------------ #
+    # Sales & Collection Efficiency KPIs (project monitoring dashboard).
+    # Aggregated live from the SPA-signed (sold) contracts of the project
+    # and their installments; no stored state so values are always fresh.
+    # ------------------------------------------------------------------ #
+    currency_id = fields.Many2one(
+        'res.currency', string='Currency',
+        related='company_id.currency_id', readonly=True,
+    )
+    kpi_contracts = fields.Integer(
+        string='Sold Contracts', compute='_compute_efficiency_kpis')
+    kpi_sales_value = fields.Monetary(
+        string='Project Sales Value', currency_field='currency_id',
+        compute='_compute_efficiency_kpis')
+    kpi_avg_unit_price = fields.Monetary(
+        string='Average Unit Price', currency_field='currency_id',
+        compute='_compute_efficiency_kpis')
+    kpi_collected = fields.Monetary(
+        string='Total Sales Collection', currency_field='currency_id',
+        compute='_compute_efficiency_kpis')
+    kpi_balance = fields.Monetary(
+        string='Total Balance', currency_field='currency_id',
+        compute='_compute_efficiency_kpis')
+    kpi_ar = fields.Monetary(
+        string='Receivables (Due & Unpaid)', currency_field='currency_id',
+        compute='_compute_efficiency_kpis')
+    # NOTE: the three *_pct fields below hold 0..1 RATIOS, not 0..100 numbers.
+    # They are rendered with widget="percentage", and Odoo's percentage widget
+    # multiplies the stored value by 100
+    # (addons/web/static/src/views/fields/formatters.js -> formatPercentage
+    #  does `formatFloatNumber(value * 100, options)`).
+    # Returning a 0..100 number here renders 100x too large: a genuine 45.82 %
+    # collection efficiency was displayed as 4582.26 %.  Same rule as
+    # sale_contract.collection_pct_ratio, which already divides by 100.
+    kpi_collection_pct = fields.Float(
+        string='Collection Efficiency (%)', compute='_compute_efficiency_kpis')
+    kpi_dso = fields.Float(
+        string='DSO (days)', compute='_compute_efficiency_kpis')
+    kpi_absorption_pct = fields.Float(
+        string='Absorption (%)', compute='_compute_efficiency_kpis')
+    kpi_due_to_date = fields.Monetary(
+        string='Due To Date', currency_field='currency_id',
+        compute='_compute_efficiency_kpis')
+    kpi_schedule_pct = fields.Float(
+        string='Collected vs Due (%)', compute='_compute_efficiency_kpis')
+    kpi_overdue_amount = fields.Monetary(
+        string='Plan Overdue Amount', currency_field='currency_id',
+        compute='_compute_efficiency_kpis')
+    kpi_overdue_contracts = fields.Integer(
+        string='Plan Overdue Contracts', compute='_compute_efficiency_kpis')
+    kpi_forecast_30 = fields.Monetary(
+        string='Expected Next 30 Days', currency_field='currency_id',
+        compute='_compute_efficiency_kpis')
+    kpi_forecast_90 = fields.Monetary(
+        string='Expected Next 90 Days', currency_field='currency_id',
+        compute='_compute_efficiency_kpis')
+    kpi_projected_close = fields.Date(
+        string='Projected Completion', compute='_compute_efficiency_kpis')
+
+    @api.depends('company_id', 'property_count', 'sold_count')
+    def _compute_efficiency_kpis(self):
+        sold_states = ('spa_signed', 'certificate_issued', 'in_progress', 'handover')
+        Installment = self.env['sale.contract.installment']
+        today = fields.Date.context_today(self)
+        d30 = today + timedelta(days=30)
+        d90 = today + timedelta(days=90)
+        for rec in self:
+            lines = Installment.search([
+                ('contract_id.property_id.project_id', '=', rec.id),
+                ('contract_id.state', 'in', list(sold_states)),
+                ('state', '!=', 'cancelled'),
+            ])
+            sales_value = collected = due_to_date = overdue_amount = 0.0
+            forecast_30 = forecast_90 = 0.0
+            last_due = False
+            contracts = set()
+            overdue_contracts = set()
+            for line in lines:
+                amt = line.amount or 0.0
+                inv = line.invoice_id
+                paid = 0.0
+                if inv and inv.state == 'posted':
+                    paid = min(max(amt - (inv.amount_residual or 0.0), 0.0), amt)
+                sales_value += amt
+                collected += paid
+                contracts.add(line.contract_id.id)
+                dd = line.due_date
+                if dd:
+                    if last_due is False or dd > last_due:
+                        last_due = dd
+                    if dd <= today:
+                        due_to_date += amt
+                    if dd < today:
+                        if paid + 0.005 < amt:
+                            overdue_amount += amt - paid
+                            overdue_contracts.add(line.contract_id.id)
+                    elif dd <= today:
+                        pass  # due today: current, not overdue
+                    elif dd <= d30:
+                        forecast_30 += amt
+                    elif dd <= d90:
+                        forecast_90 += amt
+            sold_units = rec.sold_count or 0
+            total_units = rec.property_count or 0
+            balance = sales_value - collected
+            # Receivables = amount already due per the plan but not yet collected.
+            receivables = max(due_to_date - collected, 0.0)
+            rec.kpi_contracts = len(contracts)
+            rec.kpi_sales_value = sales_value
+            rec.kpi_avg_unit_price = (sales_value / sold_units) if sold_units else 0.0
+            rec.kpi_collected = collected
+            rec.kpi_balance = balance
+            rec.kpi_ar = receivables
+            # 0..1 ratio: the view renders this with widget="percentage".
+            rec.kpi_collection_pct = (collected / sales_value) if sales_value else 0.0
+            # AR-style DSO: days to collect the receivables at the contracted
+            # sales run-rate  ->  (Receivables / Sales Value) x 365.
+            rec.kpi_dso = (receivables / sales_value * 365.0) if sales_value else 0.0
+            rec.kpi_due_to_date = due_to_date
+            # 0..1 ratio: the view renders this with widget="percentage".
+            rec.kpi_schedule_pct = (collected / due_to_date) if due_to_date else 0.0
+            rec.kpi_overdue_amount = overdue_amount
+            rec.kpi_overdue_contracts = len(overdue_contracts)
+            rec.kpi_forecast_30 = forecast_30
+            rec.kpi_forecast_90 = forecast_30 + forecast_90
+            rec.kpi_projected_close = last_due or False
+            # 0..1 ratio: the view renders this with widget="percentage".
+            rec.kpi_absorption_pct = (sold_units / total_units) if total_units else 0.0

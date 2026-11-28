@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    AML Risk Assessment Report — aml_compliance
+    =========================================================
+    Model  : aml.risk.assessment
+    Report : aml_compliance.report_risk_assessment_document
+    Purpose: Formal record of a customer's computed/reviewed/approved AML
+             risk score, for the compliance file and MLRO audit trail.
+    Author : SGC TECH AI
+    Depends: kyc_management.kyc_report_styles for shared styling (see
+             kyc_management/reports/kyc_report_common.xml).
+-->
 <odoo>
     <data>
         <record id="risk_assessment_report_action" model="ir.actions.report">
@@ -6,46 +17,117 @@
             <field name="model">aml.risk.assessment</field>
             <field name="report_type">qweb-pdf</field>
             <field name="report_name">aml_compliance.report_risk_assessment_document</field>
+            <field name="report_file">aml_compliance.report_risk_assessment_document</field>
             <field name="print_report_name">'AML_Risk_Assessment_%s' % (object.name or object.id)</field>
+            <field name="binding_model_id" ref="model_aml_risk_assessment"/>
+            <field name="binding_type">report</field>
+            <field name="paperformat_id" ref="base.paperformat_euro"/>
         </record>
 
         <template id="report_risk_assessment_document">
             <t t-call="web.html_container">
                 <t t-foreach="docs" t-as="o">
                     <t t-call="web.external_layout">
-                        <div class="page">
-                            <h2>AML Risk Assessment</h2>
-                            <p><strong>Reference:</strong> <span t-field="o.name"/></p>
-                            <p><strong>Customer:</strong> <span t-field="o.partner_id"/></p>
-                            <p><strong>KYC Application:</strong> <span t-field="o.kyc_application_id"/></p>
-                            <p><strong>Assessment Date:</strong> <span t-field="o.assessment_date" t-options='{"widget": "datetime"}'/></p>
-                            <p><strong>Assessment Type:</strong> <span t-field="o.assessment_type"/></p>
+                        <t t-call="kyc_management.kyc_report_styles"/>
+                        <t t-set="risk_badge" t-value="{
+                            'low': 'kyc_badge-ok',
+                            'medium': 'kyc_badge-info',
+                            'high': 'kyc_badge-warn',
+                            'very_high': 'kyc_badge-fail',
+                        }"/>
+                        <div class="page kyc_doc">
 
-                            <h3>Risk Outcome</h3>
-                            <p><strong>Computed Score:</strong> <span t-field="o.computed_risk_score"/></p>
-                            <p><strong>Computed Level:</strong> <span t-field="o.computed_risk_level"/></p>
-                            <p><strong>Final Level:</strong> <span t-field="o.final_risk_level"/></p>
-                            <p><strong>Requires EDD:</strong>
-                                <t t-if="o.requires_edd">Yes</t>
-                                <t t-else="">No</t>
-                            </p>
-                            <p t-if="o.edd_reason"><strong>EDD Reason:</strong> <span t-field="o.edd_reason"/></p>
+                            <div class="kyc_title-band">
+                                <div class="kyc_title-main">AML RISK ASSESSMENT</div>
+                                <div class="kyc_title-sub">
+                                    UAE Federal Decree-Law No. 20 of 2018 &#8212; Customer Risk Classification
+                                </div>
+                            </div>
 
-                            <h3>Review And Approval</h3>
-                            <p><strong>Reviewer:</strong> <span t-field="o.reviewer_id"/></p>
-                            <p><strong>Review Date:</strong> <span t-field="o.review_date" t-options='{"widget": "datetime"}'/></p>
-                            <p><strong>Review Notes:</strong> <span t-field="o.review_notes"/></p>
-                            <p><strong>Approved By:</strong> <span t-field="o.approved_by_id"/></p>
-                            <p><strong>Approval Date:</strong> <span t-field="o.approval_date" t-options='{"widget": "datetime"}'/></p>
+                            <div class="row" style="margin-bottom:4pt; margin-top:2pt;">
+                                <div class="col-6">
+                                    <span style="font-size:9pt;">
+                                        <strong>Assessment Reference:</strong>&#160;
+                                        <span t-field="o.name" class="kyc_mono"/>
+                                    </span>
+                                </div>
+                                <div class="col-3">
+                                    <span style="font-size:9pt;">
+                                        <strong>Type:</strong>&#160;
+                                        <t t-esc="dict(o._fields['assessment_type'].selection).get(o.assessment_type, o.assessment_type)"/>
+                                    </span>
+                                </div>
+                                <div class="col-3 text-end">
+                                    <span style="font-size:9pt;">
+                                        <strong>Date:</strong>&#160;
+                                        <t t-if="o.assessment_date"><span t-field="o.assessment_date" t-options='{"widget": "datetime"}'/></t>
+                                        <t t-else="">&#8212;</t>
+                                    </span>
+                                </div>
+                            </div>
 
-                            <h3>Factor Scores</h3>
-                            <table class="table table-sm table-bordered">
+                            <hr class="kyc_divider"/>
+
+                            <div class="kyc_section-title">Section 1 &#8212; Subject</div>
+                            <table class="kyc_table">
+                                <tbody>
+                                    <tr>
+                                        <td class="kyc_label" style="width:25%;">Customer</td>
+                                        <td style="width:35%;"><span t-field="o.partner_id"/></td>
+                                        <td class="kyc_label" style="width:20%;">KYC Application</td>
+                                        <td style="width:20%;">
+                                            <t t-if="o.kyc_application_id"><span t-field="o.kyc_application_id"/></t>
+                                            <t t-else=""><em class="text-muted">&#8212;</em></t>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <div class="kyc_section-title">Section 2 &#8212; Risk Outcome</div>
+                            <table class="kyc_table">
+                                <tbody>
+                                    <tr>
+                                        <td class="kyc_label" style="width:25%;">Computed Score</td>
+                                        <td style="width:25%;">
+                                            <strong style="font-size:11pt; color:#10243B;">
+                                                <t t-esc="'%.1f' % (o.computed_risk_score or 0.0)"/> / 100
+                                            </strong>
+                                        </td>
+                                        <td class="kyc_label" style="width:25%;">Computed Level</td>
+                                        <td style="width:25%;">
+                                            <span t-attf-class="kyc_badge #{risk_badge.get(o.computed_risk_level, 'kyc_badge-neutral')}"
+                                                  t-esc="dict(o._fields['computed_risk_level'].selection).get(o.computed_risk_level, 'Pending').upper()"/>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td class="kyc_label">Final Level</td>
+                                        <td>
+                                            <span t-attf-class="kyc_badge #{risk_badge.get(o.final_risk_level, 'kyc_badge-neutral')}"
+                                                  t-esc="(dict(o._fields['final_risk_level'].selection).get(o.final_risk_level, 'Pending') if o.final_risk_level else 'Pending').upper()"/>
+                                        </td>
+                                        <td class="kyc_label">Requires EDD</td>
+                                        <td>
+                                            <span t-if="o.requires_edd" class="kyc_badge kyc_badge-warn">Yes</span>
+                                            <span t-else="" class="kyc_badge kyc_badge-ok">No</span>
+                                        </td>
+                                    </tr>
+                                    <tr t-if="o.edd_reason">
+                                        <td class="kyc_label">EDD Reason</td>
+                                        <td colspan="3"><span t-field="o.edd_reason"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <hr class="kyc_divider"/>
+
+                            <div class="kyc_section-title">Section 3 &#8212; Factor Scores</div>
+                            <table class="kyc_table">
                                 <thead>
                                     <tr>
                                         <th>Factor</th>
                                         <th>Category</th>
-                                        <th>Raw Score</th>
-                                        <th>Weighted Score</th>
+                                        <th class="text-end">Raw Score</th>
+                                        <th class="text-end">Weighted Score</th>
                                         <th>Justification</th>
                                     </tr>
                                 </thead>
@@ -53,12 +135,67 @@
                                     <tr t-foreach="o.factor_score_ids" t-as="line">
                                         <td><span t-field="line.factor_id"/></td>
                                         <td><span t-field="line.factor_category"/></td>
-                                        <td><span t-field="line.raw_score"/></td>
-                                        <td><span t-field="line.weighted_score"/></td>
+                                        <td class="text-end"><span t-field="line.raw_score"/></td>
+                                        <td class="text-end"><span t-field="line.weighted_score"/></td>
                                         <td><span t-field="line.justification"/></td>
+                                    </tr>
+                                    <tr t-if="not o.factor_score_ids">
+                                        <td colspan="5"><em class="text-muted">No factor scores recorded.</em></td>
                                     </tr>
                                 </tbody>
                             </table>
+
+                            <div class="kyc_keep">
+                                <div class="kyc_section-title">Section 4 &#8212; Review &amp; Approval</div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label" style="width:25%;">Reviewer</td>
+                                            <td style="width:35%;">
+                                                <t t-if="o.reviewer_id"><span t-field="o.reviewer_id"/></t>
+                                                <t t-else=""><em class="text-muted">Pending assignment</em></t>
+                                            </td>
+                                            <td class="kyc_label" style="width:20%;">Review Date</td>
+                                            <td style="width:20%;">
+                                                <t t-if="o.review_date"><span t-field="o.review_date" t-options='{"widget": "datetime"}'/></t>
+                                                <t t-else="">&#8212;</t>
+                                            </td>
+                                        </tr>
+                                        <tr t-if="o.review_notes">
+                                            <td class="kyc_label">Review Notes</td>
+                                            <td colspan="3"><span t-field="o.review_notes"/></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">Approved By</td>
+                                            <td>
+                                                <t t-if="o.approved_by_id"><span t-field="o.approved_by_id"/></t>
+                                                <t t-else=""><em class="text-muted">Pending</em></t>
+                                            </td>
+                                            <td class="kyc_label">Approval Date</td>
+                                            <td>
+                                                <t t-if="o.approval_date"><span t-field="o.approval_date" t-options='{"widget": "datetime"}'/></t>
+                                                <t t-else="">&#8212;</t>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Signature blocks -->
+                            <t t-set="signature_slots" t-value="[
+                                {'label': 'Compliance Officer', 'name': o.reviewer_id.name if o.reviewer_id else ''},
+                                {'label': 'MLRO', 'name': o.approved_by_id.name if o.approved_by_id else ''},
+                            ]"/>
+                            <t t-call="kyc_management.kyc_report_signatures"/>
+
+                            <div class="kyc_note-box no-break" style="margin-top:14pt;">
+                                <strong>Confidentiality Notice:</strong> This Risk Assessment is produced
+                                for internal compliance purposes pursuant to UAE Federal Decree-Law
+                                No. 20 of 2018 and Cabinet Decision No. 10 of 2019. It is strictly
+                                confidential and must not be disclosed to third parties without the
+                                express written authorisation of the designated MLRO.
+                            </div>
+
                         </div>
                     </t>
                 </t>

@@ -17,6 +17,9 @@
             .sgc-rcpt .tot td { border-top: 2px solid #B4945C !important; border-bottom: 0 !important; font-weight: 700; color: #0D2A48; }
             .sgc-rcpt .tot td.cap { text-transform: uppercase; font-size: 10px; letter-spacing: 1px; }
             .sgc-rcpt img.fp { display: block; max-width: 100%; margin: 8px auto 0 auto; page-break-inside: avoid; }
+            .sgc-rcpt table.ico { width: 100%; border-collapse: collapse; margin-top: 4px; }
+            .sgc-rcpt table.ico td { padding: 3px 4px; vertical-align: middle; font-size: 10px; color: #0D2A48; border-bottom: 1px solid #e6e1d6; page-break-inside: avoid; }
+            .sgc-rcpt table.ico img { width: 22px; height: 22px; vertical-align: middle; margin-right: 6px; border-radius: 3px; }
         </style>
     </template>
 
@@ -209,6 +212,41 @@
         </t>
     </template>
 
+    <!-- Amenities + nearby connectivity with their icons, embedded as data URIs so printing never
+         depends on fetching /web/image. Needs: amen_prop (property.details or None). -->
+    <template id="offer_amenities">
+        <t t-set="amen" t-value="amen_prop.amenity_ids if amen_prop else []"/>
+        <t t-set="near" t-value="amen_prop.connectivity_ids if amen_prop else []"/>
+        <t t-if="amen">
+            <div class="sec">Amenities<span class="ar" dir="rtl">المرافق</span></div>
+            <table class="ico">
+                <tr t-foreach="range(0, len(amen), 3)" t-as="start">
+                    <td t-foreach="range(3)" t-as="i" style="width: 33%;">
+                        <t t-set="item" t-value="amen[start + i] if start + i &lt; len(amen) else None"/>
+                        <t t-if="item">
+                            <img t-if="item.image" t-att-src="image_data_uri(item.image)" t-att-alt="item.title"/>
+                            <span t-out="item.title"/>
+                        </t>
+                    </td>
+                </tr>
+            </table>
+        </t>
+        <t t-if="near">
+            <div class="sec">Nearby Connectivity<span class="ar" dir="rtl">الموقع</span></div>
+            <table class="ico">
+                <tr t-foreach="range(0, len(near), 2)" t-as="start">
+                    <td t-foreach="range(2)" t-as="i" style="width: 50%;">
+                        <t t-set="item" t-value="near[start + i] if start + i &lt; len(near) else None"/>
+                        <t t-if="item">
+                            <img t-if="item.image" t-att-src="image_data_uri(item.image)" t-att-alt="item.name"/>
+                            <span t-out="item.name"/>
+                        </t>
+                    </td>
+                </tr>
+            </table>
+        </t>
+    </template>
+
     <!-- Unit description typed as 'LAYOUT | Suite .. sqm / .. sqft | ... | KITCHEN 2400 X 2400; ...' is split into
          its proper places: layout + area breakdown rows in the unit box, room sizes in their own section.
          Needs: desc (property.details._sgc_offer_description(), None when the text has another shape). -->
@@ -316,6 +354,9 @@
                     <t t-set="raw_description" t-value="False"/>
                     <t t-call="sgc_payment_receipt.offer_description"/>
 
+                    <t t-set="amen_prop" t-value="prop"/>
+                    <t t-call="sgc_payment_receipt.offer_amenities"/>
+
                     <t t-set="fee_prop" t-value="prop"/>
                     <t t-call="sgc_payment_receipt.offer_fees"/>
 
@@ -414,6 +455,9 @@
 
                     <t t-set="raw_description" t-value="o.description"/>
                     <t t-call="sgc_payment_receipt.offer_description"/>
+
+                    <t t-set="amen_prop" t-value="o"/>
+                    <t t-call="sgc_payment_receipt.offer_amenities"/>
 
                     <t t-set="fee_prop" t-value="o"/>
                     <t t-call="sgc_payment_receipt.offer_fees"/>

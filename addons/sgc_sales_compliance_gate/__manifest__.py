@@ -4,7 +4,7 @@
 {
     "name": "SGC - Sales Compliance Gates",
     "description": """
-Sales compliance gates for the Parkgroup off-plan platform.
+Sales compliance gates for the off-plan platform.
 
 A single, auditable source of truth for "is this party allowed to transact?".
 
@@ -32,7 +32,7 @@ block) and ``enforce`` - so the rules can be introduced against live data
 before they can stop a transaction.
     """,
     "summary": "KYC, screening and registration gates on the sales, SPA and commission flows",
-    "version": "19.0.1.2.4",
+    "version": "19.0.1.2.5",
     "author": "SGC TECH AI",
     "company": "SGC TECH AI",
     "maintainer": "SGC TECH AI",

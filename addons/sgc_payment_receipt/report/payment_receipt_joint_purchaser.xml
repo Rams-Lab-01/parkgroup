@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Payment receipt: print the joint purchaser(s) of the unit's sale contract
+    below the main buyer (name, phone, email, Emirates ID, passport), instead of
+    a single "Joint buyer" name row. Guarded so it renders when the contract
+    has no joint-purchaser fields or no contract at all.
+-->
+<odoo>
+    <template id="rcpt_unit_joint_purchaser" inherit_id="sgc_payment_receipt.rcpt_unit"
+              name="Receipt: Joint Purchasers">
+        <xpath expr="//table[hasclass('kv')][tr[@t-if='con.joint_buyer_name']]" position="after">
+            <t t-if="con and 'joint_buyer_id' in con._fields">
+                <t t-set="rj_list" t-value="([{
+                        'name': con.joint_buyer_name or con.joint_buyer_id.name or '',
+                        'phone': con.joint_buyer_mobile or con.joint_buyer_id.phone or '',
+                        'email': con.joint_buyer_email or con.joint_buyer_id.email or '',
+                        'eid': con.joint_buyer_emirates_id or '',
+                        'passport': con.joint_buyer_passport_no or '',
+                    }] if (con.joint_buyer_id or con.joint_buyer_name) else [])
+                    + list(map(lambda p: {'name': p.name or '', 'phone': p.phone or '', 'email': p.email or '', 'eid': '', 'passport': ''},
+                               (con.x_joint_buyer_ids - con.buyer_id - con.joint_buyer_id) if 'x_joint_buyer_ids' in con._fields else []))"/>
+                <t t-foreach="rj_list" t-as="rj">
+                    <div style="border-top: 1px dashed #c3c8cd; margin-top: 5px; padding-top: 4px;">
+                        <div style="font-size: 8px; line-height: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: #6b7280;">
+                            Joint Purchaser<t t-if="len(rj_list) &gt; 1"> <t t-out="rj_index + 1"/></t>
+                        </div>
+                        <div style="font-size: 12px; line-height: 16px; font-weight: 700;" t-out="rj['name']"/>
+                        <table class="kv">
+                            <tr t-if="rj['phone']"><td class="k">Phone</td><td class="v" t-out="rj['phone']"/></tr>
+                            <tr t-if="rj['email']"><td class="k">Email</td><td class="v" t-out="rj['email']"/></tr>
+                            <tr t-if="rj['eid']"><td class="k">Emirates ID</td><td class="v" t-out="rj['eid']"/></tr>
+                            <tr t-if="rj['passport']"><td class="k">Passport No.</td><td class="v" t-out="rj['passport']"/></tr>
+                        </table>
+                    </div>
+                </t>
+            </t>
+        </xpath>
+        <xpath expr="//tr[@t-if='con.joint_buyer_name']" position="replace"/>
+    </template>
+</odoo>

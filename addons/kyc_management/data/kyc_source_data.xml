@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+      Standard KYC / AML-CFT source catalog.
+
+      These are the options an applicant picks from the Source of Funds and
+      Source of Wealth dropdowns on the portal form.
+
+      noupdate="1": the records are created on first install/upgrade and are
+      then owned by the compliance team. They can rename, deactivate (Active
+      flag) or add entries from the menu without a module upgrade reverting
+      their work. Adding new entries from this file on a later upgrade still
+      works — only re-saving an existing one is skipped.
+    -->
+    <data noupdate="1">
+
+        <!-- ══════════════════ Source of Funds ══════════════════ -->
+        <record id="source_funds_employment" model="kyc.source.funds">
+            <field name="name">Employment Income (Salary / Wages)</field>
+            <field name="description">Salary, wages, bonuses or other remuneration from employment.</field>
+        </record>
+
+        <record id="source_funds_self_employment" model="kyc.source.funds">
+            <field name="name">Self-Employment / Business Income</field>
+            <field name="description">Trading profit, consultancy fees or other income from a business the applicant runs.</field>
+        </record>
+
+        <record id="source_funds_savings" model="kyc.source.funds">
+            <field name="name">Personal Savings</field>
+            <field name="description">Accumulated savings held in bank or deposit accounts.</field>
+        </record>
+
+        <record id="source_funds_investments" model="kyc.source.funds">
+            <field name="name">Investment Income</field>
+            <field name="description">Dividends, interest, rental yield or capital gains from investments.</field>
+        </record>
+
+        <record id="source_funds_rental" model="kyc.source.funds">
+            <field name="name">Rental Income</field>
+            <field name="description">Income received from letting property or equipment.</field>
+        </record>
+
+        <record id="source_funds_property_sale" model="kyc.source.funds">
+            <field name="name">Proceeds from Sale of Property</field>
+            <field name="description">Net proceeds from the disposal of real estate.</field>
+        </record>
+
+        <record id="source_funds_business_sale" model="kyc.source.funds">
+            <field name="name">Proceeds from Sale of a Business</field>
+            <field name="description">Net proceeds from selling a company, shares or a business interest.</field>
+        </record>
+
+        <record id="source_funds_inheritance" model="kyc.source.funds">
+            <field name="name">Inheritance</field>
+            <field name="description">Funds received through an estate, will or intestacy.</field>
+        </record>
+
+        <record id="source_funds_gift" model="kyc.source.funds">
+            <field name="name">Gift</field>
+            <field name="description">Funds received as a non-repayable gift from a third party.</field>
+        </record>
+
+        <record id="source_funds_loan" model="kyc.source.funds">
+            <field name="name">Loan / Bank Financing</field>
+            <field name="description">Funds advanced by a bank, lender or financial institution.</field>
+        </record>
+
+        <record id="source_funds_pension" model="kyc.source.funds">
+            <field name="name">Pension / Retirement Proceeds</field>
+            <field name="description">Payouts, commuted pension or retirement savings released.</field>
+        </record>
+
+        <record id="source_funds_other" model="kyc.source.funds">
+            <field name="name">Other</field>
+            <field name="description">Any source not listed above. Compliance may request supporting evidence.</field>
+        </record>
+
+        <!-- ══════════════════ Source of Wealth ══════════════════ -->
+        <record id="source_wealth_employment" model="kyc.source.wealth">
+            <field name="name">Employment Income &amp; Savings</field>
+            <field name="description">Overall wealth built up from earned income over time.</field>
+        </record>
+
+        <record id="source_wealth_business" model="kyc.source.wealth">
+            <field name="name">Business Ownership / Sale</field>
+            <field name="description">Wealth derived from owning, growing or selling a business.</field>
+        </record>
+
+        <record id="source_wealth_investments" model="kyc.source.wealth">
+            <field name="name">Investments</field>
+            <field name="description">Accumulated wealth held in securities, funds or other financial assets.</field>
+        </record>
+
+        <record id="source_wealth_property" model="kyc.source.wealth">
+            <field name="name">Real Estate</field>
+            <field name="description">Wealth held in, or realised from, property holdings.</field>
+        </record>
+
+        <record id="source_wealth_inheritance" model="kyc.source.wealth">
+            <field name="name">Inheritance / Estate</field>
+            <field name="description">Wealth transferred through inheritance or an estate.</field>
+        </record>
+
+        <record id="source_wealth_gift" model="kyc.source.wealth">
+            <field name="name">Gift / Donation</field>
+            <field name="description">Wealth received as a gift or donation from a third party.</field>
+        </record>
+
+        <record id="source_wealth_pension" model="kyc.source.wealth">
+            <field name="name">Pension / Retirement Benefits</field>
+            <field name="description">Wealth accumulated through pension and retirement benefits.</field>
+        </record>
+
+        <record id="source_wealth_loan" model="kyc.source.wealth">
+            <field name="name">Loan / Financing</field>
+            <field name="description">Wealth funded through borrowing or structured financing.</field>
+        </record>
+
+        <record id="source_wealth_other" model="kyc.source.wealth">
+            <field name="name">Other</field>
+            <field name="description">Any source not listed above. Compliance may request supporting evidence.</field>
+        </record>
+
+    </data>
+</odoo>

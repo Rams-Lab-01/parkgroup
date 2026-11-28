@@ -4,17 +4,16 @@
         <t t-call="web.html_container">
           <t t-foreach="docs" t-as="o">
             <t t-set="company" t-value="o.company_id or env.company"/>
-            <t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
-            <div class="o_pmg_doc article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
+            <div class="o_pmg_doc article o_pmg_theme_rera" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
                 <t t-set="report_ref" t-value="o.name or ' - '"/>
                 <t t-set="report_date" t-value="context_timestamp(datetime.datetime.now()).strftime('%d %b %Y')"/>
-                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
                 <t t-set="report_title">Payment Schedule</t>
+                <t t-set="report_title_ar">جدول الدفعات</t>
                 <t t-set="report_subtitle" t-value="'Type: %s' % dict(o._fields['schedule_type'].selection).get(o.schedule_type, o.schedule_type)"/>
-                <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
 
                 <div class="o_pmg_section">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">1</span>Schedule Lines</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Schedule Lines</span><span class="o_pmg_h-ar" dir="rtl">بنود الجدول</span></div>
                     <table class="o_pmg_table">
                         <colgroup>
                             <col style="width:6%;"/><col style="width:34%;"/><col style="width:12%;"/>

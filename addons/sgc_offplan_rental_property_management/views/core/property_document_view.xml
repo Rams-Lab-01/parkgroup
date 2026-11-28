@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <odoo>
         <record id="property_document_tree_view" model="ir.ui.view">
             <field name="name">property.document.tree.view</field>
@@ -66,7 +66,7 @@
                                         <div t-if="record.expiry_date.raw_value">
                                             Expires: <field name="expiry_date"/>
                                             <t t-if="record.is_expired.raw_value">
-                                                <span class="badge badge-danger">Expired</span>
+                                                <span class="badge text-bg-danger">Expired</span>
                                             </t>
                                         </div>
                                         <div t-if="record.ownership_verified.raw_value">

@@ -65,8 +65,9 @@ def migrate(cr, version):
         cr.execute(
             """
             SELECT COUNT(*) FROM (
-                SELECT listed_name, list_source FROM aml_sanctions_list
-                GROUP BY listed_name, list_source HAVING COUNT(*) > 1
+                SELECT list_source, un_reference FROM aml_sanctions_list
+                WHERE un_reference IS NOT NULL
+                GROUP BY list_source, un_reference HAVING COUNT(*) > 1
             ) conflicts
             """
         )
@@ -78,7 +79,7 @@ def migrate(cr, version):
             "duplicate FATF countries=%s; "
             "duplicate risk-factor codes=%s; "
             "negative risk-factor weights=%s; "
-            "duplicate sanctions name/source groups=%s; "
+            "duplicate sanctions source/reference groups=%s; "
             "no records modified; "
             "approved remediation is required before retrying."
         ) % (dup_countries, dup_risk_codes, negative_weights, dup_sanctions)

@@ -10,10 +10,12 @@ from . import test_prop_d10_rent_contract_reference_default
 from . import test_prop_d11_booking_state_transitions
 from . import test_prop_d12_property_fee_autocalc
 from . import test_payment_plan_dates
+from . import test_installment_due_invoice_cron
 from . import test_audit_delete_workflow
 from . import test_totals_visibility
 from . import test_dashboard_filters
 from . import test_portal_smart_menu
-from . import test_installment_due_invoice_cron
-from . import test_installment_percentage
-from . import test_installment_twin_guard
+from . import test_property_unit_uniqueness
+
+from . import test_commission_guards
+from . import test_installment_settle_on_payment

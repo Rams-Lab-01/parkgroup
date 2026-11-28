@@ -33,7 +33,7 @@
                                                 <td t-esc="inv.name"/>
                                                 <td t-esc="inv.ref or ''"/>
                                                 <td t-esc="'{:,.2f}'.format(abs(inv.amount_total_signed))"/>
-                                                <td><span class="badge" t-att-class="'badge-success' if inv.payment_state == 'paid' else 'badge-warning'" t-esc="inv.payment_state"/></td>
+                                                <td><span class="badge" t-att-class="'text-bg-success' if inv.payment_state == 'paid' else 'text-bg-warning'" t-esc="dict(inv._fields['payment_state'].selection).get(inv.payment_state, inv.payment_state)"/></td>
                                             </tr>
                                         </tbody>
                                     </table>
@@ -58,7 +58,7 @@
                                                 <td t-esc="inv.invoice_date"/>
                                                 <td t-esc="inv.name"/>
                                                 <td t-esc="'{:,.2f}'.format(abs(inv.amount_total_signed))"/>
-                                                <td><span class="badge" t-att-class="'badge-success' if inv.payment_state == 'paid' else 'badge-warning'" t-esc="inv.payment_state"/></td>
+                                                <td><span class="badge" t-att-class="'text-bg-success' if inv.payment_state == 'paid' else 'text-bg-warning'" t-esc="dict(inv._fields['payment_state'].selection).get(inv.payment_state, inv.payment_state)"/></td>
                                             </tr>
                                         </tbody>
                                     </table>

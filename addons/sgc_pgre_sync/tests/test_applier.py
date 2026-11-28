@@ -4,8 +4,7 @@
 """Applier behaviour: dry-run safety, creation, idempotency, line diffing,
 state transitions and the conflict guard."""
 
-from odoo.addons.sgc_pgre_sync.services.applier_base import DependencyMissing, names_agree
-from odoo.addons.sgc_pgre_sync.services.poller import run_poll
+from odoo.addons.sgc_pgre_sync.services.applier_base import DependencyMissing
 
 from .common import (
     FakeClient,
@@ -141,97 +140,8 @@ class TestApplierMove(PgreSyncCommon):
         move_payload['journal_id'] = [777777, 'No Such Journal']
         applier = self._applier(fake)
         counts = applier.apply_records(MOVE, [move_payload])
-        self.assertEqual(counts['parked'], 1)
+        self.assertEqual(counts['errors'], 1)
         self.assertFalse(self.env['account.move'].search([('ref', '=', '[PHI] INV-5001')]))
-        # queued for retry: the poller's cursor has already moved past it
-        queued = self.env['pgre.sync.binding'].get_binding(MOVE, SRC_MOVE_ID)
-        self.assertEqual((queued.vps_id, queued.state), (0, 'needs_review'))
-        self.assertIn('No Such Journal', queued.last_error)
-
-    def test_retry_pass_heals_a_parked_record(self):
-        """A record parked on a missing journal is lost once the cursor moves on,
-        unless the poller retries the queue: with the journal created, it syncs."""
-        payload = dict(source_move(state='posted'), journal_id=[777778, 'PGRESync Later Sales'])
-        fake = FakeClient(moves=[payload], move_lines=[source_move_line()])
-        self._applier(fake).apply_records(MOVE, [payload])
-        queued = self.env['pgre.sync.binding'].get_binding(MOVE, SRC_MOVE_ID)
-        self.assertTrue(queued.last_error)
-        later = self.env['account.journal'].create({
-            'name': 'PGRESync Later Sales', 'code': 'SYNLS', 'type': 'sale',
-            'company_id': self.company.id})
-        self.env.cr.execute("UPDATE pgre_sync_binding SET write_date = now() - interval '25 hours' "
-                            "WHERE id = %s", [queued.id])
-        queued.invalidate_recordset()
-        fake.search_read = lambda *args, **kwargs: []  # nothing new upstream
-        result = run_poll(self.env, remote=fake)
-        self.assertEqual(result['models'][MOVE].get('retried'), 1)
-        self.assertEqual(result['models'][MOVE]['created'], 1)
-        move = self._mirror_move()
-        self.assertEqual((move.journal_id, move.state), (later, 'posted'))
-        binding = self.env['pgre.sync.binding'].get_binding(MOVE, SRC_MOVE_ID)
-        self.assertEqual((binding.vps_id, binding.state, binding.last_error),
-                         (move.id, 'synced', False))
-
-    def test_names_agree_allows_spelling_but_not_another_number(self):
-        self.assertTrue(names_agree('Cash Deccas - PBR1', 'Cash Decca PBR 1'))
-        self.assertTrue(names_agree('PGI Mashreq Bank (USD)', 'PGI Mashreq'))
-        self.assertTrue(names_agree('Customer Invoices', 'Sales'))
-        self.assertFalse(names_agree('RAK Bank Escrow - PBR1', 'RAK Bank Escrow - PBR2'))
-        self.assertFalse(names_agree('Commission Payable', 'Internal Commission Payable'))
-
-    def test_journal_binding_that_disagrees_by_name_is_not_trusted(self):
-        """The 8 Oct seed bound journals by code; a binding to a journal of
-        another name must yield to the journal that carries the source's name."""
-        escrow = self.env['account.journal'].create({
-            'name': 'RAK Bank Escrow - PBR2', 'code': 'SYNBE', 'type': 'bank',
-            'company_id': self.company.id})
-        self.env['pgre.sync.binding'].bind('account.journal', 888003, self.bank_journal.id, False)
-        applier = self._applier(FakeClient())
-        self.assertEqual(applier.resolve_journal([888003, 'RAK Bank Escrow - PBR2'],
-                                                 company=self.company), escrow)
-        self.assertTrue(self.env['pgre.sync.log'].search_count([
-            ('action', '=', 'conflict'), ('pgre_id', '=', 888003)]))
-
-    def test_unmapped_company_parks_instead_of_defaulting(self):
-        """Was: an unknown entity defaulted to the current company, booking its
-        money into another entity's books."""
-        payload = dict(source_move(), company_id=[99, 'NO SUCH ENTITY LLC'])
-        counts = self._applier(FakeClient(move_lines=[source_move_line()])).apply_records(
-            MOVE, [payload])
-        self.assertEqual((counts['parked'], counts['created']), (1, 0))
-
-    def test_company_spelled_differently_resolves_by_name(self):
-        """pgre spells 'PARK I N V PROPERTIES LLC' for the local 'PARK INV ...'."""
-        applier = self._applier(FakeClient())
-        self.assertEqual(applier.resolve_company(
-            [7, 'Park  Homes International Real-Estate LLC']), self.company)
-
-    def test_invoice_already_billed_by_the_contract_is_parked(self):
-        """Odoo's instalment generator bills the contract schedule itself; the
-        pgre invoice for the same instalment would bill the customer twice."""
-        project = self.env['property.project'].create({'name': 'PGRE Billing Project'})
-        unit = self.env['property.details'].create(
-            {'name': 'PGRE B1', 'unit_number': 'B1', 'project_id': project.id})
-        contract = self.env['sale.contract'].create(
-            {'name': 'SC/TEST/%s' % RUN_TAG, 'property_id': unit.id, 'buyer_id': self.buyer.id,
-             'sale_price': 100000.0})
-        invoice = self.env['account.move'].create({
-            'move_type': 'out_invoice', 'partner_id': self.buyer.id, 'journal_id': self.journal.id,
-            'invoice_date': '2026-10-02', 'invoice_origin': contract.name,
-            'invoice_line_ids': [(0, 0, {'name': 'Instalment 1', 'quantity': 1,
-                                         'price_unit': 1000.0, 'account_id': self.income.id,
-                                         'tax_ids': [(6, 0, [])]})],
-        })
-        invoice.action_post()
-        self.env['sale.contract.installment'].create(
-            {'contract_id': contract.id, 'name': 'Instalment 1', 'amount': 1000.0,
-             'invoice_id': invoice.id})
-        counts = self._applier(FakeClient(move_lines=[source_move_line()])).apply_records(
-            MOVE, [source_move(state='posted')])
-        self.assertEqual((counts['parked'], counts['created']), (1, 0))
-        self.assertFalse(self._mirror_move())
-        self.assertIn(invoice.name, self.env['pgre.sync.binding'].get_binding(
-            MOVE, SRC_MOVE_ID).last_error)
 
     def test_journal_resolves_by_name_never_by_code(self):
         """pgre BNK8 is 'RAK Bank Escrow - PBR1' while the local BNK8 is another
@@ -250,9 +160,9 @@ class TestApplierMove(PgreSyncCommon):
     def test_invoice_receivable_line_carries_its_amount(self):
         """Odoo does not derive a directly-added receivable line's amount, so an
         invoice mirror without the source's debit never balanced."""
-        rows = [dict(source_move_line(SRC_MOVE_LINE_ID), credit=1000.0),
-                dict(source_move_line(SRC_MOVE_LINE_2_ID, quantity=0.0, price_unit=0.0,
-                                      account_id=SRC_RECEIVABLE_ID),
+        rows = [dict(source_move_line(SRC_MOVE_LINE_ID), account_id=[SRC_INCOME_ID, 'Income'],
+                     credit=1000.0),
+                dict(source_move_line(SRC_MOVE_LINE_2_ID, quantity=0.0, price_unit=0.0),
                      display_type='payment_term', debit=1000.0)]
         payload = source_move(state='posted', line_ids=(SRC_MOVE_LINE_ID, SRC_MOVE_LINE_2_ID))
         counts = self._applier(FakeClient(move_lines=rows)).apply_records(MOVE, [payload])
@@ -389,38 +299,6 @@ class TestApplierPayment(PgreSyncCommon):
         # 'in_process' until the liquidity line is fully reconciled, then 'paid'.
         self.assertIn(payment.state, ('in_process', 'paid'))
 
-    def test_canceled_source_without_mirror_creates_nothing(self):
-        """pgre payments say 'canceled'; only 'cancel' was matched, so a cancelled
-        receipt with no mirror was created as a draft payment."""
-        counts = self._applier(FakeClient()).apply_records(
-            PAYMENT, [source_payment(state='canceled')])
-        self.assertEqual((counts['skipped'], counts['created']), (1, 0))
-        self.assertFalse(self._mirror_payment())
-
-    def test_receipt_held_by_a_local_payment_is_not_duplicated(self):
-        """Local receipts (not created by the sync) carry the legacy number on
-        their entry; skipping every payment entry as a twin booked them again."""
-        local = self.env['account.payment'].create({
-            'payment_type': 'inbound', 'partner_type': 'customer', 'partner_id': self.buyer.id,
-            'amount': 500.0, 'journal_id': self.bank_journal.id, 'date': '2026-10-07'})
-        local.action_post()
-        local.move_id.ref = 'Old Name: %s' % SRC_PAYMENT_NAME
-        counts = self._applier(FakeClient()).apply_records(
-            PAYMENT, [source_payment(state='paid')])
-        self.assertEqual((counts['skipped'], counts['created']), (1, 0))
-        self.assertFalse(self._mirror_payment())
-
-    def test_queued_payment_found_booked_leaves_the_queue(self):
-        """A queued (never applied) payment that turns out to be booked already
-        must leave the retry queue, or it is retried every day forever."""
-        self._book_raw_move()
-        self.env['pgre.sync.binding'].create({
-            'model': PAYMENT, 'pgre_id': SRC_PAYMENT_ID, 'vps_id': False,
-            'state': 'needs_review', 'last_error': 'not balanced'})
-        counts = self._applier(FakeClient()).apply_records(PAYMENT, [source_payment()])
-        self.assertEqual(counts['skipped'], 1)
-        self.assertFalse(self.env['pgre.sync.binding'].get_binding(PAYMENT, SRC_PAYMENT_ID))
-
     def test_cancelled_source_deletes_draft_mirror(self):
         fake = FakeClient()
         applier = self._applier(fake)
@@ -531,15 +409,6 @@ class TestApplierPayment(PgreSyncCommon):
         self.assertEqual(counts['created'], 0)
         self.assertEqual(self.env['account.payment'].sudo().search_count(
             [('memo', '=', '[PHI] Rcpt 5001')]), 0)
-
-    def test_deleted_payment_with_nothing_else_booking_it_is_parked(self):
-        """A mirror deleted by hand with no other local copy: rebuilding it would
-        override that decision, so it is parked for a human."""
-        self.env['pgre.sync.binding'].bind(PAYMENT, SRC_PAYMENT_ID, 987655, False)
-        counts = self._applier(FakeClient()).apply_records(PAYMENT, [source_payment()])
-        self.assertEqual((counts['parked'], counts['created']), (1, 0))
-        binding = self.env['pgre.sync.binding'].get_binding(PAYMENT, SRC_PAYMENT_ID)
-        self.assertEqual((binding.vps_id, binding.state), (987655, 'needs_review'))
 
     def test_receipt_migrated_under_new_number_is_not_duplicated(self):
         """The migration renumbered receipts and kept the legacy name only in

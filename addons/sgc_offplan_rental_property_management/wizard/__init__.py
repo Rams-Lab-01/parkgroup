@@ -13,3 +13,4 @@ from . import property_vendor_wizard
 from . import subproject_creation
 from . import unit_creation
 from . import sale_confirm_warning_wizard
+from . import sale_contract_cancel_wizard

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- Property Website Inquiry Views -->
     <record id="view_property_website_inquiry_tree" model="ir.ui.view">

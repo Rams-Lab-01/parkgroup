@@ -1,0 +1,44 @@
+:root {
+  /* Kill switch + tuning, overridable via Website -> Custom CSS (a DB field)
+     with no SSH access and no JS redeploy. Shipped disabled: the deploy that
+     registers this file must not change site appearance until this is
+     flipped to 1 as a separate, verified step. */
+  --sgc-shader-enabled: 1;
+  --sgc-shader-gain: 0.55;
+  --sgc-shader-speed: 0.13;
+  --sgc-shader-lines: 12;
+  --sgc-bg-shader-gold: var(--re-accent);
+  /* Deliberately NO --sgc-bg-shader-top default here. The background is
+     MEASURED from the resolved body backgroundColor at init (see
+     05_shader_bg.js). A var(--re-bg-page) default here would make that
+     measurement invariant across OS dark-mode overrides that set body's
+     background via a literal color rather than the token. This property
+     exists only as an explicit caller override and is unset by default. */
+}
+
+#sgc-shader-bg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;   /* fallback for browsers without lvh support */
+  height: 100lvh; /* large-viewport height: avoids a vertical stretch when
+                     the mobile URL bar collapses/expands */
+  z-index: -1;
+  pointer-events: none;
+  display: block;
+  border: 0;
+  /* True fallback surface. Only reachable because the GL context is created
+     with alpha:true; with alpha:false an empty/lost GL buffer composites
+     opaque and shows black instead of this navy. This static value is the
+     pre-JS default only - at init the JS re-sets this from the measured
+     body background color, since a static var(--re-bg-page) here has the
+     same dark-mode blind spot the shader uniform would have had. */
+  background-color: var(--re-bg-page);
+}
+
+/* Tenant carve-out, scoped by presence rather than by name: the floating-paths
+   layer (#sgc-floating-paths, active only on tenants that enable that view,
+   e.g. PARK Group) replaces the WebGL shader. Tenants without the lines keep
+   the gate above untouched. Specificity of :root:has(#id) beats the gate, so
+   no !important is needed. */
+:root:has(#sgc-floating-paths) { --sgc-shader-enabled: 0; }

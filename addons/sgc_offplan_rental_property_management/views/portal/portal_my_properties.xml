@@ -33,7 +33,7 @@
                                         <span t-esc="prop.city"/>
                                     </p>
                                     <div class="mb-3">
-                                        <span class="badge" t-att-class="'badge-success' if prop.state == 'available' else 'badge-info'"
+                                        <span class="badge" t-att-class="'text-bg-success' if prop.state == 'available' else 'text-bg-info'"
                                               t-esc="dict(prop._fields['state'].selection).get(prop.state, prop.state).title()"/>
                                     </div>
                                     <div class="mt-auto">
@@ -188,7 +188,7 @@
                                             <tbody>
                                                 <tr t-foreach="sale_contracts" t-as="c">
                                                     <td t-esc="c.name"/>
-                                                    <td><span class="badge badge-info" t-esc="c.state"/></td>
+                                                    <td><span class="badge text-bg-info" t-esc="dict(c._fields['state'].selection).get(c.state, c.state)"/></td>
                                                     <td t-esc="'%s %.0f' % (c.currency_id.symbol or 'AED', c.sale_price)"/>
                                                     <td><a t-att-href="'/my/contract/sale/%s' % c.id" class="btn btn-sm btn-outline-primary">View</a></td>
                                                 </tr>
@@ -209,7 +209,7 @@
                                             <tbody>
                                                 <tr t-foreach="rent_contracts" t-as="c">
                                                     <td t-esc="c.name"/>
-                                                    <td><span class="badge badge-info" t-esc="c.state"/></td>
+                                                    <td><span class="badge text-bg-info" t-esc="dict(c._fields['state'].selection).get(c.state, c.state)"/></td>
                                                     <td t-esc="'%s %.0f' % (c.currency_id.symbol or 'AED', c.rent_amount)"/>
                                                     <td><a t-att-href="'/my/contract/rent/%s' % c.id" class="btn btn-sm btn-outline-primary">View</a></td>
                                                 </tr>
@@ -230,7 +230,7 @@
                                             <tbody>
                                                 <tr t-foreach="tenancy_details" t-as="c">
                                                     <td t-esc="c.name or c.id"/>
-                                                    <td><span class="badge badge-info" t-esc="c.state or 'draft'"/></td>
+                                                    <td><span class="badge text-bg-info" t-esc="dict(c._fields['state'].selection).get(c.state or 'draft', c.state or 'draft')"/></td>
                                                     <td t-esc="'AED %s' % '{:,.0f}'.format(c.rent_amount or 0)"/>
                                                     <td><a t-att-href="'/my/lease/tenancy_details/%s' % c.id" class="btn btn-sm btn-outline-primary">View</a></td>
                                                 </tr>
@@ -253,7 +253,7 @@
                                             <tbody>
                                                 <tr t-foreach="vendor_bookings" t-as="c">
                                                     <td t-esc="c.name or c.id"/>
-                                                    <td><span class="badge badge-info" t-esc="c.state or 'draft'"/></td>
+                                                    <td><span class="badge text-bg-info" t-esc="dict(c._fields['state'].selection).get(c.state or 'draft', c.state or 'draft')"/></td>
                                                     <td t-esc="'AED %s' % '{:,.0f}'.format(c.sale_price or 0)"/>
                                                     <td><a t-att-href="'/my/bookings/%s' % c.id" class="btn btn-sm btn-outline-primary">View</a></td>
                                                 </tr>
@@ -279,7 +279,7 @@
                                             <td t-esc="inst.name"/>
                                             <td t-esc="inst.due_date"/>
                                             <td t-esc="'AED %s' % '{:,.2f}'.format(inst.amount)"/>
-                                            <td><span class="badge" t-att-class="'badge-success' if inst.state == 'paid' else 'badge-warning'" t-esc="inst.state"/></td>
+                                            <td><span class="badge" t-att-class="'text-bg-success' if inst.state == 'paid' else 'text-bg-warning'" t-esc="dict(inst._fields['state'].selection).get(inst.state, inst.state)"/></td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -301,7 +301,7 @@
                                             <td t-esc="inv.name"/>
                                             <td t-esc="inv.invoice_date"/>
                                             <td t-esc="'AED %s' % '{:,.2f}'.format(inv.amount_total)"/>
-                                            <td><span class="badge" t-att-class="'badge-success' if inv.payment_state == 'paid' else 'badge-warning'" t-esc="inv.payment_state"/></td>
+                                            <td><span class="badge" t-att-class="'text-bg-success' if inv.payment_state == 'paid' else 'text-bg-warning'" t-esc="dict(inv._fields['payment_state'].selection).get(inv.payment_state, inv.payment_state)"/></td>
                                             <td><a t-att-href="'/my/invoice/%s' % inv.id" class="btn btn-sm btn-outline-primary">View</a></td>
                                         </tr>
                                     </tbody>
@@ -328,7 +328,7 @@
                                         <tr t-foreach="maintenance_requests" t-as="m">
                                             <td t-esc="m.name"/>
                                             <td t-esc="m.create_date"/>
-                                            <td><span class="badge badge-info" t-esc="m.stage_id.name or 'Open'"/></td>
+                                            <td><span class="badge text-bg-info" t-esc="m.stage_id.name or 'Open'"/></td>
                                             <td><a t-att-href="'/my/maintenance/%s' % m.id" class="btn btn-sm btn-outline-primary">View</a></td>
                                         </tr>
                                     </tbody>

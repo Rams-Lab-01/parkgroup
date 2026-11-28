@@ -119,7 +119,7 @@ class XmlFeedController(http.Controller):
         agent_el = ET.SubElement(prop_el, "agent")
         ET.SubElement(agent_el, "name").text = contact.name or "" if contact else ""
         ET.SubElement(agent_el, "email").text = contact.email or "" if contact else ""
-        ET.SubElement(agent_el, "phone").text = (contact.mobile or contact.phone or "") if contact else ""
+        ET.SubElement(agent_el, "phone").text = (contact.phone or "") if contact else ""
 
         # Read from the RERA Trakheesi permit number; required by DLD
         # for all property listings on external portals.

@@ -1,119 +1,677 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!--
+        Installment Statement (property management).
+
+        A customer facing statement of the agreed payment plan:
+
+          1. Statement Particulars   - customer and property details
+          2. Payment Scorecard       - the summary, right under the details
+          3. Installment Statement   - one row per installment of the plan:
+                                        #, description, due date, share,
+                                        total invoiced, total payment,
+                                        last payment date, status and the
+                                        running balance
+             - every column carries its own total
+             - a summary total strip closes the table, kept together so it
+               cannot be split across a page break
+
+        Layout: A4 with the shared Park Group paperformat (40 mm top /
+        22 mm bottom / 14 mm sides, 8 mm header spacing). The Park Group
+        letterhead and navy footer band are extracted from the page margins
+        and repeat on every page; the statement uses the full printable width.
+
+        Design: the house premium print setup - navy #0D2A48, gold #B4945C,
+        hairline #E2E6EB, tints #E9EEF4 / #F1F5F8, PRSans text and PRSerif
+        figures. The page footer is the sgc_brand navy band, so it repeats
+        on every page.
+    -->
     <template id="sale_contract_installment_plan_template">
+        <t t-set="full_width" t-value="True"/>
         <t t-call="web.html_container">
           <t t-foreach="docs" t-as="o">
             <t t-set="company" t-value="o.company_id or env.company"/>
             <t t-set="fd" t-value="lambda d: d.strftime('%d %b %Y') if d else ' - '"/>
-            <t t-set="total_paid" t-value="o.total_paid"/>
-            <t t-set="outstanding" t-value="(o.sale_price or 0.0) - total_paid"/>
-            <t t-set="pct_complete" t-value="round((total_paid / o.sale_price) * 100, 1) if o.sale_price else 0.0"/>
-            <div class="o_pmg_doc article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
-                <t t-set="report_ref" t-value="o.name or ' - '"/>
-                <t t-set="report_date" t-value="fd(o.contract_date)"/>
-                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
-                <t t-set="report_title">Installment Payment Plan</t>
-                <t t-set="report_subtitle">Sale Contract Payment Progress  -  United Arab Emirates</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+            <t t-set="today" t-value="datetime.date.today()"/>
+            <t t-set="layout_document_title" t-value="'Installment Statement'"/>
+            <t t-set="report_ref" t-value="o.name or ''"/>
+            <t t-set="report_date" t-value="fd(today)"/>
+            <t t-set="report_title">Installment Statement</t>
+            <t t-set="report_title_ar">كشف الأقساط</t>
+            <t t-set="report_subtitle" t-value="'%s · %s · Contract %s' % (o.buyer_id.name or ' - ', o.property_id.name or ' - ', o.name or ' - ')"/>
+            <t t-call="sgc_brand.letterhead"/>
+            <t t-set="data" t-value="o._installment_statement_data()"/>
+            <t t-set="rows" t-value="data['rows']"/>
+            <t t-set="totals" t-value="data['totals']"/>
+            <t t-set="card" t-value="data['scorecard']"/>
+            <t t-set="bucket_rows" t-value="data['bucket_rows']"/>
+            <t t-set="bucket_counts" t-value="data['bucket_counts']"/>
+            <t t-set="cur" t-value="o.currency_id"/>
+            <t t-set="paid_pct" t-value="card['collection_pct']"/>
+            <t t-set="outstanding_pct"
+               t-value="(card['outstanding'] / card['total_invoiced'] * 100.0) if card['total_invoiced'] else 0.0"/>
+            <div class="o_pmg_doc o_pmg_installment article o_pmg_theme_rera" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
 
-                <div class="o_pmg_grid-3">
-                    <div class="o_pmg_card">
-                        <div class="o_pmg_card-label">Property</div>
-                        <div class="o_pmg_card-value" t-out="o.property_id.name or ' - '"/>
-                    </div>
-                    <div class="o_pmg_card">
-                        <div class="o_pmg_card-label">Buyer</div>
-                        <div class="o_pmg_card-value" t-out="o.buyer_id.name or ' - '"/>
-                    </div>
-                    <div class="o_pmg_card">
-                        <div class="o_pmg_card-label">Contract Date</div>
-                        <div class="o_pmg_card-value" t-out="fd(o.contract_date)"/>
-                    </div>
-                </div>
-                <div class="o_pmg_grid-3">
-                    <div class="o_pmg_card">
-                        <div class="o_pmg_card-label">Total Contract Value</div>
-                        <div class="o_pmg_card-value"><span t-out="o.sale_price" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></div>
-                    </div>
-                    <div class="o_pmg_card">
-                        <div class="o_pmg_card-label">Total Paid</div>
-                        <div class="o_pmg_card-value" style="color:#065f46;"><span t-out="total_paid" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></div>
-                    </div>
-                    <div class="o_pmg_card">
-                        <div class="o_pmg_card-label">Outstanding Balance</div>
-                        <div class="o_pmg_card-value" style="color:#991b1b;"><span t-out="outstanding" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></div>
-                    </div>
-                </div>
+                <!-- Premium print faces, embedded: the print server has none. -->
+                <style t-out="o._installment_statement_font_css()"/>
+
+                <!-- Report specific layout: full bleed page + the premium
+                     statement design system. Declared after the shared
+                     property-management design system so these rules win. -->
+                <style>
+                    /* ── Full bleed ─────────────────────────────────────── */
+                    /* In the PDF pipeline the body element carries the
+                       classes o_body_pdf and container; in the HTML preview
+                       it carries o_body_html and container-fluid. The body
+                       element itself carries the Bootstrap container class,
+                       so it has to be targeted as a compound selector - a
+                       descendant selector never matches it. */
+                    body.o_body_html,
+                    body.o_body_pdf,
+                    body.o_body_html.container,
+                    body.o_body_pdf.container,
+                    body.o_body_html.container-fluid,
+                    body.o_body_pdf.container-fluid {
+                        margin: 0 !important; padding: 0 !important;
+                        max-width: none !important; width: auto !important;
+                    }
+                    body.o_body_html #wrapwrap,
+                    body.o_body_pdf #wrapwrap,
+                    body.o_body_html main,
+                    body.o_body_pdf main {
+                        margin: 0 !important; padding: 0 !important;
+                        width: auto !important; max-width: none !important;
+                    }
+                    body.o_body_html .container,
+                    body.o_body_html .container-fluid,
+                    body.o_body_pdf .container,
+                    body.o_body_pdf .container-fluid {
+                        margin: 0 !important; padding: 0 !important;
+                        width: auto !important; max-width: none !important;
+                    }
+                    /* ── Premium type and palette ────────────────────────── */
+                    .o_pmg_installment {
+                        font-family: 'PRSans', 'Noto Sans', 'DejaVu Sans', sans-serif;
+                        font-size: 10.5pt; line-height: 1.45; color: #1B2B3F;
+                    }
+                    .o_pmg_installment h1, .o_pmg_installment h2,
+                    .o_pmg_installment h3, .o_pmg_installment h4 { color: #0D2A48; }
+
+                    /* ── Masthead ───────────────────────────────────────── */
+                    .o_pmg_installment .o_pmg_masthead { margin-bottom: 16px; }
+                    .o_pmg_installment .o_pmg_masthead table {
+                        width: 100%; border-collapse: collapse;
+                    }
+                    .o_pmg_installment .o_pmg_masthead td {
+                        border: 0; padding: 0; vertical-align: bottom;
+                    }
+                    .o_pmg_installment .o_pmg_eyebrow {
+                        font-size: 9pt; font-weight: 700; letter-spacing: 2.5px;
+                        text-transform: uppercase; color: #B4945C;
+                    }
+                    .o_pmg_installment .o_pmg_title {
+                        font-size: 21pt; line-height: 27pt; font-weight: 700;
+                        letter-spacing: 6px; text-transform: uppercase;
+                        color: #0D2A48; margin: 4px 0 0 0; padding-bottom: 8px;
+                        border-bottom: 2px solid #B4945C;
+                    }
+                    .o_pmg_installment .o_pmg_sub {
+                        font-size: 10pt; color: #7E8895; margin-top: 9px;
+                    }
+                    .o_pmg_installment .o_pmg_refbox {
+                        width: 220px; text-align: right; padding-left: 16px;
+                        font-size: 9.5pt; color: #1B2B3F;
+                    }
+                    .o_pmg_installment .o_pmg_refbox .lbl {
+                        font-size: 8pt; font-weight: 700; letter-spacing: 1.4px;
+                        text-transform: uppercase; color: #7E8895;
+                    }
+                    .o_pmg_installment .o_pmg_refbox .val {
+                        font-weight: 700; color: #0D2A48; margin-bottom: 7px;
+                        font-family: 'PRSerif', 'Noto Serif', serif;
+                    }
+
+                    /* ── Sections ───────────────────────────────────────── */
+                    .o_pmg_installment .o_pmg_section { margin-bottom: 16px; }
+                    .o_pmg_installment .o_pmg_section-heading {
+                        background: none !important; color: #0D2A48 !important;
+                        font-size: 10.5pt; font-weight: 700; letter-spacing: 2.2px;
+                        text-transform: uppercase; padding: 0 0 6px 0;
+                        border-radius: 0 !important; border-bottom: 2px solid #B4945C;
+                        margin-bottom: 10px;
+                    }
+                    .o_pmg_installment .o_pmg_num {
+                        background: #0D2A48; color: #ffffff;
+                        width: 19px; height: 19px; line-height: 19px;
+                        text-align: center; border-radius: 3px;
+                        font-size: 8pt; margin-right: 9px; letter-spacing: 0;
+                    }
+                    .o_pmg_installment .o_pmg_section-body {
+                        border: 1px solid #E2E6EB; border-top: none;
+                        padding: 13px 15px; border-radius: 0;
+                        background: #ffffff;
+                    }
+                    .o_pmg_installment .o_pmg_section-body.o_pmg_plain {
+                        border-top: 1px solid #E2E6EB;
+                    }
+
+                    /* ── Particulars ────────────────────────────────────── */
+                    .o_pmg_installment .o_pmg_dl td {
+                        font-size: 10.5pt; padding: 6px 10px;
+                        border-bottom: 1px solid #F1F5F8;
+                    }
+                    .o_pmg_installment .o_pmg_dl td.o_pmg_dl-label {
+                        background: #F1F5F8; color: #7E8895; width: 38%;
+                        font-weight: 700; font-size: 8pt; letter-spacing: 0.6px;
+                        text-transform: uppercase;
+                    }
+                    .o_pmg_installment .o_pmg_dl td.o_pmg_dl-value {
+                        color: #1B2B3F; font-weight: 600;
+                    }
+                    /* The particulars are a single four-column table (label,
+                       value, label, value) so both halves line up exactly. */
+                    .o_pmg_installment .o_pmg_dl.o_pmg_dl-4 {
+                        table-layout: fixed; width: 100%;
+                    }
+                    .o_pmg_installment .o_pmg_dl.o_pmg_dl-4 td.o_pmg_dl-label {
+                        width: 17%; border-right: 1px solid #ffffff;
+                    }
+                    .o_pmg_installment .o_pmg_dl.o_pmg_dl-4 td.o_pmg_dl-value {
+                        border-right: 1px solid #F1F5F8;
+                    }
+                    .o_pmg_installment .o_pmg_dl.o_pmg_dl-4 td.o_pmg_dl-value:last-child {
+                        border-right: none;
+                    }
+
+                    /* ── Statement table ────────────────────────────────── */
+                    .o_pmg_installment .o_pmg_table {
+                        table-layout: fixed; width: 100%; border-collapse: collapse;
+                    }
+                    .o_pmg_installment .o_pmg_table thead th {
+                        background: #0D2A48 !important; color: #ffffff !important;
+                        font-size: 8.5pt; font-weight: 700; letter-spacing: 0.6px;
+                        text-transform: uppercase; padding: 7px 6px;
+                        border: none !important; vertical-align: middle;
+                    }
+                    .o_pmg_installment .o_pmg_table tbody td {
+                        font-size: 9pt; padding: 5px 6px; line-height: 1.35;
+                        border-bottom: 1px solid #E2E6EB; vertical-align: top;
+                        background: transparent;
+                    }
+                    .o_pmg_installment .o_pmg_table tbody tr:nth-child(even) td {
+                        background: #F1F5F8;
+                    }
+                    .o_pmg_installment .o_pmg_table tbody td.o_pmg_wrap {
+                        overflow-wrap: break-word;
+                    }
+                    .o_pmg_installment .num {
+                        text-align: right; white-space: nowrap;
+                        font-family: 'PRSerif', 'Noto Serif', serif;
+                        font-size: 9.5pt;
+                    }
+                    .o_pmg_installment .ctr { text-align: center; }
+                    .o_pmg_installment .num.o_pmg_nowrap,
+                    .o_pmg_installment td.o_pmg_nowrap { white-space: nowrap; }
+                    .o_pmg_installment .o_pmg_desc {
+                        font-weight: 700; color: #0D2A48;
+                    }
+                    .o_pmg_installment .o_pmg_sub {
+                        font-size: 7.5pt; color: #7E8895; font-weight: 400;
+                        margin-top: 2px;
+                    }
+                    .o_pmg_installment .o_pmg_late { color: #991b1b; font-weight: 700; }
+                    .o_pmg_installment .o_pmg_balance_neg { color: #1e40af; }
+
+                    /* ── Badges ─────────────────────────────────────────── */
+                    .o_pmg_installment .o_pmg_badge {
+                        display: inline-block; padding: 2px 8px; border-radius: 9px;
+                        font-size: 7.6pt; font-weight: 700; text-transform: uppercase;
+                        letter-spacing: 0.4px; white-space: nowrap;
+                    }
+                    .o_pmg_installment .o_pmg_badge-green {
+                        background: #d1fae5; color: #065f46;
+                    }
+                    .o_pmg_installment .o_pmg_badge-amber {
+                        background: #fef3c7; color: #92400e;
+                    }
+                    .o_pmg_installment .o_pmg_badge-red {
+                        background: #fee2e2; color: #991b1b;
+                    }
+                    .o_pmg_installment .o_pmg_badge-indigo {
+                        background: #E9EEF4; color: #0D2A48;
+                    }
+                    .o_pmg_installment .o_pmg_badge-blue {
+                        background: #F3E9D7; color: #7A5C2E;
+                    }
+                    .o_pmg_installment .o_pmg_badge-gray {
+                        background: #E2E6EB; color: #475569;
+                    }
+
+                    /* Totals live in a plain table body: a table footer would
+                       be repeated on every page by the renderer. A short
+                       statement keeps them inline (chained with
+                       page-break-after so the renderer cannot tear the column
+                       totals away from the summary total); a long statement
+                       puts them on a final page of their own, in a table that
+                       cannot be split. */
+                    .o_pmg_installment .o_pmg_table tbody tr.o_pmg_last_row,
+                    .o_pmg_installment .o_pmg_table tbody tr.o_pmg_coltotals {
+                        page-break-after: avoid;
+                    }
+                    .o_pmg_installment .o_pmg_totals_table {
+                        page-break-inside: avoid; margin-top: -1px;
+                    }
+                    .o_pmg_installment .o_pmg_table tbody.o_pmg_totals tr {
+                        color: #0D2A48; font-weight: 700; font-size: 9pt;
+                        page-break-inside: avoid;
+                    }
+                    .o_pmg_installment .o_pmg_table tbody.o_pmg_totals tr td {
+                        border-top: 2px solid #B4945C; padding: 6px;
+                        background: #ffffff !important;
+                    }
+                    .o_pmg_installment .o_pmg_table tbody.o_pmg_totals tr .o_pmg_sub {
+                        color: #7E8895;
+                    }
+                    .o_pmg_installment .o_pmg_table tbody.o_pmg_totals tr.o_pmg_summary-row {
+                        background: #0D2A48 !important; color: #ffffff !important;
+                    }
+                    .o_pmg_installment .o_pmg_table tbody.o_pmg_totals tr.o_pmg_summary-row td {
+                        border-top: none; border-bottom: 2px solid #B4945C;
+                        background: #0D2A48 !important; color: #ffffff !important;
+                        padding: 7px 6px;
+                    }
+                    .o_pmg_installment .o_pmg_table tbody.o_pmg_totals tr.o_pmg_summary-row .num {
+                        color: #ffffff;
+                    }
+                    .o_pmg_installment .o_pmg_table tbody.o_pmg_totals tr.o_pmg_summary-row .o_pmg_sub {
+                        color: #C9D3DE;
+                    }
+
+                    /* ── Scorecard ──────────────────────────────────────── */
+                    .o_pmg_installment .o_pmg_scorecard { page-break-inside: avoid; }
+                    .o_pmg_installment .o_pmg_scorecard .o_pmg_kpi-card {
+                        border: 1px solid #E2E6EB; border-top: 2px solid #0D2A48;
+                        border-radius: 2px; padding: 10px 9px; margin-bottom: 8px;
+                        background: #ffffff;
+                    }
+                    .o_pmg_installment .o_pmg_scorecard .o_pmg_kpi-label {
+                        font-size: 7.6pt; text-transform: uppercase;
+                        letter-spacing: 1px; color: #7E8895;
+                    }
+                    .o_pmg_installment .o_pmg_scorecard .o_pmg_kpi-value {
+                        font-size: 14pt; font-weight: 700; color: #0D2A48;
+                        font-family: 'PRSerif', 'Noto Serif', serif; line-height: 1.2;
+                    }
+                    .o_pmg_installment .o_pmg_scorecard .o_pmg_kpi-sub {
+                        font-size: 7.6pt; color: #7E8895; margin-top: 4px;
+                    }
+                    .o_pmg_installment .o_pmg_scorecard .o_pmg_kpi-value.o_pmg-ok { color: #065f46; }
+                    .o_pmg_installment .o_pmg_scorecard .o_pmg_kpi-value.o_pmg-bad { color: #991b1b; }
+                    .o_pmg_installment .o_pmg_scorecard .o_pmg_kpi-value.o_pmg-adv { color: #7A5C2E; }
+                    .o_pmg_installment .o_pmg_scorecard .o_pmg_badge {
+                        font-size: 8.5pt; padding: 3px 11px;
+                    }
+                    .o_pmg_installment .o_pmg_legend {
+                        font-size: 8pt; color: #475569; margin-top: 5px;
+                    }
+                    .o_pmg_installment .o_pmg_progress {
+                        background: #E2E6EB; border-radius: 4px; height: 9px;
+                        overflow: hidden; margin-top: 5px;
+                    }
+                    .o_pmg_installment .o_pmg_progress > div {
+                        background: #B4945C; height: 9px;
+                    }
+                    .o_pmg_installment .o_pmg_progress-wrap {
+                        background: #F1F5F8; border: 1px solid #E2E6EB;
+                        padding: 9px 11px; margin-top: 6px;
+                    }
+                    .o_pmg_installment .o_pmg_ageing { margin-top: 10px; }
+                    .o_pmg_installment table.o_pmg_ageing thead th {
+                        background: #0D2A48 !important; color: #ffffff !important;
+                        font-size: 8pt; font-weight: 700; letter-spacing: 0.6px;
+                        text-transform: uppercase; padding: 6px 7px;
+                        text-align: right;
+                    }
+                    .o_pmg_installment table.o_pmg_ageing thead th:first-child { text-align: left; }
+                    .o_pmg_installment table.o_pmg_ageing tbody td {
+                        font-size: 9pt; padding: 5px 7px;
+                        border-bottom: 1px solid #E2E6EB; text-align: right;
+                    }
+                    .o_pmg_installment table.o_pmg_ageing tbody td:first-child { text-align: left; }
+                    .o_pmg_installment table.o_pmg_ageing tbody td.num {
+                        font-family: 'PRSerif', 'Noto Serif', serif; font-size: 9.5pt;
+                    }
+                    .o_pmg_installment table.o_pmg_ageing tbody tr:last-child td {
+                        border-top: 2px solid #B4945C; border-bottom: none;
+                        font-weight: 700; background: #E9EEF4; color: #0D2A48;
+                    }
+                </style>
+
+                <!-- ── 1. Customer and property details ────────────────── -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-body" style="border-top:1px solid #e2e8f0; border-radius:4px;">
-                        <p style="font-size:8.5pt; text-transform:uppercase; letter-spacing:0.8px; color:#475569;">Payment Progress  -  <span t-out="pct_complete"/>% complete</p>
-                        <div class="o_pmg_progress"><div t-attf-style="width: #{min(pct_complete, 100)}%;"/></div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Statement Particulars</span><span class="o_pmg_h-ar" dir="rtl">تفاصيل الكشف</span></div>
+                    <div class="o_pmg_section-body">
+                        <table class="o_pmg_dl o_pmg_dl-4">
+                            <colgroup>
+                                <col style="width:17%;"/><col style="width:33%;"/>
+                                <col style="width:17%;"/><col style="width:33%;"/>
+                            </colgroup>
+                            <tbody>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Customer</td>
+                                    <td class="o_pmg_dl-value" t-out="o.buyer_id.name or ' - '"/>
+                                    <td class="o_pmg_dl-label">Property</td>
+                                    <td class="o_pmg_dl-value" t-out="o.property_id.name or ' - '"/>
+                                </tr>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Email</td>
+                                    <td class="o_pmg_dl-value" t-out="o.buyer_id.email or ' - '"/>
+                                    <td class="o_pmg_dl-label">Project</td>
+                                    <td class="o_pmg_dl-value" t-out="o.property_id.project_id.name or ' - '"/>
+                                </tr>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Phone</td>
+                                    <td class="o_pmg_dl-value" t-out="o.buyer_id.phone or ' - '"/>
+                                    <td class="o_pmg_dl-label">Unit</td>
+                                    <td class="o_pmg_dl-value" t-out="o.property_id.unit_number or ' - '"/>
+                                </tr>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Contract</td>
+                                    <td class="o_pmg_dl-value" t-out="o.name or ' - '"/>
+                                    <td class="o_pmg_dl-label">Contract Date</td>
+                                    <td class="o_pmg_dl-value" t-out="fd(o.contract_date)"/>
+                                </tr>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Contract Value</td>
+                                    <td class="o_pmg_dl-value"><span t-out="o.sale_price or 0.0" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+                                    <td class="o_pmg_dl-label">Payment Plan</td>
+                                    <td class="o_pmg_dl-value" t-out="o.payment_schedule_id.name or 'Agreed payment plan'"/>
+                                </tr>
+                                <tr>
+                                    <td class="o_pmg_dl-label">Currency</td>
+                                    <td class="o_pmg_dl-value" t-out="cur.name or ' - '"/>
+                                    <td class="o_pmg_dl-label">Installments</td>
+                                    <td class="o_pmg_dl-value"><t t-out="totals['count']"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
 
+                <!-- ── 2. Scorecard (right below the details) ───────────── -->
+                <div class="o_pmg_section o_pmg_scorecard">
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Payment Scorecard</span><span class="o_pmg_h-ar" dir="rtl">بطاقة تقييم السداد</span></div>
+                    <div class="o_pmg_section-body">
+
+                        <div class="o_pmg_grid-4">
+                            <div class="o_pmg_kpi-card">
+                                <div class="o_pmg_kpi-label">Contract Value</div>
+                                <div class="o_pmg_kpi-value"><span t-out="card['contract_value']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></div>
+                                <div class="o_pmg_kpi-sub">Agreed sale price</div>
+                            </div>
+                            <div class="o_pmg_kpi-card">
+                                <div class="o_pmg_kpi-label">Total Invoiced</div>
+                                <div class="o_pmg_kpi-value"><span t-out="card['total_invoiced']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></div>
+                                <div class="o_pmg_kpi-sub"><t t-out="totals['count']"/> installment(s) on the plan</div>
+                            </div>
+                            <div class="o_pmg_kpi-card">
+                                <div class="o_pmg_kpi-label">Total Payment</div>
+                                <div class="o_pmg_kpi-value o_pmg-ok"><span t-out="card['total_paid']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></div>
+                                <div class="o_pmg_kpi-sub">Received to date</div>
+                            </div>
+                            <div class="o_pmg_kpi-card">
+                                <div class="o_pmg_kpi-label">Closing Balance</div>
+                                <div t-att-class="('o_pmg_kpi-value o_pmg-bad') if card['outstanding'] &gt; 0.005 else 'o_pmg_kpi-value o_pmg-ok'">
+                                    <span t-out="card['closing_balance']" t-options="{'widget': 'monetary', 'display_currency': cur}"/>
+                                </div>
+                                <div class="o_pmg_kpi-sub">Running balance carried forward</div>
+                            </div>
+                        </div>
+
+                        <div class="o_pmg_grid-4">
+                            <div class="o_pmg_kpi-card">
+                                <div class="o_pmg_kpi-label">Collection</div>
+                                <div class="o_pmg_kpi-value"><t t-out="('%.1f' % card['collection_pct']) + '%'"/></div>
+                                <div class="o_pmg_kpi-sub">of the invoiced amount</div>
+                            </div>
+                            <div class="o_pmg_kpi-card">
+                                <div class="o_pmg_kpi-label">Payment Status</div>
+                                <div class="o_pmg_kpi-value">
+                                    <span t-attf-class="o_pmg_badge o_pmg_badge-#{card['status_badge']}" t-out="card['status_label']"/>
+                                </div>
+                                <div class="o_pmg_kpi-sub">
+                                    <t t-out="card['paid_count']"/> paid  -  <t t-out="card['partial_count']"/> partial
+                                    -  <t t-out="card['overdue_lines']"/> overdue
+                                </div>
+                            </div>
+                            <div class="o_pmg_kpi-card">
+                                <div class="o_pmg_kpi-label">Last Payment</div>
+                                <div class="o_pmg_kpi-value" style="font-size:11pt;" t-out="fd(card['last_payment_date']) if card['last_payment_date'] else ' - '"/>
+                                <div class="o_pmg_kpi-sub">Most recent payment made</div>
+                            </div>
+                            <div class="o_pmg_kpi-card">
+                                <div class="o_pmg_kpi-label">Overdue</div>
+                                <div t-att-class="('o_pmg_kpi-value o_pmg-bad') if card['overdue_amount'] &gt; 0.005 else 'o_pmg_kpi-value o_pmg-ok'">
+                                    <span t-out="card['overdue_amount']" t-options="{'widget': 'monetary', 'display_currency': cur}"/>
+                                </div>
+                                <div class="o_pmg_kpi-sub"><t t-out="card['overdue_count']"/> installment(s) past due</div>
+                            </div>
+                        </div>
+
+                        <div class="o_pmg_progress-wrap">
+                            <div style="font-size:8pt; color:#7E8895; text-transform:uppercase; letter-spacing:1.2px;">
+                                Payment progress
+                            </div>
+                            <div class="o_pmg_progress">
+                                <div t-attf-style="width: #{min(paid_pct, 100.0)}%;"/>
+                            </div>
+                            <div class="o_pmg_legend">
+                                Collected
+                                <strong><t t-out="('%.1f' % paid_pct) + '%'"/></strong>
+                                of
+                                <strong><span t-out="card['total_invoiced']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></strong>
+                                invoiced
+                                <t t-if="outstanding_pct &gt; 0.005">  -  <t t-out="('%.1f' % outstanding_pct) + '%'"/> outstanding</t>
+                            </div>
+                        </div>
+
+                        <table class="o_pmg_ageing o_pmg_table">
+                            <thead>
+                                <tr>
+                                    <th>Outstanding by due date</th>
+                                    <th>Amount</th>
+                                    <th>Installments</th>
+                                    <th>Share</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="bucket_rows" t-as="b">
+                                    <td t-out="b['label']"/>
+                                    <td class="num"><span t-out="b['amount']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+                                    <td t-out="b['count']"/>
+                                    <td t-out="('%.1f' % b['share']) + '%'"/>
+                                </tr>
+                                <tr>
+                                    <td>Total outstanding</td>
+                                    <td class="num"><span t-out="card['outstanding']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+                                    <td t-out="sum(bucket_counts.values())"/>
+                                    <td t-out="('%.1f' % (100.0 if card['outstanding'] &gt; 0.005 else 0.0)) + '%'"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- ── 3. Installment statement ───────────────────────── -->
                 <div class="o_pmg_section">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">1</span>Installments</div>
+                    <div class="o_pmg_section-heading">
+                        <span class="o_pmg_num">3</span>Installment Statement
+                        <span style="float:right; font-weight:400; font-size:9pt; text-transform:none; letter-spacing:0; color:#7E8895;">
+                            the complete payment plan - <t t-out="totals['count']"/> installment(s) - closing balance
+                            <span t-out="totals['closing_balance']" t-options="{'widget': 'monetary', 'display_currency': cur}"/>
+                        </span>
+                    </div>
                     <table class="o_pmg_table">
                         <colgroup>
-                            <col style="width:5%;"/><col style="width:26%;"/><col style="width:12%;"/>
-                            <col style="width:8%;"/><col style="width:17%;"/><col style="width:12%;"/><col style="width:20%;"/>
+                            <col style="width:3.5%;"/><col style="width:17%;"/><col style="width:10.5%;"/>
+                            <col style="width:7%;"/><col style="width:13%;"/><col style="width:13%;"/>
+                            <col style="width:11.5%;"/><col style="width:11.5%;"/><col style="width:13%;"/>
                         </colgroup>
                         <thead>
                             <tr>
-                                <th>#</th>
+                                <th class="ctr">#</th>
                                 <th>Description</th>
                                 <th>Due Date</th>
-                                <th>%</th>
-                                <th style="text-align:right;">Amount</th>
+                                <th class="ctr">%</th>
+                                <th style="text-align:right;">Total Invoiced</th>
+                                <th style="text-align:right;">Total Payment</th>
+                                <th>Last Payment</th>
                                 <th>Status</th>
-                                <th>Payment Date</th>
+                                <th style="text-align:right;">Balance</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr t-foreach="o.installment_ids.sorted(key=lambda l: (l.sequence, l.due_date or ''))" t-as="line">
-                                <td t-out="line.sequence"/>
-                                <td t-out="line.name or ''"/>
-                                <td t-out="fd(line.due_date) if line.due_date else ' - '"/>
-                                <td t-out="('%.2f' % line.percentage) + '%' if line.percentage else ' - '"/>
-                                <td style="text-align:right;"><span t-out="line.amount" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
-                                <td>
-                                    <span t-if="line.state == 'paid'" class="o_pmg_badge o_pmg_badge-green">Paid</span>
-                                    <span t-elif="line.state == 'overdue'" class="o_pmg_badge o_pmg_badge-red">Overdue</span>
-                                    <span t-else="" class="o_pmg_badge o_pmg_badge-amber">Pending</span>
+                            <tr t-foreach="rows" t-as="row"
+                                t-att-class="'o_pmg_last_row' if row['index'] == len(rows) else ''">
+                                <td class="ctr" t-out="row['index']"/>
+                                <td class="o_pmg_wrap">
+                                    <div class="o_pmg_desc" t-out="row['name']"/>
+                                    <div class="o_pmg_sub" t-if="row['invoice_raised']">
+                                        <t t-out="row['invoice_ref']"/>
+                                        <t t-if="row['invoice_state'] != 'posted'">  (draft)</t>
+                                    </div>
+                                    <div class="o_pmg_sub" t-else="">Invoice not raised</div>
                                 </td>
-                                <td t-out="fd(line.payment_date) if line.payment_date else ' - '"/>
+                                <td t-out="fd(row['due_date'])"/>
+                                <td class="ctr" t-out="('%.2f' % row['percentage']) if row['percentage'] else ' - '"/>
+                                <td class="num"><span t-out="row['amount']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+                                <td class="num"><span t-out="row['paid']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+                                <td t-out="fd(row['payment_date']) if row['payment_date'] else ' - '"/>
+                                <td>
+                                    <span t-attf-class="o_pmg_badge o_pmg_badge-#{row['status_badge']}" t-out="row['status_label']"/>
+                                    <div class="o_pmg_sub o_pmg_late" t-if="row['overdue_days'] and row['outstanding'] &gt; 0.005">
+                                        <t t-out="row['overdue_days']"/> day(s) late
+                                    </div>
+                                </td>
+                                <td t-att-class="('num o_pmg_balance_neg') if row['balance'] &lt; 0 else 'num'">
+                                    <span t-out="row['balance']" t-options="{'widget': 'monetary', 'display_currency': cur}"/>
+                                </td>
                             </tr>
-                            <tr t-if="not o.installment_ids">
-                                <td colspan="7" style="text-align:center; color:#64748b;">No installments have been scheduled for this contract.</td>
+                            <tr t-if="not rows">
+                                <td colspan="9" style="text-align:center; color:#7E8895;">No installments have been scheduled for this contract.</td>
                             </tr>
                         </tbody>
-                        <tfoot t-if="o.installment_ids">
-                            <tr>
-                                <th colspan="4" style="text-align:right;">Total</th>
-                                <th style="text-align:right;"><span t-out="sum(o.installment_ids.mapped('amount'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></th>
-                                <th colspan="2"/>
-                            </tr>
-                        </tfoot>
                     </table>
-                </div>
 
-                <t t-set="report_name">Installment Payment Plan</t>
-                <t t-set="report_footer_note">This is a computer-generated installment payment plan. Figures reflect the system as of the print date.</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_footer"/>
+                    <!-- The totals close the statement. They sit in a table of
+                         their own, kept together by the renderer, so the
+                         column totals can never be torn away from the summary
+                         total: it stays under the last installment when there
+                         is room and otherwise moves, whole, to the next page. -->
+                    <table class="o_pmg_table o_pmg_totals_table" t-if="rows">
+                        <colgroup>
+                            <col style="width:3.5%;"/><col style="width:17%;"/><col style="width:10.5%;"/>
+                            <col style="width:7%;"/><col style="width:13%;"/><col style="width:13%;"/>
+                            <col style="width:11.5%;"/><col style="width:11.5%;"/><col style="width:13%;"/>
+                        </colgroup>
+                        <tbody class="o_pmg_totals">
+                            <t t-call="sgc_offplan_rental_property_management.sale_contract_installment_statement_totals"/>
+                        </tbody>
+                    </table>
+
+                    <!-- ── 4. Fees ─────────────────────────────────────── -->
+                    <div class="o_pmg_section o_pmg_keep" t-if="o.fee_ids">
+                        <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Fees</span><span class="o_pmg_h-ar" dir="rtl">الرسوم</span></div>
+                        <div class="o_pmg_section-body">
+                            <table class="o_pmg_table">
+                                <colgroup>
+                                    <col style="width:20%;"/><col style="width:19%;"/><col style="width:13%;"/>
+                                    <col style="width:12%;"/><col style="width:12%;"/><col style="width:12%;"/><col style="width:12%;"/>
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        <th>Fee</th>
+                                        <th>Timing</th>
+                                        <th>Due Date</th>
+                                        <th style="text-align:right;">Total</th>
+                                        <th style="text-align:right;">Paid</th>
+                                        <th style="text-align:right;">Outstanding</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="o.fee_ids" t-as="f">
+                                        <td class="o_pmg_wrap" t-out="f._label()"/>
+                                        <td class="o_pmg_wrap" t-out="dict(f._fields['timing'].selection).get(f.timing, f.timing)"/>
+                                        <td class="o_pmg_nowrap" t-out="fd(f.due_date)"/>
+                                        <td class="num"><span t-out="f.amount" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+                                        <td class="num"><span t-out="f.amount if f.state == 'paid' else 0.0" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+                                        <td class="num"><span t-out="f.amount if f.state not in ('paid', 'cancelled') else 0.0" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+                                        <td t-out="dict(f._fields['state'].selection).get(f.state, f.state)"/>
+                                    </tr>
+                                    <tr class="o_pmg_coltotals">
+                                        <td colspan="3">Fees Total</td>
+                                        <td class="num"><span t-out="sum(o.fee_ids.mapped('amount'))" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+                                        <td class="num"><span t-out="sum(f.amount for f in o.fee_ids if f.state == 'paid')" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+                                        <td class="num"><span t-out="sum(f.amount for f in o.fee_ids if f.state not in ('paid', 'cancelled'))" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+                                        <td/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <div class="o_pmg_legend" style="margin-top:6px;">
+                                Fees are payable in addition to the contract price; the installment plan above covers the sale price only.
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <t t-call="sgc_brand.footer"/>
           </t>
         </t>
     </template>
 
+    <!-- The two rows that close the statement: every column with its own
+         total, then the summary total strip. Shared by the inline totals
+         (short statements) and the standalone totals table (long ones). -->
+    <template id="sale_contract_installment_statement_totals">
+        <!-- Every column carries its own total. -->
+        <tr class="o_pmg_coltotals">
+            <td/>
+            <td>Column Totals</td>
+            <td class="o_pmg_nowrap" t-out="fd(totals['first_due_date']) if totals['first_due_date'] else ' - '"/>
+            <td class="ctr" t-out="('%.2f' % totals['total_percentage']) + '%' if totals['total_percentage'] else ' - '"/>
+            <td class="num"><span t-out="totals['total_invoiced']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+            <td class="num"><span t-out="totals['total_paid']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+            <td t-out="fd(card['last_payment_date']) if card['last_payment_date'] else ' - '"/>
+            <td><t t-out="card['paid_count']"/> of <t t-out="totals['count']"/> paid</td>
+            <td class="num"><span t-out="totals['closing_balance']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+        </tr>
+        <!-- The summary total strip closes the statement. -->
+        <tr class="o_pmg_summary-row">
+            <td/>
+            <td>SUMMARY TOTAL</td>
+            <td class="o_pmg_nowrap" t-out="fd(totals['last_due_date']) if totals['last_due_date'] else ' - '"/>
+            <td class="ctr" t-out="('%.2f' % totals['total_percentage']) + '%' if totals['total_percentage'] else ' - '"/>
+            <td class="num"><span t-out="totals['total_invoiced']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+            <td class="num"><span t-out="totals['total_paid']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+            <td class="o_pmg_nowrap" t-out="fd(card['last_payment_date']) if card['last_payment_date'] else ' - '"/>
+            <td>
+                <span t-attf-class="o_pmg_badge o_pmg_badge-#{card['status_badge']}" t-out="card['status_label']"/>
+            </td>
+            <td class="num"><span t-out="totals['outstanding']" t-options="{'widget': 'monetary', 'display_currency': cur}"/></td>
+        </tr>
+    </template>
+
     <record id="action_report_sale_contract_installment_plan" model="ir.actions.report">
-        <field name="name">Installment Payment Plan</field>
+        <field name="name">Installment Statement</field>
         <field name="model">sale.contract</field>
         <field name="report_type">qweb-pdf</field>
         <field name="report_name">sgc_offplan_rental_property_management.sale_contract_installment_plan_template</field>
         <field name="report_file">sgc_offplan_rental_property_management.sale_contract_installment_plan_template</field>
         <field name="binding_model_id" ref="model_sale_contract"/>
         <field name="binding_type">report</field>
-        <field name="print_report_name">'Installment Plan - %s' % (object.name)</field>
-        <field name="paperformat_id" ref="sgc_offplan_rental_property_management.paperformat_property_report"/>
+        <field name="print_report_name">'Installment Statement - %s' % (object.name)</field>
+        <field name="paperformat_id" ref="sgc_offplan_rental_property_management.paperformat_property_installment_statement"/>
     </record>
 </odoo>

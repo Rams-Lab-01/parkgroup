@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # Copyright 2025 SGC TECH AI
 # Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -8,6 +9,58 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
+
+
+# Generic installment labels created by the schedule templates / generator,
+# e.g. "Installment", "Installment 1" or "Installment — 1/80". These are
+# rewritten for the Sales Offer. Named one-time milestones such as "Booking
+# Payment" or "Handover Payment" keep their description.
+_INSTALLMENT_NAME_RE = re.compile(
+    r'^\s*installment'
+    r'(?:\s+\d+)?'                     # optional " 1"
+    r'(?:\s*[\u2014\u2013-]\s*\d+\s*/\s*\d+)?'  # optional " — 1/80"
+    r'(?:\s+of\s+\d+)?'                # optional " of 80"
+    r'\s*$',
+    re.IGNORECASE,
+)
+
+# Recurring split marker appended by the installment generator / schedule
+# projection: "<base name> — 1/30". Any row carrying this suffix is a numbered
+# recurring installment (e.g. "During Construction - 1% Monthly — 1/30") and
+# is relabelled by its day offset too.
+_RECURRING_SPLIT_RE = re.compile(
+    r'\s*[\u2014\u2013-]\s*\d+\s*/\s*\d+\s*$'
+)
+
+
+def _apply_booking_day_milestones(rows, anchor_date):
+    """Rewrite numbered installment milestones as day offsets (Sales Offer).
+
+    A line named 'Installment 2' or 'During Construction - 1% Monthly — 2/30'
+    due 60 days after the booking date is shown as '60 Days After Booking'; the
+    day-0 booking line becomes 'Booking'. Named one-time milestones such as
+    'Booking Payment' or 'On Handover' are left untouched.
+
+    ``days`` is measured from ``anchor_date`` (the booking/contract date) to
+    the row's due date, so recurring lines that advance by whole calendar
+    months still report their true offset.
+    """
+    if not anchor_date:
+        return rows
+    for row in rows:
+        name = (row.get('name') or '').strip()
+        if not (_INSTALLMENT_NAME_RE.match(name)
+                or _RECURRING_SPLIT_RE.search(name)):
+            continue
+        due = row.get('due_date')
+        if not due:
+            continue
+        days = (due - anchor_date).days
+        if days <= 0:
+            row['name'] = _('Booking')
+        else:
+            row['name'] = _('%d Days After Booking') % days
+    return rows
 
 
 def _reconcile_plan_rows(rows, basis):
@@ -109,6 +162,18 @@ class PaymentSchedule(models.Model):
         store=True,
         help='Must equal 100%'
     )
+    # Same figure as total_percentage but expressed as a 0..1 ratio so that
+    # the 'percentage' widget renders it correctly (that widget multiplies
+    # the stored value by 100).  total_percentage itself stays a stored 0..100
+    # number: it is validated by _check_total_percentage and printed
+    # verbatim in the payment schedule report.
+    total_percentage_ratio = fields.Float(
+        string='Total Percentage',
+        compute='_compute_total_percentage_ratio',
+        digits=(5, 2),
+        help='total_percentage expressed as a 0..1 ratio for the '
+             'percentage widget.',
+    )
     company_id = fields.Many2one('res.company', string='Company',
                                  default=lambda self: self.env.company)
     schedule_line_ids = fields.One2many('payment.schedule.line', 'schedule_id',
@@ -118,6 +183,11 @@ class PaymentSchedule(models.Model):
     def _compute_total_percentage(self):
         for schedule in self:
             schedule.total_percentage = sum(schedule.schedule_line_ids.mapped('percentage'))
+
+    @api.depends('total_percentage')
+    def _compute_total_percentage_ratio(self):
+        for schedule in self:
+            schedule.total_percentage_ratio = (schedule.total_percentage or 0.0) / 100.0
     
     def _project_report_rows(self, basis, anchor_date):
         """Project this schedule template onto a money basis and anchor date.

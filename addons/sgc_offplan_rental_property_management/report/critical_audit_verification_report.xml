@@ -6,7 +6,7 @@
     <template id="report_critical_audit_verification_document">
         <t t-call="web.html_container">
             <t>
-                <div class="o_pmg_doc article" t-att-data-oe-model="docs[0]._name if docs else 'sgc.critical.audit.event'" t-att-data-oe-id="docs[0].id if docs else 0">
+                <div class="o_pmg_doc article o_pmg_theme_rera" t-att-data-oe-model="docs[0]._name if docs else 'sgc.critical.audit.event'" t-att-data-oe-id="docs[0].id if docs else 0">
                 <t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
                 <t t-set="company" t-value="env.company"/>
                 <t t-set="all_events" t-value="env['sgc.critical.audit.event'].search([('tenant_uuid','=',tenant_uuid),('company_id','=',company.id)], order='chain_no')"/>
@@ -16,14 +16,14 @@
                 <t t-set="report_ref_label">Tenant UUID:</t>
                 <t t-set="report_date" t-value="context_timestamp(datetime.datetime.now()).strftime('%d %b %Y %H:%M UTC')"/>
                 <t t-set="letterhead_tag">Critical Audit Chain Verification Report</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
                 <t t-set="report_title">Critical Audit Chain Verification</t>
+                <t t-set="report_title_ar">التحقق من سلسلة التدقيق</t>
                 <t t-set="report_subtitle">Hash-chained event log integrity proof  -  Append-only, fail-closed  -  <t t-out="len(all_events)"/> events</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
 
                 <!-- Section 1: Verification Verdict -->
                 <div class="o_pmg_section">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">1</span>Chain Verification Result</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Chain Verification Result</span><span class="o_pmg_h-ar" dir="rtl">نتيجة التحقق من السلسلة</span></div>
                     <div class="o_pmg_section-body">
                         <t t-if="verification.get('verdict') == 'broken'">
                             <div class="o_pmg_verdict o_pmg_verdict-fail">
@@ -137,7 +137,7 @@
 
                 <!-- Section 2: Chain Summary -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">2</span>Chain Metadata</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Chain Metadata</span><span class="o_pmg_h-ar" dir="rtl">بيانات سلسلة التدقيق</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr>
@@ -216,7 +216,7 @@
 
                 <!-- Section 4: Tier Distribution -->
                 <div class="o_pmg_section o_pmg_keep" t-if="all_events">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">4</span>Tier Distribution</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Tier Distribution</span><span class="o_pmg_h-ar" dir="rtl">توزيع الفئات</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-3">
                             <div><div class="o_pmg_kpi-card">

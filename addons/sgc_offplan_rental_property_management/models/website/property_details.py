@@ -5,6 +5,9 @@ import logging
 
 from odoo import models, fields, api, _
 from odoo.addons.base.models.ir_http import IrHttp
+from odoo.addons.sgc_offplan_rental_property_management.models.core.payment_schedule import (
+    _apply_booking_day_milestones,
+)
 
 _logger = logging.getLogger(__name__)
 MAX_FLOOR_PLAN_WIDTH = 1600
@@ -233,7 +236,8 @@ class PropertyDetails(models.Model):
         if not schedule or not basis:
             return []
         anchor = fields.Date.today()
-        return schedule._project_report_rows(basis, anchor)
+        rows = schedule._project_report_rows(basis, anchor)
+        return _apply_booking_day_milestones(rows, anchor)
 
     def _report_floor_plan_data(self):
         """Floor-plan payload for printable Sale reports.

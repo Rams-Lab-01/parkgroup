@@ -32,21 +32,21 @@
             <t t-set="agreement_ref" t-value="o.name if is_direct_contract else (o.sold_seq or o.name)"/>
             <t t-set="agreement_date" t-value="o.contract_date if is_direct_contract else (o.date or o.contract_date)"/>
 
-            <div class="o_pmg_doc article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+            <div class="o_pmg_doc article o_pmg_theme_rera" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
                 <t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
                 <t t-set="company" t-value="o.company_id or env.company"/>
                 <t t-set="report_ref" t-value="agreement_ref or ' - '"/>
                 <t t-set="report_ref_label">Agreement No:</t>
                 <t t-set="report_date" t-value="agreement_date.strftime('%d %b %Y') if agreement_date else ' - '"/>
                 <t t-set="letterhead_tag">Real Estate  -  Property Management Suite</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
                 <t t-set="report_title">SALES &amp; PURCHASE AGREEMENT</t>
+                <t t-set="report_title_ar">اتفاقية بيع وشراء</t>
                 <t t-set="report_subtitle">Agreement No: <t t-out="agreement_ref or ' - '"/>  -  Date: <t t-out="agreement_date.strftime('%d %b %Y') if agreement_date else ' - '"/></t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
 
                 <!-- Section 1: Parties -->
                 <div class="o_pmg_section o_pmg_keep" t-if="seller_partner or buyer_partner">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">1</span>Parties</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Parties</span><span class="o_pmg_h-ar" dir="rtl">الأطراف</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-2">
                             <div t-if="seller_partner"><div class="o_pmg_card">
@@ -69,7 +69,7 @@
 
                 <!-- Section 2: Property -->
                 <div class="o_pmg_section o_pmg_keep" t-if="o.property_id">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">2</span>Property</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Property</span><span class="o_pmg_h-ar" dir="rtl">العقار</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr>
@@ -98,7 +98,7 @@
 
                 <!-- Section 3: Commission Distribution -->
                 <div class="o_pmg_section" t-if="o.commission_line_ids or contract.commission_line_ids">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">3</span>Commission Distribution</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Commission Distribution</span><span class="o_pmg_h-ar" dir="rtl">توزيع العمولة</span></div>
                     <div class="o_pmg_section-body" style="padding: 0; overflow: hidden;">
                         <table class="o_pmg_table">
                             <thead>
@@ -159,7 +159,7 @@
 
                 <!-- Section 4: Purchase Price & Payment Terms -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">4</span>Purchase Price &amp; Payment Terms</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Purchase Price &amp; Payment Terms</span><span class="o_pmg_h-ar" dir="rtl">سعر الشراء وشروط الدفع</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr>
@@ -187,7 +187,7 @@
 
                 <!-- Section 5: Title Deed & Oqood (DLD) -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">5</span>Title Deed &amp; Oqood Registration (DLD)</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Title Deed &amp; Oqood Registration (DLD)</span><span class="o_pmg_h-ar" dir="rtl">سند الملكية وتسجيل عقود (دائرة الأراضي)</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">
                             The Property is held under Title Deed No.
@@ -205,7 +205,7 @@
 
                 <!-- Section 6: Handover -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">6</span>Handover, Title Transfer &amp; Snagging</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Handover, Title Transfer &amp; Snagging</span><span class="o_pmg_h-ar" dir="rtl">التسليم ونقل الملكية والملاحظات</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">
                             The Seller shall handover physical possession of the Property to the Buyer on
@@ -229,7 +229,7 @@
                 <t t-set="spa_purchase_price" t-value="contract.sale_price if contract else 0"/>
                 <t t-set="spa_plan_projected" t-value="True if spa_plan and spa_plan[0].get('state') == 'projected' else False"/>
                 <div class="o_pmg_section" t-if="spa_plan">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">7</span>Payment Schedule Summary</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Payment Schedule Summary</span><span class="o_pmg_h-ar" dir="rtl">ملخص جدول السداد</span></div>
                     <div class="o_pmg_section-body" style="padding: 0; overflow: hidden;">
                         <table class="o_pmg_table">
                             <thead>
@@ -303,7 +303,7 @@
 
                 <!-- Section 8: AED Denomination -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">8</span>AED Denomination &amp; Payment Mechanism</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">AED Denomination &amp; Payment Mechanism</span><span class="o_pmg_h-ar" dir="rtl">فئة الدرهم وآلية الدفع</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">
                             All amounts under this Agreement are denominated in UAE Dirhams (AED). Payments shall be made by
@@ -317,7 +317,7 @@
 
                 <!-- Section 9: Brokerage Disclosure -->
                 <div class="o_pmg_section o_pmg_keep" t-if="'broker_id' in o._fields and o.broker_id">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">9</span>Brokerage Disclosure</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Brokerage Disclosure</span><span class="o_pmg_h-ar" dir="rtl">الإفصاح عن الوساطة</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">
                             The Parties acknowledge that this transaction was facilitated by
@@ -330,7 +330,7 @@
 
                 <!-- Section 10: Service Charges -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">10</span>Handover Payment, Service Charges &amp; Title Transfer</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Handover Payment, Service Charges &amp; Title Transfer</span><span class="o_pmg_h-ar" dir="rtl">دفعة التسليم ورسوم الخدمة ونقل الملكية</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">
                             The Buyer undertakes to pay all annual service charges (chiller fees, district cooling, building
@@ -344,7 +344,7 @@
 
                 <!-- Section 11: Mortgagee / NOC -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">11</span>Mortgagee / NOC</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Mortgagee / NOC</span><span class="o_pmg_h-ar" dir="rtl">المرتهن / شهادة عدم الممانعة</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">
                             If the Seller's title is encumbered by any prior mortgage or charge, the Seller shall obtain and
@@ -358,7 +358,7 @@
 
                 <!-- Section 12: AML / KYC -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">12</span>Buyer's Representations &amp; AML/KYC</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Buyer's Representations &amp; AML/KYC</span><span class="o_pmg_h-ar" dir="rtl">إقرارات المشتري ومكافحة غسل الأموال</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">
                             The Buyer represents that the funds used for this Purchase Price are not proceeds of crime, that
@@ -373,7 +373,7 @@
 
                 <!-- Section 13: Seller Warranties -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">13</span>Seller's Representations &amp; Warranties</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Seller's Representations &amp; Warranties</span><span class="o_pmg_h-ar" dir="rtl">إقرارات وضمانات البائع</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">
                             The Seller represents and warrants that: (i) it is the sole legal and beneficial owner of the
@@ -390,7 +390,7 @@
 
                 <!-- Section 14: Force Majeure -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">14</span>Force Majeure</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Force Majeure</span><span class="o_pmg_h-ar" dir="rtl">القوة القاهرة</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">
                             Neither Party shall be liable for delay or failure in performance caused by events beyond
@@ -403,7 +403,7 @@
 
                 <!-- Section 15: Default & Termination -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">15</span>Default &amp; Termination</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Default &amp; Termination</span><span class="o_pmg_h-ar" dir="rtl">الإخلال بالعقد والإنهاء</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">
                             If the Buyer fails to pay any instalment within 30 (thirty) days of its due date the Seller may,
@@ -417,7 +417,7 @@
 
                 <!-- Section 16: Dispute Resolution -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">16</span>Dispute Resolution &amp; Governing Law</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Dispute Resolution &amp; Governing Law</span><span class="o_pmg_h-ar" dir="rtl">تسوية النزاعات والقانون الحاكم</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">
                             This Agreement is governed by the laws of the Emirate of Dubai, and the federal laws of the
@@ -428,24 +428,37 @@
                     </div>
                 </div>
 
-                <!-- Section 17: Entire Agreement -->
-                <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">17</span>Entire Agreement, Severability, Notices, Governing Language</div>
-                    <div class="o_pmg_section-body">
-                        <p class="o_pmg_clause">
-                            This Agreement, together with its Schedules, constitutes the entire agreement between the
-                            Parties and supersedes any prior negotiation or representation. Inconsistencies between the
-                            Arabic and English texts shall be resolved in favour of the Arabic version as required by DLD.
-                            Notices shall be served by registered mail to the parties' addresses as recorded in DLD. If
-                            any clause is held unenforceable the remainder of the Agreement shall remain in full force.
-                        </p>
-                    </div>
-                </div>
+                 <!-- Section 17: Entire Agreement -->
+                 <div class="o_pmg_section o_pmg_keep">
+                     <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Entire Agreement, Severability, Notices, Governing Language</span><span class="o_pmg_h-ar" dir="rtl">العقد الكامل وقابلية الفصل والإشعارات واللغة الحاكمة</span></div>
+                     <div class="o_pmg_section-body">
+                         <p class="o_pmg_clause">
+                             This Agreement, together with its Schedules, constitutes the entire agreement between the
+                             Parties and supersedes any prior negotiation or representation. Inconsistencies between the
+                             Arabic and English texts shall be resolved in favour of the Arabic version as required by DLD.
+                             Notices shall be served by registered mail to the parties' addresses as recorded in DLD. If
+                             any clause is held unenforceable the remainder of the Agreement shall remain in full force.
+                         </p>
+                     </div>
+                 </div>
 
-                <!-- Section 18: Floor Plan -->
+                 <!-- Project-bound SPA template override.  When the contract's
+                      property belongs to a project that has a dedicated
+                      agreement.template (model 'sale.contract', tagged with
+                      project_ids), the template's *agreement* HTML — after
+                      {{N}} variable substitution — replaces Sections 1-17 with
+                      the project's custom clause set. -->
+                 <t t-set="spa_template_html" t-value="contract and contract._get_spa_agreement_template_html() or ''"/>
+                 <t t-if="spa_template_html">
+                     <div class="o_pmg_section o_pmg_keep">
+                         <t t-out="spa_template_html"/>
+                     </div>
+                 </t>
+
+                 <!-- Section 18: Floor Plan -->
                 <t t-set="spa_fp" t-value="o.property_id._report_floor_plan_data() if o.property_id else {}"/>
                 <div class="o_pmg_section" t-if="spa_fp.get('has')">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">18</span>Floor Plan</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Floor Plan</span><span class="o_pmg_h-ar" dir="rtl">المخطط الطابقي</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr><td class="o_pmg_dl-label">Property</td><td class="o_pmg_dl-value" t-out="o.property_id.name or ' - '"/></tr>

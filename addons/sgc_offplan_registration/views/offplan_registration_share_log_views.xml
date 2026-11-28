@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_offplan_reg_share_log_list" model="ir.ui.view">
+        <field name="name">offplan.registration.share.log.list</field>
+        <field name="model">offplan.registration.share.log</field>
+        <field name="arch" type="xml">
+            <list string="Share Log" decoration-danger="status == 'failed'"
+                  decoration-success="status == 'shared'">
+                <field name="requested_on"/>
+                <field name="contract_id"/>
+                <field name="partner_id"/>
+                <field name="request_source"/>
+                <field name="channel"/>
+                <field name="recipient"/>
+                <field name="status" widget="badge"/>
+                <field name="shared_on"/>
+                <field name="shared_by"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_offplan_reg_share_log_form" model="ir.ui.view">
+        <field name="name">offplan.registration.share.log.form</field>
+        <field name="model">offplan.registration.share.log</field>
+        <field name="arch" type="xml">
+            <form string="Share Log Entry">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="contract_id"/>
+                            <field name="partner_id"/>
+                            <field name="request_source"/>
+                            <field name="channel"/>
+                        </group>
+                        <group>
+                            <field name="requested_on"/>
+                            <field name="shared_on"/>
+                            <field name="shared_by"/>
+                            <field name="status"/>
+                            <field name="recipient"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="note"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_offplan_reg_share_log_search" model="ir.ui.view">
+        <field name="name">offplan.registration.share.log.search</field>
+        <field name="model">offplan.registration.share.log</field>
+        <field name="arch" type="xml">
+            <search string="Share Log">
+                <field name="contract_id"/>
+                <field name="partner_id"/>
+                <field name="recipient"/>
+                <filter name="f_requested" string="Requested" domain="[('status','=','requested')]"/>
+                <filter name="f_shared" string="Shared" domain="[('status','=','shared')]"/>
+                <filter name="f_portal" string="From Portal" domain="[('request_source','=','portal')]"/>
+                <group>
+                    <filter name="g_status" string="Status" context="{'group_by': 'status'}"/>
+                    <filter name="g_source" string="Source" context="{'group_by': 'request_source'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_offplan_reg_share_log" model="ir.actions.act_window">
+        <field name="name">Share Log</field>
+        <field name="res_model">offplan.registration.share.log</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+</odoo>

@@ -7,7 +7,6 @@ and the field-diff helper. Model-specific behaviour lives in
 """
 
 import datetime
-import difflib
 import logging
 import re
 import traceback
@@ -28,6 +27,13 @@ TAX_EMIRATE_ALIASES = {'DB': 'DU', 'AD': 'AZ'}
 def norm_name(name):
     """Normalized name for partner matching: casefold + collapsed whitespace."""
     return ' '.join(str(name or '').casefold().split())
+
+
+def name_key(name):
+    """Spelling-insensitive key: 'Gj Properties Investments L.L.C' and
+    'GJ Properties Investments LLC', or 'Etihad Water & Electricity' and
+    'Etihad Water And Electricity', give the same key."""
+    return re.sub(r'[^0-9a-z]', '', str(name or '').casefold().replace('&', 'and'))
 
 
 def source_write_date(record):
@@ -122,29 +128,8 @@ JOURNAL_ALIASES = {'CUSTOMERINVOICES': 'SALES', 'VENDORBILLS': 'PURCHASES'}
 
 
 def journal_key(name):
-    # pgre labels a foreign-currency journal 'PGI Mashreq Bank (USD)'
-    key = norm_key(re.sub(r'\s*\([A-Z]{3}\)\s*$', '', str(name or '')))
+    key = norm_key(name)
     return JOURNAL_ALIASES.get(key, key)
-
-
-def name_key(name):
-    """The owner's 'names agree' key: case, spacing, plurals, '&'/'and' and the
-    word 'bank' are ignored ('Cash Deccas - PBR1' is 'Cash Decca PBR 1')."""
-    toks = re.findall(r'[A-Z0-9]+', str(name or '').upper().replace('&', ' AND '))
-    toks = [t[:-1] if len(t) > 3 and t.endswith('S') and not t.endswith('SS') else t for t in toks]
-    toks = [t for i, t in enumerate(toks) if t != 'BANK' or (i and toks[i - 1] == 'INTER')]
-    key = ''.join(toks)
-    return {'CUSTOMERINVOICE': 'SALE', 'VENDORBILL': 'PURCHASE'}.get(key, key)
-
-
-def names_agree(a, b):
-    """True when two names are the same record by the owner's rule, allowing a
-    spelling slip (85% alike) but never a different number: PBR1 is not PBR2."""
-    ka, kb = name_key(re.sub(r'\s*\([A-Z]{3}\)\s*$', '', str(a or ''))), name_key(b)
-    if ka == kb:
-        return True
-    return (re.findall(r'\d+', ka) == re.findall(r'\d+', kb)
-            and difflib.SequenceMatcher(None, ka, kb).ratio() >= 0.85)
 
 
 def _split_code(label):
@@ -172,6 +157,11 @@ class PgreApplierBase:
         self._unit_by_template = {}
         self._account_index = {}
         self._pgre_taxes = {}
+        # CRM / inventory caches (one poll cycle)
+        self._claimed_leads = set()
+        self._claimed_contracts = set()
+        self._schedule_by_term = {}
+        self._schedule_lines_by_term = {}
 
     # ------------------------------------------------------------------
     # Logging helpers
@@ -251,6 +241,8 @@ class PgreApplierBase:
             # both rows carry the identical spelling.
             found = self.env['res.partner'].search(
                 [('name', '=ilike', norm)], limit=1)
+        if not found and norm:
+            found = self._partner_by_key(name, pgre_id)
         if found:
             self._partner_by_name[norm] = found
             return found
@@ -266,6 +258,25 @@ class PgreApplierBase:
         self._log('info', 'Auto-created minimal partner %r (pgre #%s) - needs review.'
                   % (name, pgre_id), model='res.partner', pgre_id=pgre_id, vps_id=created.id)
         return created
+
+    def _partner_by_key(self, name, pgre_id):
+        """The one active contact whose name agrees once punctuation, case and
+        '&'/'and' are ignored. Several candidates: park the record for a person
+        to choose, never guess and never create another duplicate."""
+        index = getattr(self, '_partner_key_index', None)
+        if index is None:
+            index = {}
+            # ponytail: one read of all active contacts per run (a few thousand rows)
+            for row in self.env['res.partner'].search_read([], ['name']):
+                index.setdefault(name_key(row['name']), []).append(row['id'])
+            self._partner_key_index = index
+        key = name_key(name)
+        ids = index.get(key, []) if key else []  # a non-Latin name has no key
+        if len(ids) > 1:
+            raise DependencyMissing('partner %r (pgre #%s) matches %d local contacts %s; '
+                                    'bind the right one' % (name, pgre_id, len(ids), ids),
+                                    model='res.partner', pgre_id=pgre_id)
+        return self.env['res.partner'].browse(ids).exists()
 
     def resolve_company(self, value):
         """pgre company id -> VPS company.
@@ -283,18 +294,14 @@ class PgreApplierBase:
             found = self.env['res.company'].search([('name', '=', name)], limit=1)
             if found:
                 return found
-            # pgre spells 'PARK I N V PROPERTIES LLC' for the local 'PARK INV ...'
-            found = self.env['res.company'].search([]).filtered(
-                lambda c: name_key(c.name) == name_key(name))
-            if len(found) == 1:
-                return found
         record = self._dep_by_binding('res.company', cid)
-        if record and (not name or names_agree(name, record.name)):
+        if record:
             return record
-        # Was: default to the current company, booking another entity's money
-        # into its books. An unmapped entity is a data gap: park the record.
-        raise DependencyMissing('Unmapped company %r (pgre #%s)' % (name, cid),
-                                model='res.company', pgre_id=cid)
+        self._log('conflict',
+                  'Unmapped company %r (pgre #%s); defaulting to %s.'
+                  % (name, cid, self.env.company.display_name),
+                  model='res.company', pgre_id=cid)
+        return self.env.company
 
     def resolve_journal(self, value, company=None, jtype=None):
         """pgre journal -> VPS journal.
@@ -303,8 +310,7 @@ class PgreApplierBase:
         journals on the two sides (pgre BNK8 is 'RAK Bank Escrow - PBR1', the
         VPS BNK8 is 'PGI Mashreq Bank'), so codes are never used. Resolution:
 
-        1. the binding, when its journal is in the record's company and the
-           names agree (a binding is not proof: the 8 Oct seed bound by code)
+        1. explicit binding (authoritative)
         2. the one journal of the record's company whose name agrees (case and
            spacing ignored; pgre 'Customer Invoices' is the local 'Sales')
         3. none or several -> DependencyMissing, the record is parked as
@@ -313,15 +319,10 @@ class PgreApplierBase:
         pgre_id = m2o(value)
         if not pgre_id:
             raise DependencyMissing('Source record has no journal', pgre_id=pgre_id)
-        name = (value[1] if isinstance(value, (list, tuple)) else '') or ''
         record = self._dep_by_binding('account.journal', pgre_id)
-        if record and (company is None or record.company_id == company) \
-                and names_agree(name, record.name):
-            return record
         if record:
-            self._log('conflict', 'Journal binding pgre #%s -> %s disagrees with the '
-                      'source %r; resolving by name.' % (pgre_id, record.display_name, name),
-                      model='account.journal', pgre_id=pgre_id, vps_id=record.id)
+            return record
+        name = (value[1] if isinstance(value, (list, tuple)) else '') or ''
         journals = self.env['account.journal'].search(
             [('company_id', '=', company.id)] if company else [])
         if jtype:
@@ -350,8 +351,7 @@ class PgreApplierBase:
         crossover. Matching is done against an index of the target company's
         own accounts, in this order:
 
-            1. an existing binding, when the account is the company's and the
-               names agree
+            1. an existing binding (company-verified)
             2. exact name, then normalized name (spacing/case drift)
             3. otherwise DependencyMissing - the record is parked, never guessed
 
@@ -363,13 +363,13 @@ class PgreApplierBase:
         pgre_id = m2o(value)
         if not pgre_id:
             return self.env['account.account'].browse()
-        label = value[1] if isinstance(value, (list, tuple)) else ''
-        name = _split_code(label)[1]
         record = self._dep_by_binding('account.account', pgre_id)
         # NOTE: Odoo 19 account.account is multi-company (company_ids, m2m).
-        if record and (company is None or company in record.company_ids) \
-                and names_agree(name, record.name):
+        if record and (company is None or company in record.company_ids):
             return record
+
+        label = value[1] if isinstance(value, (list, tuple)) else ''
+        name = _split_code(label)[1]
         index = self._company_accounts(company)
         found = name and (next((a for a in index if a['name'] == name), None)
                           or next((a for a in index if a['nname'] == norm_key(name)), None))
@@ -537,6 +537,13 @@ class PgreApplierBase:
             return text
         return '[%s] %s' % (tag, text)
 
+    @staticmethod
+    def is_applied(move):
+        """True when any line of the entry is matched to another entry (an
+        invoice paid, a payment allocated, a bank line matched)."""
+        lines = move.line_ids
+        return bool(lines.matched_debit_ids or lines.matched_credit_ids)
+
     def find_migrated_twin(self, legacy_name, company_id, move_types, partner_id=None,
                            amount=None, date=None):
         """Posted local move that already carries this legacy document, or empty.
@@ -569,12 +576,36 @@ class PgreApplierBase:
             if self.binding_model.search_count([('model', '=', 'account.move'),
                                                 ('vps_id', '=', move.id)]):
                 continue
-            # A payment's entry is a twin only when the sync did not create the
-            # payment: local receipts carry the legacy number too (was: every
-            # payment entry skipped, so those receipts were booked again).
-            payments = self.env['account.payment'].sudo().search([('move_id', '=', move.id)])
-            if payments and self.binding_model.search_count([
-                    ('model', '=', 'account.payment'), ('vps_id', 'in', payments.ids)]):
+            if self.env['account.payment'].sudo().search_count([('move_id', '=', move.id)]):
+                continue
+            return move
+        return Move.browse()
+
+    def find_installment_twin(self, ref, company_id, move_types, partner_id, amount):
+        """Posted local invoice that already holds this installment/fee under another number.
+
+        The migration and Odoo's own invoicing booked installments under local
+        numbers and dates, so find_migrated_twin (legacy name) misses them and
+        the sync created second copies (OC/2026/0300 inst 56-62, 7 Nov 2026).
+        Same company, type, partner and amount, and the same reference once the
+        company tag is stripped. Moves the sync created are never twins.
+        """
+        Move = self.env['account.move'].sudo()
+        key = specs.plain_ref(ref)
+        if not key or not partner_id or amount is None:
+            return Move.browse()
+        candidates = Move.search([
+            ('company_id', '=', company_id), ('move_type', 'in', list(move_types)),
+            ('state', '=', 'posted'), ('partner_id', '=', partner_id),
+            ('ref', 'ilike', key),
+        ], limit=20)
+        for move in candidates:
+            if specs.plain_ref(move.ref) != key:
+                continue
+            if abs((move.amount_total or 0.0) - amount) >= 0.01:
+                continue
+            if self.binding_model.search_count([('model', '=', 'account.move'),
+                                                ('vps_id', '=', move.id)]):
                 continue
             return move
         return Move.browse()

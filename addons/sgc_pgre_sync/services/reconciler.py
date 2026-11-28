@@ -18,6 +18,85 @@ from . import specs
 _logger = logging.getLogger(__name__)
 
 
+def _source_ids(remote, model):
+    """Every source id still present, honouring the model's read options.
+
+    crm.lead must be read with ``active_test`` off: an archived opportunity is
+    still a source record, and its local mirror is expected to stay archived
+    rather than be reported as deleted.
+    """
+    ids = set()
+    for row in remote.search_read(model, specs.source_domain(model), ['id'],
+                                  batch=1000,
+                                  context=specs.source_context(model)):
+        ids.add(row['id'])
+    return ids
+
+
+#: A source model can own bindings stored under a different local model:
+#: product.template is reconciled onto property.details inventory records.
+LOCAL_BINDING_MODELS = {
+    'product.template': ('product.template', 'property.details'),
+}
+
+
+#: (model, amount field, source states that mean "live")
+VERIFIED = (
+    ('account.move', 'amount_total', ('posted',)),
+    ('account.payment', 'amount', ('posted', 'in_process', 'paid')),
+)
+LOCAL_LIVE = ('posted', 'in_process', 'paid')
+DRIFT_LOG_LIMIT = 200
+
+
+def verify_bound(env, remote, model, amount_field, live):
+    """Compare every bound record with its source: is one side live and the
+    other not, do the amounts agree. The poller only reacts to source edits,
+    so a local change or a missed update is otherwise silent. Read-only on
+    both sides; each difference is logged, the count is returned."""
+    log_model = env['pgre.sync.log']
+    bindings = env['pgre.sync.binding'].search([
+        ('model', '=', model), ('vps_id', '!=', False),
+        ('state', '!=', 'deleted_source')])
+    by_source = {b.pgre_id: b.vps_id for b in bindings}
+    ids = sorted(by_source)
+    source = {}
+    for start in range(0, len(ids), 1000):
+        for row in remote.search_read(model, [('id', 'in', ids[start:start + 1000])],
+                                      ['state', amount_field], batch=1000):
+            source[row['id']] = row
+    local = {r.id: r for r in env[model].sudo().browse(list(by_source.values())).exists()}
+    counts = {'checked': 0, 'gone': 0, 'state': 0, 'amount': 0}
+    for pgre_id, vps_id in by_source.items():
+        row, record = source.get(pgre_id), local.get(vps_id)
+        if not row:
+            continue  # gone at source: the key sweep above owns that case
+        counts['checked'] += 1
+        if not record:
+            counts['gone'] += 1
+            continue
+        if model == 'account.move' and record.move_type in ('out_invoice', 'out_refund'):
+            continue  # customer invoices are Odoo's own, not mirrored
+        source_live, local_live = row.get('state') in live, record.state in LOCAL_LIVE
+        problem = ''
+        if source_live != local_live:
+            counts['state'] += 1
+            problem = 'source is %s, VPS copy is %s' % (row.get('state'), record.state)
+        elif source_live and abs((row.get(amount_field) or 0.0) - (record[amount_field] or 0.0)) >= 0.01:
+            counts['amount'] += 1
+            problem = 'source amount %s, VPS amount %s' % (row.get(amount_field), record[amount_field])
+        if problem and counts['state'] + counts['amount'] <= DRIFT_LOG_LIMIT:
+            log_model.log(model=model, pgre_id=pgre_id, vps_id=vps_id, action='conflict',
+                          dry_run=False, summary='Drift on %s %s: %s.'
+                          % (model, record.display_name, problem))
+    log_model.log(model=model, pgre_id=0, vps_id=0, action='info', dry_run=False,
+                  summary='Verify %s: %d checked, %d state differs, %d amount differs, '
+                          '%d link(s) to a deleted VPS record'
+                          % (model, counts['checked'], counts['state'], counts['amount'],
+                             counts['gone']))
+    return counts['state'] + counts['amount']
+
+
 def run_reconcile(env, remote=None):
     if remote is None:
         from .pgre_remote import PgreRemote
@@ -30,8 +109,7 @@ def run_reconcile(env, remote=None):
     for model in specs.WATCHED:
         source_ids = set()
         try:
-            for row in remote.search_read(model, [], ['id'], batch=1000):
-                source_ids.add(row['id'])
+            source_ids = _source_ids(remote, model)
         except Exception as exc:
             _logger.exception('PGRE reconcile failed fetching ids for %s', model)
             log_model.log_error(
@@ -41,7 +119,7 @@ def run_reconcile(env, remote=None):
             continue
 
         bindings = binding_model.search([
-            ('model', '=', model),
+            ('model', 'in', LOCAL_BINDING_MODELS.get(model, (model,))),
             ('state', 'not in', ('deleted_source',)),
         ])
         counts = {'deleted': 0, 'flagged': 0, 'dropped': 0}
@@ -56,7 +134,7 @@ def run_reconcile(env, remote=None):
                     summary='Dropped never-applied binding (record gone at source).')
                 binding.unlink()
                 continue
-            record = env[model].browse(binding.vps_id)
+            record = env[binding.model].browse(binding.vps_id)
             if not record.exists():
                 counts['dropped'] += 1
                 log_model.log(
@@ -64,6 +142,30 @@ def run_reconcile(env, remote=None):
                     action='info', dry_run=False,
                     summary='Dropped binding: VPS record no longer exists.')
                 binding.unlink()
+                continue
+            if binding.model == 'crm.lead':
+                # Losing an opportunity is soft: the local lead keeps its
+                # history and is archived, never unlinked.
+                counts['flagged'] += 1
+                if record.active:
+                    record.write({'active': False})
+                binding.state = 'deleted_source'
+                log_model.log(
+                    model=model, pgre_id=binding.pgre_id, vps_id=record.id,
+                    action='conflict', dry_run=False,
+                    summary='Source opportunity deleted; local lead archived and '
+                            'binding flagged.')
+                continue
+            if binding.model == 'property.details':
+                # Inventory is master data: never delete a local unit because
+                # an upstream row disappeared.
+                counts['flagged'] += 1
+                binding.state = 'deleted_source'
+                log_model.log(
+                    model=model, pgre_id=binding.pgre_id, vps_id=record.id,
+                    action='conflict', dry_run=False,
+                    summary='Source unit deleted; local inventory kept and '
+                            'binding flagged.')
                 continue
             if record.state == 'draft':
                 # Clean up per-line bindings before removing the mirror.
@@ -98,8 +200,16 @@ def run_reconcile(env, remote=None):
                     'dropped=%d' % (model, len(bindings), counts['deleted'],
                                     counts['flagged'], counts['dropped']))
 
+    for model, amount_field, live in VERIFIED:
+        try:
+            totals['drift'] = totals.get('drift', 0) + verify_bound(
+                env, remote, model, amount_field, live)
+        except Exception as exc:
+            _logger.exception('PGRE verify failed for %s', model)
+            log_model.log_error(model=model, pgre_id=0, vps_id=0, dry_run=False,
+                                summary='Verify failed for %s' % model, error=exc)
     summary = ('bindings=%(bindings)d deleted=%(deleted)d flagged=%(flagged)d '
-               'dropped=%(dropped)d' % totals)
+               'dropped=%(dropped)d' % totals) + ' drift=%d' % totals.get('drift', 0)
     _logger.info('PGRE reconcile: %s', summary)
     cursor_model = env['pgre.sync.cursor']
     for model in specs.WATCHED:

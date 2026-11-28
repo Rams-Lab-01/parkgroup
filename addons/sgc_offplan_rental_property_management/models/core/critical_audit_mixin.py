@@ -18,6 +18,24 @@ def _get_service(env):
     return sgc_audit_internal_service.SgcAuditInternalService(env)
 
 
+def _audit_enforcement_enabled(env):
+    """RUN 20261008T223828Z Task 0.4(b) kill switch.
+
+    When ir.config_parameter 'sgc_audit.enforcement_enabled' is False, every
+    blocking override and every capture in this mixin becomes a no-op that
+    passes through to super(). A missing parameter means enforcement stays ON
+    (original fail-closed behaviour preserved). Restore via
+    /root/migration_run/AUDIT_REENABLE.md.
+    """
+    try:
+        val = env['ir.config_parameter'].sudo().get_param('sgc_audit.enforcement_enabled')
+        if val is None:
+            return True
+        return str(val).strip().lower() not in ('false', '0', 'off', 'no')
+    except Exception:
+        return True
+
+
 class CriticalAuditMixin(models.AbstractModel):
     _name = 'sgc.critical.audit.mixin'
     _description = 'Critical Change Audit Capture Mixin'
@@ -139,6 +157,8 @@ class CriticalAuditMixin(models.AbstractModel):
 
     def _audit_check_t1_gated(self, service, vals):
         """Reject Tier-1 special-field writes that no Channel-1 wrapper owns."""
+        if not _audit_enforcement_enabled(self.env):
+            return  # RUN 20261008T223828Z Task 0.4(b) kill switch: pass through
         for rec in self:
             if service.guard_active(rec._name, rec.id):
                 continue
@@ -153,6 +173,8 @@ class CriticalAuditMixin(models.AbstractModel):
         if self._name.startswith('sgc.critical.audit'):
             # No self-recursion: audit models are outside Channel 2.
             return super().create(vals_list)
+        if not _audit_enforcement_enabled(self.env):
+            return super().create(vals_list)  # Task 0.4(b) kill switch
         records = super().create(vals_list)
         service = _get_service(self.env)
         for rec, vals in zip(records, vals_list):
@@ -173,6 +195,8 @@ class CriticalAuditMixin(models.AbstractModel):
     def write(self, vals):
         if not vals or self._name.startswith('sgc.critical.audit'):
             return super().write(vals)
+        if not _audit_enforcement_enabled(self.env):
+            return super().write(vals)  # Task 0.4(b) kill switch
         service = _get_service(self.env)
         self._audit_check_t1_gated(service, vals)
         candid_fields = self._audit_candidate_fields(vals)
@@ -250,6 +274,8 @@ class CriticalAuditMixin(models.AbstractModel):
     def copy(self, default=None):
         if self._name.startswith('sgc.critical.audit'):
             return super().copy(default)
+        if not _audit_enforcement_enabled(self.env):
+            return super().copy(default)  # Task 0.4(b) kill switch
         service = _get_service(self.env)
         new_recs = super().copy(default)
         for rec in new_recs:
@@ -264,6 +290,8 @@ class CriticalAuditMixin(models.AbstractModel):
     def unlink(self):
         if not self or self._name.startswith('sgc.critical.audit'):
             return super().unlink()
+        if not _audit_enforcement_enabled(self.env):
+            return super().unlink()  # Task 0.4(b) kill switch: gate + capture off
         service = _get_service(self.env)
         # Pre-flight: every record needs a registered operator reason. Reasons
         # are consumed only after a successful delete so a rolled-back capture

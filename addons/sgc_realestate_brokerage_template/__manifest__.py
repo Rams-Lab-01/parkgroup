@@ -4,9 +4,9 @@
 {
     "name": "SGC Realestate Brokerage Template",
     "summary": "Reusable real-estate brokerage core + growth baseline and full-ERP-rollout onboarding pack.",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Real Estate / Brokerage",
-    "author": "Scholarix Global Consultants -FZCO",
+    "author": "SGC TECH AI",
     "website": "https://www.sgctech.ai",
     "license": "LGPL-3",
     "depends": [
@@ -26,19 +26,15 @@
         "sgc_design_tokens",
         "sgc_ui_brand_palette",
         "sgc_dynamic_financial_report",
+        # Third-party, NOT SGC-owned: Cetmix, LGPL-3, v19.0.1.0.0, vendored
+        # from /opt/odoo-prod/extra-addons (digest 4541ff37...). Opens report
+        # PDFs in a browser tab for preview/print instead of downloading.
+        "prt_report_attachment_preview",
     ],
     "excludes": [
         # Audit-quarantined modules (see 30_QUARANTINE/README.md).
         # Reference these only via --addons-hold-path, never via the normal
         # prod addon path. The template composes no held module in `depends`.
-        #
-        # NOTE: sgc_crm_dashboard is deliberately NOT excluded. This tenant
-        # uses the CRM dashboard, and the deployed template (19.0.1.2.0) had
-        # already lifted that exclusion. Leaving it here re-adds the
-        # exclusion row on every Odoo start (Odoo refreshes exclusions for
-        # every module in the addons path, whatever the version), and because
-        # Odoo 19 checks exclusions across *all installed* modules, that then
-        # blocks installing or upgrading any module at all.
         "ks_dynamic_financial_report",
         "sgc_lead_scoring",
         "sgc_rental_management",

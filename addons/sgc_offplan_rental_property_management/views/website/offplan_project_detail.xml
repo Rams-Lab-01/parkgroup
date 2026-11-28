@@ -24,15 +24,15 @@
                                          t-att-src="'/web/static/src/img/placeholder.png'"
                                          class="card-img-top" style="height:100%;width:100%;object-fit:cover;"/>
                                     <div class="position-absolute" style="bottom:10px;right:10px;">
-                                        <span class="badge" t-att-class="'badge-success' if prop.state == 'available' else 'badge-secondary'"
+                                        <span class="badge" t-att-class="'text-bg-success' if prop.state == 'available' else 'text-bg-secondary'"
                                               t-esc="dict(prop._fields['state'].selection).get(prop.state, prop.state).title()"/>
                                     </div>
                                 </div>
                                 <div class="card-body d-flex flex-column">
                                     <h5 class="card-title" t-esc="prop.name"/>
                                     <div class="mb-2">
-                                        <span class="badge badge-info mr-1" t-esc="'%s bed' % prop.bedrooms if prop.bedrooms else 'Studio'"/>
-                                        <span class="badge badge-info mr-1" t-esc="'%s bath' % prop.bathrooms if prop.bathrooms else '1 bath'"/>
+                                        <span class="badge text-bg-info me-1" t-esc="'%s bed' % prop.bedrooms if prop.bedrooms else 'Studio'"/>
+                                        <span class="badge text-bg-info me-1" t-esc="'%s bath' % prop.bathrooms if prop.bathrooms else '1 bath'"/>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center mt-auto">
                                         <h4 class="text-primary mb-0" t-if="prop.sale_price">

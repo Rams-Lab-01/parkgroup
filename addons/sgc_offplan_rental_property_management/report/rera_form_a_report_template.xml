@@ -7,22 +7,21 @@
     <template id="report_rera_form_a_document">
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="o">
-                <div class="o_pmg_doc article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+                <div class="o_pmg_doc article o_pmg_theme_rera" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
                 <t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
                 <t t-set="company" t-value="o.company_id or env.company"/>
-                <t t-set="currency_symbol" t-value="o.currency_id.symbol if o.currency_id else 'AED'"/>
                 <t t-set="report_ref" t-value="o.name or ' - '"/>
                 <t t-set="report_ref_label">Form A Ref:</t>
                 <t t-set="report_date" t-value="o.agreement_date.strftime('%d %b %Y') if o.agreement_date else ' - '"/>
                 <t t-set="letterhead_tag">RERA Form A  -  Brokerage Listing Agreement</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
                 <t t-set="report_title">RERA FORM A</t>
+                <t t-set="report_title_ar">عقد بيع عقار بين المالك ومكتب الوساطة العقارية (A)</t>
                 <t t-set="report_subtitle">Brokerage Listing Agreement  -  Dubai Land Department  -  United Arab Emirates  -  Status: <t t-out="dict(o._fields['state'].selection).get(o.state, ' - ')"/></t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
 
                 <!-- Section 1: Seller / Owner (Principal) -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">1</span>Seller / Owner (Principal)</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Seller / Owner (Principal)</span><span class="o_pmg_h-ar" dir="rtl">البائع / المالك (الأصيل)</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-2">
                             <table class="o_pmg_dl">
@@ -75,7 +74,7 @@
 
                 <!-- Section 2: Brokerage Firm & Listing Agent -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">2</span>Brokerage Firm &amp; Listing Agent</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Brokerage Firm &amp; Listing Agent</span><span class="o_pmg_h-ar" dir="rtl">مكتب الوساطة ووكيل التسويق</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-2">
                             <table class="o_pmg_dl">
@@ -124,7 +123,7 @@
 
                 <!-- Section 3: Subject Property -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">3</span>Subject Property</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Subject Property</span><span class="o_pmg_h-ar" dir="rtl">العقار محل الاتفاق</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-2">
                             <table class="o_pmg_dl">
@@ -179,7 +178,7 @@
 
                 <!-- Section 4: Listing Terms -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">4</span>Listing Terms</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Listing Terms</span><span class="o_pmg_h-ar" dir="rtl">شروط التسويق</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-2">
                             <table class="o_pmg_dl">
@@ -202,13 +201,13 @@
                                 <tr>
                                     <td class="o_pmg_dl-label">Asking Price</td>
                                     <td class="o_pmg_dl-value">
-                                        <strong t-out="f'{(o.listing_price or 0):,.2f}'"/> <span t-out="currency_symbol"/>
+                                        <strong t-out="o.listing_price or 0" t-options="{'widget': 'monetary', 'display_currency': o.currency_id or res_company.currency_id}"/>
                                     </td>
                                 </tr>
                                 <tr t-if="o.minimum_price">
                                     <td class="o_pmg_dl-label">Minimum Acceptable</td>
                                     <td class="o_pmg_dl-value">
-                                        <strong t-out="f'{(o.minimum_price or 0):,.2f}'"/> <span t-out="currency_symbol"/>
+                                        <strong t-out="o.minimum_price or 0" t-options="{'widget': 'monetary', 'display_currency': o.currency_id or res_company.currency_id}"/>
                                     </td>
                                 </tr>
                             </table>
@@ -241,7 +240,7 @@
 
                 <!-- Section 5: Commission -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">5</span>Commission</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Commission</span><span class="o_pmg_h-ar" dir="rtl">العمولة</span></div>
                     <div class="o_pmg_section-body">
                         <div class="o_pmg_grid-2">
                             <table class="o_pmg_dl">
@@ -260,14 +259,14 @@
                                             <strong t-out="f'{o.commission_amount:.2f}%'"/> of sale price
                                         </t>
                                         <t t-elif="o.commission_type == 'fixed'">
-                                            <strong t-out="f'{o.commission_amount:,.2f}'"/> <span t-out="currency_symbol"/>
+                                            <strong t-out="o.commission_amount" t-options="{'widget': 'monetary', 'display_currency': o.currency_id or res_company.currency_id}"/>
                                         </t>
                                     </td>
                                 </tr>
                                 <tr t-if="o.commission_total">
                                     <td class="o_pmg_dl-label">Estimated Total</td>
                                     <td class="o_pmg_dl-value">
-                                        <strong t-out="f'{(o.commission_total or 0):,.2f}'"/> <span t-out="currency_symbol"/> (excl. VAT)
+                                        <strong t-out="o.commission_total or 0" t-options="{'widget': 'monetary', 'display_currency': o.currency_id or res_company.currency_id}"/> (excl. VAT)
                                     </td>
                                 </tr>
                             </table>
@@ -301,7 +300,7 @@
 
                 <!-- Section 6: Marketing Rights -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">6</span>Marketing Rights &amp; Channels</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Marketing Rights &amp; Channels</span><span class="o_pmg_h-ar" dir="rtl">حقوق وقنوات التسويق</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">The Broker is authorised to market and advertise the Property during the Validity Period on the following approved channels (per Trakheesi permit <strong t-out="o.permit_number or 'pending'"/>):</p>
                         <div class="o_pmg_note-box" t-field="o.marketing_channels"/>
@@ -311,7 +310,7 @@
 
                 <!-- Section 7: Owner Obligations -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">7</span>Owner Obligations</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Owner Obligations</span><span class="o_pmg_h-ar" dir="rtl">التزامات المالك</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">The Owner undertakes and agrees:</p>
                         <ol class="o_pmg_clause">
@@ -327,7 +326,7 @@
 
                 <!-- Section 8: Broker Obligations -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">8</span>Broker Obligations</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Broker Obligations</span><span class="o_pmg_h-ar" dir="rtl">التزامات الوسيط</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">The Broker undertakes and agrees:</p>
                         <ol class="o_pmg_clause">
@@ -342,7 +341,7 @@
 
                 <!-- Section 9: Termination & Validity -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">9</span>Termination &amp; Validity</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Termination &amp; Validity</span><span class="o_pmg_h-ar" dir="rtl">الإنهاء والصلاحية</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">This Agreement is valid from the Valid From date through the Valid Until date as specified in Section 4. Either party may terminate this Agreement by providing written notice of not less than the Notice Period specified in Section 4 to the other party.</p>
                         <p class="o_pmg_clause">In the event of early termination of an EXCLUSIVE agreement, if the Property is subsequently sold to a buyer introduced by the Broker during the term of this Agreement, the Owner shall remain liable for the commission as specified in Section 5.</p>
@@ -352,7 +351,7 @@
 
                 <!-- Section 10: Governing Law -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">10</span>Governing Law &amp; Jurisdiction</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Governing Law &amp; Jurisdiction</span><span class="o_pmg_h-ar" dir="rtl">القانون الحاكم والاختصاص القضائي</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">This Agreement is governed by and construed in accordance with the laws of the United Arab Emirates and the regulations of the Dubai Land Department (DLD) and the Real Estate Regulatory Agency (RERA). Any dispute arising out of or in connection with this Agreement shall be subject to the jurisdiction of the Dubai courts or the DLD / RERA dispute resolution committees.</p>
                     </div>
@@ -360,7 +359,7 @@
 
                 <!-- Section 11: Acknowledgment -->
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">11</span>Acknowledgment</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Acknowledgment</span><span class="o_pmg_h-ar" dir="rtl">الإقرار</span></div>
                     <div class="o_pmg_section-body">
                         <p class="o_pmg_clause">The Owner and the Broker acknowledge that they have read, understood, and agreed to all the terms and conditions set forth in this Form A. They further acknowledge that this Form A constitutes a binding agreement under the laws of the United Arab Emirates.</p>
                         <p class="o_pmg_clause" t-if="o.notes" style="margin-top: 8px;"><strong>Additional Notes:</strong></p>

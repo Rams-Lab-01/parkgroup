@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_offplan_reg_rule_list" model="ir.ui.view">
+        <field name="name">offplan.registration.rule.list</field>
+        <field name="model">offplan.registration.rule</field>
+        <field name="arch" type="xml">
+            <list string="Off-Plan Registration Rules">
+                <field name="sequence" widget="handle"/>
+                <field name="emirate_id"/>
+                <field name="local_reg_name"/>
+                <field name="local_certificate_name"/>
+                <field name="authority_name"/>
+                <field name="deadline_days"/>
+                <field name="fee_percentage"/>
+                <field name="rule_verified" widget="boolean_toggle"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_offplan_reg_rule_form" model="ir.ui.view">
+        <field name="name">offplan.registration.rule.form</field>
+        <field name="model">offplan.registration.rule</field>
+        <field name="arch" type="xml">
+            <form string="Off-Plan Registration Rule">
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger"
+                            invisible="active"/>
+                    <div class="oe_title">
+                        <h1><field name="display_name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Local Registration">
+                            <field name="emirate_id"/>
+                            <field name="local_reg_name"/>
+                            <field name="local_certificate_name"/>
+                            <field name="authority_name"/>
+                            <field name="system_name"/>
+                            <field name="legal_reference"/>
+                        </group>
+                        <group string="Rule">
+                            <field name="mandatory"/>
+                            <field name="deadline_days"/>
+                            <field name="fee_percentage"/>
+                            <field name="sequence"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                    <group string="Verification">
+                        <field name="rule_verified"/>
+                        <field name="verified_by"/>
+                        <field name="verified_on"/>
+                    </group>
+                    <group string="Notes">
+                        <field name="notes" nolabel="1" colspan="2"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_offplan_reg_rule_search" model="ir.ui.view">
+        <field name="name">offplan.registration.rule.search</field>
+        <field name="model">offplan.registration.rule</field>
+        <field name="arch" type="xml">
+            <search string="Registration Rules">
+                <field name="emirate_id"/>
+                <field name="local_reg_name"/>
+                <filter name="f_verified" string="Verified" domain="[('rule_verified','=',True)]"/>
+                <filter name="f_unverified" string="Unverified" domain="[('rule_verified','=',False)]"/>
+                <group>
+                    <filter name="g_verified" string="Verified" context="{'group_by': 'rule_verified'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_offplan_reg_rule" model="ir.actions.act_window">
+        <field name="name">Off-Plan Registration Rules</field>
+        <field name="res_model">offplan.registration.rule</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Define the registration rule per emirate</p>
+        </field>
+    </record>
+
+</odoo>

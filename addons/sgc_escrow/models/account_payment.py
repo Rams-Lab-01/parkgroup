@@ -127,10 +127,33 @@ class AccountPaymentRegisterEscrowRouting(models.TransientModel):
                 wizard.available_journal_ids = wizard.available_journal_ids | journal
 
 
+def _matched_dependencies(unit_bases, unit_suffixes):
+    """Cross bases and suffixes for @api.depends (module scope: class-body
+    comprehensions cannot see class constants)."""
+    return tuple(
+        base + suffix for base in unit_bases for suffix in unit_suffixes)
+
+
 class AccountPaymentEscrowGuard(models.Model):
     """Refuse (or warn about) buyer money landing outside the escrow account."""
 
     _inherit = 'account.payment'
+
+    # Payment-body property attribution depends: the invoice fields are reached
+    # through both sides of every matched row.
+    _MONEY_PAYMENT_MATCH_BASES = (
+        'move_id.line_ids.matched_debit_ids.debit_move_id.move_id',
+        'move_id.line_ids.matched_debit_ids.credit_move_id.move_id',
+        'move_id.line_ids.matched_credit_ids.debit_move_id.move_id',
+        'move_id.line_ids.matched_credit_ids.credit_move_id.move_id',
+    )
+    _MONEY_PAYMENT_MATCH_SUFFIXES = (
+        '.property_id', '.property_id.project_id',
+        '.sold_id', '.sold_id.property_id',
+        '.tenancy_id', '.tenancy_id.property_id',
+    )
+    _MONEY_PAYMENT_MATCH_DEPENDENCIES = _matched_dependencies(
+        _MONEY_PAYMENT_MATCH_BASES, _MONEY_PAYMENT_MATCH_SUFFIXES)
 
     # -------------------------------------------------------------------------
     # Property / Project attribution -- surfaced on the payment list view so
@@ -161,12 +184,13 @@ class AccountPaymentEscrowGuard(models.Model):
         readonly=True,
     )
 
-    @api.depends('reconciled_invoice_ids', 'reconciled_invoice_ids.sold_id',
-                 'reconciled_invoice_ids.sold_id.property_id',
-                 'reconciled_invoice_ids.tenancy_id',
-                 'reconciled_invoice_ids.tenancy_id.property_id',
-                 'reconciled_invoice_ids.property_id',
-                 'reconciled_invoice_ids.project_id')
+    # The attribution reads the matched rows live through
+    # _get_reconciled_invoices(). account.payment.reconciled_invoice_ids is a
+    # cached computed M2M that Odoo does not invalidate when a reconciliation
+    # pair is removed, so reading it here would keep attributing a payment to
+    # a unit nothing settles any more.
+
+    @api.depends(*_MONEY_PAYMENT_MATCH_DEPENDENCIES)
     def _compute_property_attribution(self):
         """Resolve property + project from the invoice(s) this payment settled.
 
@@ -174,7 +198,14 @@ class AccountPaymentEscrowGuard(models.Model):
         carries property attribution. Mixed-property batches show blank.
         """
         for payment in self:
-            invoices = payment.reconciled_invoice_ids
+            # Reset first. Assigning only on a match leaves the previous value
+            # in place whenever the attribution disappears (the invoice lost its
+            # unit, a match was removed, or sgc_unit_link's manual link was
+            # cleared), so the payment keeps showing a unit nothing attributes
+            # any more.
+            payment.property_id = False
+            payment.project_id = False
+            invoices = payment.move_id._get_reconciled_invoices()
             # Prefer invoices that already have explicit property attribution
             for inv in invoices:
                 if inv.property_id:
@@ -192,11 +223,28 @@ class AccountPaymentEscrowGuard(models.Model):
                         payment.property_id = inv.tenancy_id.property_id
                         payment.project_id = inv.tenancy_id.property_id.project_id
                         break
+            if not payment.property_id:
+                # Nothing derives a unit: let a module that mirrors an external
+                # source supply one (sgc_pgre_sync's legacy unit). Writing the
+                # derived field directly from such a module would not survive
+                # this compute, which now always owns the value.
+                unit = payment._payment_attribution_fallback()
+                payment.property_id = unit
+                payment.project_id = unit.project_id
+
+    def _payment_attribution_fallback(self):
+        """The unit to show when no settled invoice carries one.
+
+        Empty here: the attribution is strictly what the invoices say. Modules
+        that keep a unit from another system override this.
+        """
+        self.ensure_one()
+        return self.env['property.details']
 
     def _escrow_expected_project(self):
         """The single escrow-enabled project this payment is expected to feed."""
         self.ensure_one()
-        invoices = self.reconciled_invoice_ids.filtered(
+        invoices = self.move_id._get_reconciled_invoices().filtered(
             lambda m: m.move_type in ('out_invoice', 'out_refund'))
         projects = invoices.mapped('escrow_project_id').filtered(
             lambda p: p.escrow_enabled)

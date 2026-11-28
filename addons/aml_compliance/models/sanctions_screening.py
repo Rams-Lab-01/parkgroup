@@ -78,9 +78,14 @@ class SanctionsList(models.Model):
     un_reference = fields.Char(string='UN Reference')
     notes = fields.Text(string='Notes')
 
-    _name_source_uniq = models.Constraint(
-        'UNIQUE(listed_name, list_source)',
-        'Duplicate entry for this name and list source.',
+    # A listed party is identified by its source's own reference (the UN /
+    # OFAC / OpenSanctions entity id), never by its name: distinct sanctioned
+    # people routinely share a name, and keying on the name made imports
+    # overwrite one listed person with another. Entries without a reference
+    # (manual / custom rows) carry NULL, which never conflicts.
+    _source_ref_uniq = models.Constraint(
+        'UNIQUE(list_source, un_reference)',
+        'This list source already has an entry with this reference.',
     )
 
 
@@ -382,12 +387,21 @@ class ScreeningResult(models.Model):
         if config:
             api_results = config.match_partner(partner)
             lists_used.append('OpenSanctions API')
-            for hit in api_results:
-                score_pct = round(hit.get('score', 0) * 100, 1)
+            for hit in api_results or []:
+                # Defensive: match_partner normalises to dicts, but never let a
+                # malformed provider payload abort the whole screening run (and
+                # with it the button RPC) on a single bad entry.
+                if not isinstance(hit, dict):
+                    _logger.warning(
+                        'Skipping malformed OpenSanctions hit for partner %s: %r',
+                        partner.id, type(hit).__name__,
+                    )
+                    continue
+                score_pct = round((hit.get('score') or 0) * 100, 1)
                 entry = config._upsert_sanctions_entry(hit)
                 results |= self._create_screening_result(
                     partner, entry, score_pct,
-                    hit.get('caption', entry.listed_name),
+                    hit.get('caption') or entry.listed_name,
                     screening_type, screened_by, now, 'OpenSanctions API',
                 )
                 api_hit = True

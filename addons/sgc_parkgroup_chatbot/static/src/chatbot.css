@@ -102,29 +102,3 @@
 #n8n-chat .chat-heading { grid-column: 2; margin: 0; }
 #n8n-chat .chat-heading h1 { font-size: 1.05rem; line-height: 1.25; margin: 0; }
 #n8n-chat .chat-header p { grid-column: 2; margin: 0; font-style: italic; font-size: 0.85rem; line-height: 1.3; }
-
-/* Quick-reply buttons above the input: one scrolling row, scrollbar hidden; the cut-off last chip hints at more. */
-#n8n-chat .sgc-quick {
-    display: flex;
-    gap: 0.5rem;
-    overflow-x: auto;
-    padding: 0.5rem 0.75rem;
-    border-top: 1px solid #e3e6ee;
-    background: #ffffff;
-    scrollbar-width: none;
-}
-#n8n-chat .sgc-quick::-webkit-scrollbar { display: none; }
-#n8n-chat .sgc-quick button {
-    flex: none;
-    border: 1px solid #243573;
-    background: #ffffff;
-    color: #243573;
-    border-radius: 999px;
-    padding: 0.4rem 0.85rem;
-    font: inherit;
-    font-size: 0.85rem;
-    line-height: 1.2;
-    white-space: nowrap;
-    cursor: pointer;
-}
-#n8n-chat .sgc-quick button:hover { background: #243573; color: #ffffff; }

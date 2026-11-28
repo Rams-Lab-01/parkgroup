@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    goAML Filing Dossier — aml_compliance
+    =========================================================
+    Model  : aml.goaml.report
+    Report : aml_compliance.report_goaml_dossier_document
+    Purpose: Printable record of an STR/SAR/CTR filed (or pending filing)
+             with the UAE Financial Intelligence Unit via goAML.
+    Author : SGC TECH AI
+    Depends: kyc_management.kyc_report_styles for shared styling (see
+             kyc_management/reports/kyc_report_common.xml).
+-->
 <odoo>
     <data>
         <record id="goaml_report_print_action" model="ir.actions.report">
@@ -6,42 +17,204 @@
             <field name="model">aml.goaml.report</field>
             <field name="report_type">qweb-pdf</field>
             <field name="report_name">aml_compliance.report_goaml_dossier_document</field>
+            <field name="report_file">aml_compliance.report_goaml_dossier_document</field>
             <field name="print_report_name">'goAML_Dossier_%s' % (object.name or object.id)</field>
+            <field name="binding_model_id" ref="model_aml_goaml_report"/>
+            <field name="binding_type">report</field>
+            <field name="paperformat_id" ref="base.paperformat_euro"/>
         </record>
 
         <template id="report_goaml_dossier_document">
             <t t-call="web.html_container">
                 <t t-foreach="docs" t-as="o">
                     <t t-call="web.external_layout">
-                        <div class="page">
-                            <h2>goAML Filing Dossier</h2>
-                            <p><strong>Report Reference:</strong> <span t-field="o.name"/></p>
-                            <p><strong>Report Type:</strong> <span t-field="o.report_type"/></p>
-                            <p><strong>Status:</strong> <span t-field="o.state"/></p>
-                            <p><strong>Customer:</strong> <span t-field="o.partner_id"/></p>
-                            <p><strong>Linked Risk Assessment:</strong> <span t-field="o.risk_assessment_id"/></p>
+                        <t t-call="kyc_management.kyc_report_styles"/>
+                        <t t-set="state_badge" t-value="{
+                            'draft': 'kyc_badge-neutral',
+                            'submitted': 'kyc_badge-info',
+                            'approved': 'kyc_badge-info',
+                            'filed': 'kyc_badge-warn',
+                            'acknowledged': 'kyc_badge-ok',
+                            'rejected': 'kyc_badge-fail',
+                        }"/>
+                        <div class="page kyc_doc">
 
-                            <h3>Report Details</h3>
-                            <p><strong>Report Date:</strong> <span t-field="o.report_date"/></p>
-                            <p><strong>Suspicion Date:</strong> <span t-field="o.suspicion_date"/></p>
-                            <p><strong>Reason for Suspicion:</strong> <span t-field="o.reason_for_suspicion"/></p>
+                            <div class="kyc_title-band">
+                                <div class="kyc_title-main">
+                                    goAML FILING DOSSIER
+                                    &#8212; <t t-esc="dict(o._fields['report_type'].selection).get(o.report_type, o.report_type)"/>
+                                </div>
+                                <div class="kyc_title-sub">
+                                    Filed with the UAE Financial Intelligence Unit (FIU) via goAML &#8212;
+                                    Federal Decree-Law No. 20 of 2018
+                                </div>
+                            </div>
 
-                            <h3>Transaction Details</h3>
-                            <p><strong>Transaction Date:</strong> <span t-field="o.transaction_date"/></p>
-                            <p><strong>Amount:</strong> <span t-field="o.transaction_amount"/> <span t-field="o.currency_id"/></p>
-                            <p><strong>Transaction Type:</strong> <span t-field="o.transaction_type"/></p>
-                            <p><strong>Description:</strong> <span t-field="o.transaction_description"/></p>
+                            <div class="row" style="margin-bottom:4pt; margin-top:2pt;">
+                                <div class="col-6">
+                                    <span style="font-size:9pt;">
+                                        <strong>Report Reference:</strong>&#160;
+                                        <span t-field="o.name" class="kyc_mono"/>
+                                    </span>
+                                </div>
+                                <div class="col-3">
+                                    <span style="font-size:9pt;"><strong>Status:</strong>&#160;</span>
+                                    <span t-attf-class="kyc_badge #{state_badge.get(o.state, 'kyc_badge-neutral')}"
+                                          t-esc="dict(o._fields['state'].selection).get(o.state, o.state).upper()"/>
+                                </div>
+                                <div class="col-3 text-end">
+                                    <span style="font-size:9pt;">
+                                        <strong>Report Date:</strong>&#160;
+                                        <t t-if="o.report_date"><span t-field="o.report_date"/></t>
+                                        <t t-else="">&#8212;</t>
+                                    </span>
+                                </div>
+                            </div>
 
-                            <h3>MLRO Review</h3>
-                            <p><strong>MLRO:</strong> <span t-field="o.mlro_id"/></p>
-                            <p><strong>Review Date:</strong> <span t-field="o.mlro_review_date" t-options='{"widget": "datetime"}'/></p>
-                            <p><strong>Notes:</strong> <span t-field="o.mlro_notes"/></p>
+                            <hr class="kyc_divider"/>
 
-                            <h3>Filing Details</h3>
-                            <p><strong>Filed By:</strong> <span t-field="o.filed_by_id"/></p>
-                            <p><strong>Filing Date:</strong> <span t-field="o.filing_date" t-options='{"widget": "datetime"}'/></p>
-                            <p><strong>FIU Reference:</strong> <span t-field="o.fiu_reference"/></p>
-                            <p><strong>FIU Acknowledgement Date:</strong> <span t-field="o.fiu_acknowledgement_date"/></p>
+                            <div class="kyc_section-title">Section 1 &#8212; Subject &amp; Linked Records</div>
+                            <table class="kyc_table">
+                                <tbody>
+                                    <tr>
+                                        <td class="kyc_label" style="width:22%;">Customer</td>
+                                        <td style="width:38%;"><span t-field="o.partner_id"/></td>
+                                        <td class="kyc_label" style="width:20%;">Linked Risk Assessment</td>
+                                        <td style="width:20%;">
+                                            <t t-if="o.risk_assessment_id"><span t-field="o.risk_assessment_id"/></t>
+                                            <t t-else=""><em class="text-muted">&#8212;</em></t>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <div class="kyc_section-title">Section 2 &#8212; Report Details</div>
+                            <table class="kyc_table">
+                                <tbody>
+                                    <tr>
+                                        <td class="kyc_label" style="width:22%;">Suspicion Date</td>
+                                        <td style="width:28%;">
+                                            <t t-if="o.suspicion_date"><span t-field="o.suspicion_date"/></t>
+                                            <t t-else=""><em class="text-muted">N/A</em></t>
+                                        </td>
+                                        <td class="kyc_label" style="width:20%;">Report Type</td>
+                                        <td style="width:30%;"><span t-field="o.report_type"/></td>
+                                    </tr>
+                                    <tr t-if="o.reason_for_suspicion">
+                                        <td class="kyc_label">Reason for Suspicion</td>
+                                        <td colspan="3"><span t-field="o.reason_for_suspicion"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <div class="kyc_section-title">Section 3 &#8212; Transaction Details</div>
+                            <table class="kyc_table">
+                                <tbody>
+                                    <tr>
+                                        <td class="kyc_label" style="width:22%;">Transaction Date</td>
+                                        <td style="width:28%;">
+                                            <t t-if="o.transaction_date"><span t-field="o.transaction_date"/></t>
+                                            <t t-else=""><em class="text-muted">N/A</em></t>
+                                        </td>
+                                        <td class="kyc_label" style="width:20%;">Amount</td>
+                                        <td style="width:30%;">
+                                            <strong>
+                                                <span t-field="o.transaction_amount" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+                                            </strong>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td class="kyc_label">Transaction Type</td>
+                                        <td colspan="3">
+                                            <t t-esc="dict(o._fields['transaction_type'].selection).get(o.transaction_type, 'N/A') if o.transaction_type else 'N/A'"/>
+                                        </td>
+                                    </tr>
+                                    <tr t-if="o.transaction_description">
+                                        <td class="kyc_label">Description</td>
+                                        <td colspan="3"><span t-field="o.transaction_description"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <div class="kyc_keep">
+                                <div class="kyc_section-title">Section 4 &#8212; MLRO Review</div>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label" style="width:22%;">MLRO</td>
+                                            <td style="width:28%;">
+                                                <t t-if="o.mlro_id"><span t-field="o.mlro_id"/></t>
+                                                <t t-else=""><em class="text-muted">Pending assignment</em></t>
+                                            </td>
+                                            <td class="kyc_label" style="width:20%;">Review Date</td>
+                                            <td style="width:30%;">
+                                                <t t-if="o.mlro_review_date"><span t-field="o.mlro_review_date" t-options='{"widget": "datetime"}'/></t>
+                                                <t t-else="">&#8212;</t>
+                                            </td>
+                                        </tr>
+                                        <tr t-if="o.mlro_notes">
+                                            <td class="kyc_label">Notes</td>
+                                            <td colspan="3"><span t-field="o.mlro_notes"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="kyc_keep">
+                                <div class="kyc_section-title">Section 5 &#8212; Filing with the FIU</div>
+                                <t t-if="o.state in ('filed', 'acknowledged')">
+                                    <div t-attf-class="kyc_verdict #{'kyc_verdict-ok' if o.state == 'acknowledged' else 'kyc_verdict-warning'} no-break">
+                                        <div class="kyc_verdict-head">
+                                            <t t-if="o.state == 'acknowledged'">&#10003;&#160; ACKNOWLEDGED BY FIU</t>
+                                            <t t-else="">&#9888;&#160; FILED &#8212; AWAITING FIU ACKNOWLEDGEMENT</t>
+                                        </div>
+                                    </div>
+                                </t>
+                                <table class="kyc_table">
+                                    <tbody>
+                                        <tr>
+                                            <td class="kyc_label" style="width:22%;">Filed By</td>
+                                            <td style="width:28%;">
+                                                <t t-if="o.filed_by_id"><span t-field="o.filed_by_id"/></t>
+                                                <t t-else=""><em class="text-muted">Not yet filed</em></t>
+                                            </td>
+                                            <td class="kyc_label" style="width:20%;">Filing Date</td>
+                                            <td style="width:30%;">
+                                                <t t-if="o.filing_date"><span t-field="o.filing_date" t-options='{"widget": "datetime"}'/></t>
+                                                <t t-else="">&#8212;</t>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="kyc_label">FIU Reference</td>
+                                            <td>
+                                                <span t-if="o.fiu_reference" t-field="o.fiu_reference" class="kyc_mono"/>
+                                                <em t-else="" class="text-muted">&#8212;</em>
+                                            </td>
+                                            <td class="kyc_label">FIU Acknowledgement Date</td>
+                                            <td>
+                                                <t t-if="o.fiu_acknowledgement_date"><span t-field="o.fiu_acknowledgement_date"/></t>
+                                                <t t-else="">&#8212;</t>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Signature blocks -->
+                            <t t-set="signature_slots" t-value="[
+                                {'label': 'MLRO', 'name': o.mlro_id.name if o.mlro_id else ''},
+                                {'label': 'Filed By', 'name': o.filed_by_id.name if o.filed_by_id else ''},
+                            ]"/>
+                            <t t-call="kyc_management.kyc_report_signatures"/>
+
+                            <div class="kyc_note-box no-break" style="margin-top:14pt;">
+                                <strong>Confidentiality Notice:</strong> This goAML Filing Dossier contains
+                                suspicious-activity reporting data protected under UAE Federal Decree-Law
+                                No. 20 of 2018 and Cabinet Decision No. 10 of 2019. Tipping-off the subject
+                                of this report is a criminal offence. Distribution is restricted to the
+                                MLRO, compliance officers, and competent UAE authorities.
+                            </div>
+
                         </div>
                     </t>
                 </t>

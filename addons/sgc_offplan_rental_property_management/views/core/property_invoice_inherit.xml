@@ -7,27 +7,22 @@
             <field name="inherit_id" ref="account.view_move_form" />
             <field name="priority" eval="8" />
             <field name="arch" type="xml">
-                <!-- Move the property/tenancy/sale reference fields out of the
-                     compact header into a dedicated, labeled notebook page.
-                     Rent-side vs sale-side fields are separated into their own
-                     groups and gated by field truthiness, and the whole page is
-                     hidden on plain journal entries via move_type. -->
+                <!-- One Property Reference page showing the effective
+                     Project + Unit pair and its detection sources. Rental vs
+                     sale mirrors (tenancy_property_id / sold_property_id)
+                     were duplicates of the derived property_id and are gone. -->
                 <xpath expr="//notebook" position="inside">
                     <page string="Property Reference" name="property_reference"
                         invisible="move_type not in ('out_invoice','in_invoice','out_refund','in_refund') or (not tenancy_id and not sold_id and not maintenance_request_id)">
                         <group>
-                            <group string="Rental" name="rent_reference"
-                                invisible="not tenancy_id">
-                                <field name="tenancy_id" invisible="not tenancy_id" />
-                                <field name="tenancy_property_id" invisible="not tenancy_id" />
+                            <group string="Unit" name="property_reference_unit">
+                                <field name="project_id" />
+                                <field name="property_id" />
+                                <field name="property_unit_no" />
                             </group>
-                            <group string="Sale" name="sale_reference"
-                                invisible="not sold_id">
+                            <group string="Sources" name="property_reference_sources">
                                 <field name="sold_id" invisible="not sold_id" />
-                                <field name="sold_property_id" invisible="not sold_id" />
-                            </group>
-                            <group string="Maintenance" name="maintenance_reference"
-                                invisible="not maintenance_request_id">
+                                <field name="tenancy_id" invisible="not tenancy_id" />
                                 <field name="maintenance_request_id" readonly="1"
                                     force_save="1" invisible="not maintenance_request_id" />
                             </group>
@@ -70,10 +65,24 @@
                 <xpath expr="//search" position="inside">
                     <field name="tenancy_id" string="Tenancy" />
                     <field name="sold_id" string="Sale Contract" />
-                    <field name="tenancy_property_id" string="Rented Property" />
-                    <field name="sold_property_id" string="Sold Property" />
+                    <!-- property_id display name embeds the project
+                         (e.g. "Marina Heights - 1 Bedroom 302"): searching a
+                         bare unit number alone matches every project at once. -->
+                    <field name="property_id" string="Unit" />
                     <field name="project_id" string="Project" />
-                    <field name="property_unit_no" string="Unit" />
+                    <!-- Two explicit overdue scopes. The core "Overdue"
+                         filter counts every posted invoice, including
+                         commission and fee invoices that are not part of a
+                         buyer payment plan. These split that list so the
+                         dashboard's plan figure can be reconciled. -->
+                    <separator/>
+                    <filter name="sgc_overdue_plan" string="Overdue - Customer (Plan)"
+                        domain="[('move_type','=','out_invoice'),('state','=','posted'),('invoice_date_due','&lt;','today'),('payment_state','in',('not_paid','partial')),('sgc_plan_installment_ids','!=',False),('sgc_plan_installment_ids.contract_id.state','in',('spa_signed','certificate_issued','in_progress','handover'))]"
+                        help="Overdue customer invoices generated from a sold contract's payment plan. Matches the dashboard's Plan Overdue card."/>
+                    <filter name="sgc_overdue_nonplan" string="Overdue - Non-Plan"
+                        domain="[('move_type','=','out_invoice'),('state','=','posted'),('invoice_date_due','&lt;','today'),('payment_state','in',('not_paid','partial')),('sgc_plan_installment_ids','=',False)]"
+                        help="Overdue customer invoices NOT backed by a payment plan (fees, commissions, duplicates)."/>
+                    <separator/>
                     <filter name="group_by_tenancy" string="Tenancy"
                         context="{'group_by': 'tenancy_id'}" />
                     <filter name="group_by_sold" string="Sale Contract"

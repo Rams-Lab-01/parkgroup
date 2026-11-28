@@ -9,73 +9,231 @@
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="o">
                 <t t-call="web.external_layout">
-                    <div class="page">
-                        <h2 class="text-center mb-4">Project Escrow Statement</h2>
+                    <t t-set="cur" t-value="o.escrow_currency_id"/>
+                    <t t-set="allocations" t-value="o.escrow_allocation_ids.filtered('active')"/>
 
-                        <table class="table table-bordered mb-4">
+                    <div class="page" style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; color: #1e293b;">
+
+                        <!-- ============ Title ============ -->
+                        <div style="border-left: 4px solid #0f766e; padding: 2px 0 2px 12px; margin-bottom: 18px;">
+                            <div style="font-size: 20px; font-weight: 700; letter-spacing: .4px; color: #0f172a;">
+                                Project Escrow Statement
+                            </div>
+                            <div style="font-size: 11px; color: #64748b; margin-top: 2px;">
+                                Statement date:
+                                <span t-esc="datetime.date.today()" t-options='{"widget": "date"}'/>
+                                &#160;|&#160; Currency:
+                                <span t-field="cur.name"/>
+                            </div>
+                        </div>
+
+                        <!-- ============ Identification ============ -->
+                        <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: #0f766e; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 8px;">
+                            Project and Escrow Account
+                        </div>
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px;">
                             <tr>
-                                <th>Project Name:</th>
-                                <td><span t-field="o.name"/></td>
-                                <th>Project Code:</th>
-                                <td><span t-field="o.code"/></td>
+                                <td style="width: 18%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600;">Project Name</td>
+                                <td style="width: 32%; padding: 6px 8px; border: 1px solid #cbd5e1;">
+                                    <span t-field="o.name"/>
+                                </td>
+                                <td style="width: 18%; padding: 6px 8px; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600;">Project Code</td>
+                                <td style="width: 32%; padding: 6px 8px; border: 1px solid #cbd5e1;">
+                                    <span t-field="o.code"/>
+                                </td>
                             </tr>
                             <tr>
-                                <th>Escrow Agent:</th>
-                                <td><span t-field="o.escrow_agent_id"/></td>
-                                <th>Escrow Account Ref:</th>
-                                <td><span t-field="o.escrow_account_ref"/></td>
+                                <td style="padding: 6px 8px; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600;">Escrow Agent / Bank</td>
+                                <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">
+                                    <span t-if="o.escrow_agent_id" t-field="o.escrow_agent_id"/>
+                                    <span t-else="" style="color: #94a3b8;">Not assigned</span>
+                                </td>
+                                <td style="padding: 6px 8px; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600;">DLD Escrow Account No.</td>
+                                <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">
+                                    <span t-if="o.escrow_account_ref" t-field="o.escrow_account_ref"/>
+                                    <span t-else="" style="color: #94a3b8;">Not registered</span>
+                                </td>
                             </tr>
                             <tr>
-                                <th>Certified Progress:</th>
-                                <td><span t-field="o.escrow_certified_progress"/>%</td>
-                                <th>Retention %:</th>
-                                <td><span t-field="o.escrow_retention_pct"/>%</td>
+                                <td style="padding: 6px 8px; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600;">Certified Progress</td>
+                                <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">
+                                    <span t-field="o.escrow_certified_progress"/>%
+                                    <span t-if="o.escrow_certified_date" style="color: #64748b;">
+                                        (certified <span t-field="o.escrow_certified_date" t-options='{"widget": "date"}'/>)
+                                    </span>
+                                </td>
+                                <td style="padding: 6px 8px; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600;">Retention</td>
+                                <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">
+                                    <span t-field="o.escrow_retention_pct"/>%
+                                </td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 6px 8px; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600;">Certified By</td>
+                                <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">
+                                    <span t-if="o.escrow_certified_by" t-field="o.escrow_certified_by"/>
+                                    <span t-else="" style="color: #94a3b8;">Not recorded</span>
+                                </td>
+                                <td style="padding: 6px 8px; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 600;">Progress Source</td>
+                                <td style="padding: 6px 8px; border: 1px solid #cbd5e1;">
+                                    <span t-field="o.escrow_progress_source"/>
+                                </td>
                             </tr>
                         </table>
 
-                        <h4>Financial Position</h4>
-                        <table class="table table-striped mb-4">
+                        <!-- ============ Financial position ============ -->
+                        <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: #0f766e; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 8px;">
+                            Financial Position
+                        </div>
+                        <table style="width: 100%; border-collapse: separate; border-spacing: 8px 0; margin-bottom: 18px;">
+                            <tr>
+                                <td style="width: 25%; padding: 10px 12px; border: 1px solid #cbd5e1; border-top: 3px solid #0f766e; background: #f8fafc; text-align: right;">
+                                    <div style="font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; text-align: left;">Total Received</div>
+                                    <div style="font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 4px;">
+                                        <span t-field="o.escrow_received_amount" t-options='{"widget": "monetary", "display_currency": cur}'/>
+                                    </div>
+                                </td>
+                                <td style="width: 25%; padding: 10px 12px; border: 1px solid #cbd5e1; border-top: 3px solid #0f766e; background: #f8fafc; text-align: right;">
+                                    <div style="font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; text-align: left;">Total Released</div>
+                                    <div style="font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 4px;">
+                                        <span t-field="o.escrow_released_amount" t-options='{"widget": "monetary", "display_currency": cur}'/>
+                                    </div>
+                                </td>
+                                <td style="width: 25%; padding: 10px 12px; border: 1px solid #cbd5e1; border-top: 3px solid #0369a1; background: #f8fafc; text-align: right;">
+                                    <div style="font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; text-align: left;">Current Balance</div>
+                                    <div style="font-size: 14px; font-weight: 700; color: #0c4a6e; margin-top: 4px;">
+                                        <span t-field="o.escrow_balance_amount" t-options='{"widget": "monetary", "display_currency": cur}'/>
+                                    </div>
+                                </td>
+                                <td style="width: 25%; padding: 10px 12px; border: 1px solid #cbd5e1; border-top: 3px solid #b45309; background: #fffbeb; text-align: right;">
+                                    <div style="font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #92400e; text-align: left;">Releasable Now</div>
+                                    <div style="font-size: 14px; font-weight: 700; color: #92400e; margin-top: 4px;">
+                                        <span t-field="o.escrow_releasable_amount" t-options='{"widget": "monetary", "display_currency": cur}'/>
+                                    </div>
+                                </td>
+                            </tr>
+                        </table>
+                        <div t-if="not o.escrow_received_amount and not o.escrow_released_amount" style="margin: -8px 0 14px 0; padding: 6px 8px; background: #f8fafc; border-left: 3px solid #94a3b8; font-size: 9px; color: #64748b;">
+                            No posted escrow ledger entries are recorded for this project yet; the figures above populate once escrow deposits and releases are posted.
+                        </div>
+
+                        <!-- ============ Allocations summary ============ -->
+                        <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: #0f766e; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 8px;">
+                            Allocations Summary
+                        </div>
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 6px;">
                             <thead>
-                                <tr>
-                                    <th>Total Received</th>
-                                    <th>Total Released</th>
-                                    <th>Current Balance</th>
-                                    <th>Releasable Ceiling</th>
+                                <tr style="background: #0f766e; color: #ffffff;">
+                                    <th style="padding: 6px 8px; border: 1px solid #0f766e; text-align: center; font-weight: 600;">Units Tracked</th>
+                                    <th style="padding: 6px 8px; border: 1px solid #0f766e; text-align: center; font-weight: 600;">Awaiting Source</th>
+                                    <th style="padding: 6px 8px; border: 1px solid #0f766e; text-align: center; font-weight: 600;">Flagged</th>
+                                    <th style="padding: 6px 8px; border: 1px solid #0f766e; text-align: right; font-weight: 600;">Required by Rules</th>
+                                    <th style="padding: 6px 8px; border: 1px solid #0f766e; text-align: right; font-weight: 600;">Allocated per Source</th>
+                                    <th style="padding: 6px 8px; border: 1px solid #0f766e; text-align: right; font-weight: 600;">Variance</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td><span t-field="o.escrow_received_amount"/></td>
-                                    <td><span t-field="o.escrow_released_amount"/></td>
-                                    <td><span t-field="o.escrow_balance_amount"/></td>
-                                    <td><span t-field="o.escrow_releasable_amount"/></td>
+                                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center;">
+                                        <span t-field="o.escrow_allocation_count"/>
+                                    </td>
+                                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center;">
+                                        <span t-field="o.escrow_allocation_pending_count"/>
+                                    </td>
+                                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center;">
+                                        <span t-field="o.escrow_allocation_flag_count"/>
+                                    </td>
+                                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: right;">
+                                        <span t-field="o.escrow_allocation_required_amount" t-options='{"widget": "monetary", "display_currency": cur}'/>
+                                    </td>
+                                    <td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: right;">
+                                        <span t-field="o.escrow_allocation_allocated_amount" t-options='{"widget": "monetary", "display_currency": cur}'/>
+                                    </td>
+                                    <td t-att-style="'padding: 6px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700; color: %s;' % ('#b91c1c' if (o.escrow_allocation_variance_amount or 0) &lt; 0 else '#15803d')">
+                                        <span t-field="o.escrow_allocation_variance_amount" t-options='{"widget": "monetary", "display_currency": cur}'/>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div style="font-size: 9px; color: #64748b; margin-bottom: 18px;">
+                            Variance = required by the escrow rules less the amount allocated in the source records.
+                            A negative figure is an under-allocation that must be funded before handover.
+                        </div>
+
+                        <!-- ============ Per-unit detail ============ -->
+                        <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: #0f766e; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 8px;">
+                            Allocation Register (Active Units)
+                        </div>
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; font-size: 9px;">
+                            <colgroup>
+                                <col style="width: 12%;"/>
+                                <col style="width: 16%;"/>
+                                <col style="width: 11%;"/>
+                                <col style="width: 11%;"/>
+                                <col style="width: 8%;"/>
+                                <col style="width: 11%;"/>
+                                <col style="width: 11%;"/>
+                                <col style="width: 10%;"/>
+                                <col style="width: 10%;"/>
+                            </colgroup>
+                            <thead>
+                                <tr style="background: #e2e8f0; color: #0f172a;">
+                                    <th style="padding: 5px 6px; border: 1px solid #cbd5e1; text-align: left; font-weight: 600;">Unit</th>
+                                    <th style="padding: 5px 6px; border: 1px solid #cbd5e1; text-align: left; font-weight: 600;">Buyer</th>
+                                    <th style="padding: 5px 6px; border: 1px solid #cbd5e1; text-align: right; font-weight: 600;">Sale Price</th>
+                                    <th style="padding: 5px 6px; border: 1px solid #cbd5e1; text-align: right; font-weight: 600;">Collected</th>
+                                    <th style="padding: 5px 6px; border: 1px solid #cbd5e1; text-align: right; font-weight: 600;">Escrow %</th>
+                                    <th style="padding: 5px 6px; border: 1px solid #cbd5e1; text-align: right; font-weight: 600;">Required</th>
+                                    <th style="padding: 5px 6px; border: 1px solid #cbd5e1; text-align: right; font-weight: 600;">Allocated</th>
+                                    <th style="padding: 5px 6px; border: 1px solid #cbd5e1; text-align: right; font-weight: 600;">Variance</th>
+                                    <th style="padding: 5px 6px; border: 1px solid #cbd5e1; text-align: center; font-weight: 600;">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="allocations" t-as="a">
+                                    <td style="padding: 4px 6px; border: 1px solid #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        <span t-esc="(a.unit_id.name or '').replace(o.name, '').strip(' -') or (a.unit_id.name or '&#8212;')"/>
+                                    </td>
+                                    <td style="padding: 4px 6px; border: 1px solid #cbd5e1;">
+                                        <span t-if="a.partner_id" t-field="a.partner_id"/>
+                                        <span t-else="" style="color: #94a3b8;">&#8212;</span>
+                                    </td>
+                                    <td style="padding: 4px 6px; border: 1px solid #cbd5e1; text-align: right; white-space: nowrap;">
+                                        <span t-field="a.sale_price_snapshot" t-options='{"widget": "monetary", "display_currency": a.currency_id}'/>
+                                    </td>
+                                    <td style="padding: 4px 6px; border: 1px solid #cbd5e1; text-align: right; white-space: nowrap;">
+                                        <span t-field="a.collected_amount" t-options='{"widget": "monetary", "display_currency": a.currency_id}'/>
+                                    </td>
+                                    <td style="padding: 4px 6px; border: 1px solid #cbd5e1; text-align: right; white-space: nowrap; overflow: hidden;">
+                                        <span t-esc="'%.2f' % (a.escrow_pct or 0.0)"/>%
+                                    </td>
+                                    <td style="padding: 4px 6px; border: 1px solid #cbd5e1; text-align: right; white-space: nowrap;">
+                                        <span t-field="a.required_amount" t-options='{"widget": "monetary", "display_currency": a.currency_id}'/>
+                                    </td>
+                                    <td style="padding: 4px 6px; border: 1px solid #cbd5e1; text-align: right; white-space: nowrap;">
+                                        <span t-field="a.allocated_amount" t-options='{"widget": "monetary", "display_currency": a.currency_id}'/>
+                                    </td>
+                                    <td t-att-style="'padding: 4px 6px; border: 1px solid #cbd5e1; text-align: right; white-space: nowrap; color: %s;' % ('#b91c1c' if (a.variance_amount or 0) &lt; 0 else '#15803d')">
+                                        <span t-field="a.variance_amount" t-options='{"widget": "monetary", "display_currency": a.currency_id}'/>
+                                    </td>
+                                    <td style="padding: 4px 6px; border: 1px solid #cbd5e1; text-align: center;">
+                                        <span t-if="a.flag_code" style="color: #b45309; font-weight: 600;">Flagged</span>
+                                        <span t-elif="not a.has_source_data" style="color: #64748b;">No source</span>
+                                        <span t-else="" style="color: #15803d; font-weight: 600;">Reconciled</span>
+                                    </td>
+                                </tr>
+                                <tr t-if="not allocations">
+                                    <td colspan="9" style="padding: 10px 6px; border: 1px solid #cbd5e1; text-align: center; color: #64748b;">
+                                        No active escrow allocations recorded for this project.
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
 
-                        <h4>Allocations Summary</h4>
-                        <table class="table table-sm table-bordered">
-                            <thead>
-                                <tr>
-                                    <th>Total Units</th>
-                                    <th>Pending Allocations</th>
-                                    <th>Flagged Allocations</th>
-                                    <th>Required Escrow</th>
-                                    <th>Allocated Escrow</th>
-                                    <th>Variance</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td><span t-field="o.escrow_allocation_count"/></td>
-                                    <td><span t-field="o.escrow_allocation_pending_count"/></td>
-                                    <td><span t-field="o.escrow_allocation_flag_count"/></td>
-                                    <td><span t-field="o.escrow_allocation_required_amount"/></td>
-                                    <td><span t-field="o.escrow_allocation_allocated_amount"/></td>
-                                    <td><span t-field="o.escrow_allocation_variance_amount"/></td>
-                                </tr>
-                            </tbody>
-                        </table>
+                        <div style="margin-top: 14px; padding-top: 8px; border-top: 1px solid #cbd5e1; font-size: 9px; color: #64748b;">
+                            System-generated from posted escrow ledger entries and the allocation register.
+                            Amounts are stated in <span t-field="cur.name"/>. This statement is for
+                            reconciliation purposes and does not replace the escrow agent's own statement.
+                        </div>
                     </div>
                 </t>
             </t>
@@ -83,3 +241,4 @@
     </template>
 
 </odoo>
+

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'AML Compliance & goAML',
-    'version': '19.0.1.0.2',
+    'version': '19.0.1.0.4',
     'category': 'Compliance/AML',
     'summary': 'UAE Anti-Money Laundering Compliance with goAML Export',
     'description': """
@@ -53,8 +53,7 @@ Aligned with:
 * goAML reporting standards
     """,
     'author': 'SGC TECH AI',
-    'website_alt': 'https://www.scholarixglobal.com',
-    'mobile': '+971-52-198-5231',
+    'website_alt': 'https://www.sgctech.ai',
     'support': 'info@sgctech.ai',
     'website': 'https://www.sgctech.ai',
     'license': 'LGPL-3',

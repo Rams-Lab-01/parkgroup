@@ -496,6 +496,33 @@
         </field>
     </record>
 
+    <!-- ─── Bulk server actions for website publishing ────────── -->
+    <record id="action_property_publish_website" model="ir.actions.server">
+        <field name="name">Publish on Website</field>
+        <field name="model_id" ref="model_property_details"/>
+        <field name="binding_model_id" ref="model_property_details"/>
+        <field name="binding_view_types">list</field>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_system'), ref('sgc_offplan_rental_property_management.property_rental_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code">
+            if records:
+                records.action_publish()
+        </field>
+    </record>
+
+    <record id="action_property_unpublish_website" model="ir.actions.server">
+        <field name="name">Unpublish from Website</field>
+        <field name="model_id" ref="model_property_details"/>
+        <field name="binding_model_id" ref="model_property_details"/>
+        <field name="binding_view_types">list</field>
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_system'), ref('sgc_offplan_rental_property_management.property_rental_manager')])]"/>
+        <field name="state">code</field>
+        <field name="code">
+            if records:
+                records.action_unpublish()
+        </field>
+    </record>
+
     <!-- ─── Action: Kanban default, list, form ────────────────────── -->
     <record id="action_property_details" model="ir.actions.act_window">
         <field name="name">Properties</field>

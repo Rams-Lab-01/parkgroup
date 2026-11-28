@@ -170,6 +170,7 @@ class PgreRemote:
         fields: Sequence[str],
         order: Optional[str] = None,
         batch: Optional[int] = None,
+        context: Optional[dict] = None,
     ) -> Generator[dict, None, None]:
         """Generator paging through search_read results.
 
@@ -188,6 +189,8 @@ class PgreRemote:
                               'limit': batch, 'offset': offset}
                     if order:
                         kwargs['order'] = order
+                    if context:
+                        kwargs['context'] = context
                     rows = self.call(model, 'search_read', [], kwargs)
                     if not rows:
                         return

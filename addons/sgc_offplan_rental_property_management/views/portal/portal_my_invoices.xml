@@ -40,8 +40,8 @@
                                 <td t-esc="'{:,.2f}'.format(inv.amount_total)"/>
                                 <td>
                                     <span class="badge"
-                                          t-att-class="'badge-success' if inv.payment_state == 'paid' else ('badge-warning' if inv.payment_state in ('not_paid', 'partial') else 'badge-secondary')"
-                                          t-esc="inv.payment_state"/>
+                                          t-att-class="'text-bg-success' if inv.payment_state == 'paid' else ('text-bg-warning' if inv.payment_state in ('not_paid', 'partial') else 'text-bg-secondary')"
+                                          t-esc="dict(inv._fields['payment_state'].selection).get(inv.payment_state, inv.payment_state)"/>
                                 </td>
                                 <td>
                                     <a t-att-href="'/my/invoice/%s' % inv.id" class="btn btn-sm btn-outline-primary">
@@ -87,7 +87,7 @@
                                     <tr><td><strong>Date</strong></td><td t-esc="invoice.invoice_date"/></tr>
                                     <tr><td><strong>Due Date</strong></td><td t-esc="invoice.invoice_date_due or ''"/></tr>
                                     <tr><td><strong>Total</strong></td><td t-esc="'AED %s' % '{:,.2f}'.format(invoice.amount_total)"/></tr>
-                                    <tr><td><strong>Status</strong></td><td><span class="badge" t-att-class="'badge-success' if invoice.payment_state == 'paid' else 'badge-warning'" t-esc="invoice.payment_state"/></td></tr>
+                                    <tr><td><strong>Status</strong></td><td><span class="badge" t-att-class="'text-bg-success' if invoice.payment_state == 'paid' else 'text-bg-warning'" t-esc="dict(invoice._fields['payment_state'].selection).get(invoice.payment_state, invoice.payment_state)"/></td></tr>
                                 </table>
                                 <a t-att-href="'/my/invoice/%s/pay' % invoice.id"
                                    class="btn btn-success"
@@ -126,7 +126,7 @@
                                 <td t-esc="cn.name"/>
                                 <td t-esc="cn.invoice_date"/>
                                 <td t-esc="'{:,.2f}'.format(cn.amount_total)"/>
-                                <td><span class="badge badge-info" t-esc="cn.payment_state"/></td>
+                                <td><span class="badge text-bg-info" t-esc="dict(cn._fields['payment_state'].selection).get(cn.payment_state, cn.payment_state)"/></td>
                             </tr>
                         </tbody>
                     </table>

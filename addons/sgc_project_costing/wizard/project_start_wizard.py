@@ -58,9 +58,16 @@ class ProjectStartWizard(models.TransientModel):
         }
 
     def _get_default_plan(self):
-        """Return (creating if needed) the analytic plan costs roll under."""
+        """Return the plan new analytic accounts are filed under.
+
+        Reuses an existing plan rather than creating a duplicate: this DB ships
+        a plan named "Project", and the previous unconditional create would have
+        added a second "Property Development" plan and split the four project
+        accounts away from the one already in use.
+        """
         Plan = self.env['account.analytic.plan']
-        plan = Plan.search([('name', '=', 'Property Development')], limit=1)
-        if not plan:
-            plan = Plan.create({'name': 'Property Development'})
-        return plan
+        for name in ('Property Development', 'Project'):
+            plan = Plan.search([('name', '=', name)], limit=1)
+            if plan:
+                return plan
+        return Plan.create({'name': 'Property Development'})

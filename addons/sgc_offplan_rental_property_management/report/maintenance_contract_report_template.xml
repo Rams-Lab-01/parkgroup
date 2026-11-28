@@ -5,17 +5,16 @@
           <t t-foreach="docs" t-as="o">
             <t t-set="company" t-value="o.company_id or env.company"/>
             <t t-set="fd" t-value="lambda d: d.strftime('%d %b %Y') if d else ' - '"/>
-            <t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
-            <div class="o_pmg_doc article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
+            <div class="o_pmg_doc article o_pmg_theme_rera" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"><t t-call="sgc_offplan_rental_property_management.property_report_styles"/>
                 <t t-set="report_ref" t-value="o.name or ' - '"/>
                 <t t-set="report_date" t-value="fd(datetime.date.today())"/>
-                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
                 <t t-set="report_title">Maintenance Contract</t>
+                <t t-set="report_title_ar">عقد الصيانة</t>
                 <t t-set="report_subtitle">Annual Maintenance / Service Agreement  -  United Arab Emirates</t>
-                <t t-call="sgc_offplan_rental_property_management.property_report_title"/>
+                <t t-call="sgc_offplan_rental_property_management.property_report_letterhead"/>
 
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">1</span>Parties &amp; Property</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Parties &amp; Property</span><span class="o_pmg_h-ar" dir="rtl">الأطراف والعقار</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr t-if="o.landlord_id"><td class="o_pmg_dl-label">Landlord</td><td class="o_pmg_dl-value" t-out="o.landlord_id.name"/></tr>
@@ -29,7 +28,7 @@
                 </div>
 
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">2</span>Contract Type &amp; Duration</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Contract Type &amp; Duration</span><span class="o_pmg_h-ar" dir="rtl">نوع العقد ومدته</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr t-if="o.amc_contract_type"><td class="o_pmg_dl-label">Contract Type</td><td class="o_pmg_dl-value" t-out="dict(o._fields['amc_contract_type'].selection).get(o.amc_contract_type, o.amc_contract_type)"/></tr>
@@ -40,14 +39,14 @@
                 </div>
 
                 <div class="o_pmg_section" t-if="o.scope_of_work">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">3</span>Scope of Work</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Scope of Work</span><span class="o_pmg_h-ar" dir="rtl">نطاق العمل</span></div>
                     <div class="o_pmg_section-body">
                         <p style="white-space: pre-line;" t-out="o.scope_of_work"/>
                     </div>
                 </div>
 
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">4</span>Service Schedule &amp; SLA</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Service Schedule &amp; SLA</span><span class="o_pmg_h-ar" dir="rtl">جدول الخدمة ومستوى الخدمة</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr t-if="o.service_frequency"><td class="o_pmg_dl-label">PPM Visit Frequency</td><td class="o_pmg_dl-value" t-out="o.service_frequency"/></tr>
@@ -58,7 +57,7 @@
                 </div>
 
                 <div class="o_pmg_section">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">5</span>Product / Service Lines</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Product / Service Lines</span><span class="o_pmg_h-ar" dir="rtl">بنود المنتج / الخدمة</span></div>
                     <table class="o_pmg_table">
                         <colgroup>
                             <col style="width:46%;"/><col style="width:12%;"/><col style="width:21%;"/><col style="width:21%;"/>
@@ -94,7 +93,7 @@
                 </div>
 
                 <div class="o_pmg_section o_pmg_keep">
-                    <div class="o_pmg_section-heading"><span class="o_pmg_num">6</span>Cost &amp; Exclusions</div>
+                    <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Cost &amp; Exclusions</span><span class="o_pmg_h-ar" dir="rtl">التكلفة والاستثناءات</span></div>
                     <div class="o_pmg_section-body">
                         <table class="o_pmg_dl">
                             <tr t-if="o.annual_fee"><td class="o_pmg_dl-label">Annual Contract Fee</td><td class="o_pmg_dl-value"><span t-out="o.annual_fee" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td></tr>

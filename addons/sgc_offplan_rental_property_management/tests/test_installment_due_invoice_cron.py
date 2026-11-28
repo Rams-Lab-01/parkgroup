@@ -22,8 +22,11 @@ class TestInstallmentDueInvoiceCron(TransactionCase):
             "name": "CRON Unit", "project_id": project.id, "company_id": cls.env.company.id,
         })
         cls.buyer = cls.env["res.partner"].create({"name": "CRON Buyer"})
-        cls.contract = cls.env["sale.contract"].create({"property_id": prop.id, "buyer_id": cls.buyer.id})
-        cls.contract.state = "signed"
+        cls.contract = cls.env["sale.contract"].create({
+            "property_id": prop.id, "buyer_id": cls.buyer.id,
+            "sale_price": 100000.0,
+        })
+        cls.contract.state = "spa_signed"
         Inst = cls.env["sale.contract.installment"]
         mk = lambda name, days: Inst.create({"contract_id": cls.contract.id, "name": name, "amount": 1000.0,
                                             "due_date": cls.today + timedelta(days=days)})

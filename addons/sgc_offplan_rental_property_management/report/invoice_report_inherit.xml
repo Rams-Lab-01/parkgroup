@@ -2,14 +2,9 @@
 <odoo>
     <template id="invoice_report_inherit" inherit_id="account.report_invoice_document">
         <xpath expr="//div[@id='informations']" position="inside">
-            <div class="col-auto col-3 mw-100 mb-2" t-if="o.tenancy_property_id or o.sold_property_id">
+            <div class="col-auto col-3 mw-100 mb-2" t-if="o.property_id">
                 <strong>Property Name:</strong>
-                <t t-if="o.tenancy_property_id">
-                    <p class="m-0" t-out="o.tenancy_property_id.name"/>
-                </t>
-                <t t-if="o.sold_property_id">
-                    <p class="m-0" t-out="o.sold_property_id.name"/>
-                </t>
+                <p class="m-0" t-out="o.property_id.name"/>
             </div>
             <div class="col-auto col-3 mw-100 mb-2">
                 <t t-if="o.tenancy_id">

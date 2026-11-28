@@ -18,7 +18,7 @@ REQUIRED_CONSTRAINTS = [
     "aml_fatf_jurisdiction_country_uniq",
     "aml_risk_factor_code_uniq",
     "aml_risk_factor_weight_positive",
-    "aml_sanctions_list_name_source_uniq",
+    "aml_sanctions_list_source_ref_uniq",
 ]
 
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="sale_contract_fee_invoice_cron" model="ir.cron">
+        <field name="name">Sales: Contract Fees (date and invoice)</field>
+        <field name="model_id" ref="model_sale_contract_fee"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_fee_invoices()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

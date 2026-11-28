@@ -137,6 +137,142 @@
                             </div>
                         </div>
 
+                        <!-- Budget allocation -->
+                        <div class="row mb-4">
+                            <div class="col-4">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <h5 class="text-muted">Budget Allocated</h5>
+                                        <h3><span t-field="project.budget_allocated"/></h3>
+                                        <small class="text-muted">
+                                            <t t-out="'%.1f' % (project.budget_allocation_pct or 0.0)"/>% of budget
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <h5 class="text-muted">Budget Unallocated</h5>
+                                        <h3 t-attf-class="#{project.budget_unallocated == 0 and 'text-success' or 'text-danger'}">
+                                            <span t-field="project.budget_unallocated"/>
+                                        </h3>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <h5 class="text-muted">Categories Budgeted</h5>
+                                        <h3>
+                                            <t t-out="project.cost_category_count"/> / <t t-out="project.cost_budget_count"/>
+                                        </h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Developer KPIs -->
+                        <h4>Developer KPIs</h4>
+                        <div class="row mb-4">
+                            <div class="col-3">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <h5 class="text-muted">Units</h5>
+                                        <h3><t t-out="project.unit_count or 0"/></h3>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <h5 class="text-muted">GDV</h5>
+                                        <h3><span t-field="project.gdv"/></h3>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <h5 class="text-muted">Cost per Unit</h5>
+                                        <h3><span t-field="project.cost_per_unit"/></h3>
+                                        <small class="text-muted">
+                                            Budget <span t-field="project.budget_per_unit"/>
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <h5 class="text-muted">Cost to GDV</h5>
+                                        <h3 t-attf-class="#{project.cost_to_gdv_pct &lt;= 60 and 'text-success' or 'text-danger'}">
+                                            <t t-out="'%.1f' % (project.cost_to_gdv_pct or 0.0)"/>%
+                                        </h3>
+                                        <small class="text-muted">
+                                            <span t-field="project.cost_per_sqm"/> / sqm
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Budget by category -->
+                        <h4>Budget by Category</h4>
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>Category</th>
+                                    <th class="text-end">Budget</th>
+                                    <th class="text-end">Costed</th>
+                                    <th class="text-end">Committed</th>
+                                    <th class="text-end">Forecast</th>
+                                    <th class="text-end">Variance</th>
+                                    <th class="text-end">% Used</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="project.cost_budget_ids" t-as="b">
+                                    <tr>
+                                        <td>
+                                            <t t-out="b.category_id.display_name"/>
+                                            <span t-if="b.category_id.code" class="text-muted">
+                                                (<t t-out="b.category_id.code"/>)
+                                            </span>
+                                        </td>
+                                        <td class="text-end"><span t-field="b.budget_amount"/></td>
+                                        <td class="text-end"><span t-field="b.costed"/></td>
+                                        <td class="text-end"><span t-field="b.committed"/></td>
+                                        <td class="text-end"><span t-field="b.forecast"/></td>
+                                        <td t-attf-class="text-end #{b.variance &gt;= 0 and 'text-success' or 'text-danger'}">
+                                            <span t-field="b.variance"/>
+                                        </td>
+                                        <td class="text-end">
+                                            <t t-out="'%.1f' % (b.pct_used or 0.0)"/>%
+                                        </td>
+                                    </tr>
+                                </t>
+                                <t t-if="not project.cost_budget_ids">
+                                    <tr>
+                                        <td colspan="7" class="text-center text-muted">
+                                            No category budget defined for this project.
+                                        </td>
+                                    </tr>
+                                </t>
+                            </tbody>
+                            <tfoot t-if="project.cost_budget_ids">
+                                <tr>
+                                    <th>Total</th>
+                                    <th class="text-end"><span t-field="project.budget_allocated"/></th>
+                                    <th class="text-end"><span t-field="project.analytic_costed"/></th>
+                                    <th class="text-end"><span t-field="project.analytic_committed"/></th>
+                                    <th class="text-end"></th>
+                                    <th class="text-end"></th>
+                                    <th class="text-end"></th>
+                                </tr>
+                            </tfoot>
+                        </table>
+
                         <!-- Milestones -->
                         <h4>Milestones</h4>
                         <table class="table table-sm table-bordered">
@@ -161,12 +297,21 @@
                                         <td><span t-field="m.actual_date"/></td>
                                         <td class="text-end"><span t-field="m.planned_amount"/></td>
                                         <td class="text-end"><span t-field="m.actual_amount"/></td>
-                                        <td t-attf-class="text-end #{m.variance >= 0 and 'text-success' or 'text-danger'}">
+                                        <td t-attf-class="text-end #{m.variance &gt;= 0 and 'text-success' or 'text-danger'}">
                                             <span t-field="m.variance"/>
                                         </td>
                                         <td>
-                                            <span t-if="m.is_completed" class="badge bg-success">Completed</span>
-                                            <span t-else="" class="badge bg-warning">Pending</span>
+                                            <span t-if="m.state == 'completed'" class="badge bg-success">Completed</span>
+                                            <span t-elif="m.state == 'overdue'" class="badge bg-danger">Overdue</span>
+                                            <span t-elif="m.state == 'in_progress'" class="badge bg-primary">In Progress</span>
+                                            <span t-else="" class="badge bg-warning">Planned</span>
+                                        </td>
+                                    </tr>
+                                </t>
+                                <t t-if="not project.cost_milestone_ids">
+                                    <tr>
+                                        <td colspan="8" class="text-center text-muted">
+                                            No milestones defined for this project.
                                         </td>
                                     </tr>
                                 </t>

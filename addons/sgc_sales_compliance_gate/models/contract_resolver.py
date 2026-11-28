@@ -51,6 +51,32 @@ class SgcContractResolver(models.AbstractModel):
         return contracts[0]
 
     @api.model
+    def resolve_for_partner(self, partner):
+        """The sale contract of a customer, or an empty recordset.
+
+        The customer is the buyer or the joint buyer of the contract, and any
+        contact below the commercial entity counts as the same customer. When
+        the customer holds more than one open contract the answer would be a
+        guess, so nothing is returned and the record keeps the unit it has.
+        """
+        Contract = self.env['sale.contract']
+        if not partner:
+            return Contract.browse()
+        commercial = partner.commercial_partner_id or partner
+        partners = (commercial | commercial.child_ids | partner).ids
+        contracts = Contract.sudo().search([
+            ('property_id', '!=', False),
+            ('state', 'not in', ('cancelled', 'refunded')),
+            '|',
+            ('buyer_id', 'in', partners),
+            ('joint_buyer_id', 'in', partners),
+        ], order='id desc')
+        if len(contracts) != 1:
+            # No contract, or more than one: do not guess.
+            return Contract.browse()
+        return contracts[0]
+
+    @api.model
     def resolve_for_project_unit(self, project, unit):
         """Same as :meth:`resolve_for_unit`, but narrowed to a project.
 

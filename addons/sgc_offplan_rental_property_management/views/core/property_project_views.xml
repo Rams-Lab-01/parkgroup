@@ -15,6 +15,8 @@
                 <field name="code"/>
                 <field name="region_id"/>
                 <field name="property_count"/>
+                <field name="kpi_sales_value"/>
+                <field name="kpi_collection_pct" widget="percentage"/>
             </list>
         </field>
     </record>
@@ -79,15 +81,15 @@
                             class="btn btn-outline-danger"
                             invisible="state == 'cancelled'"
                             help="Cancel the project"/>
-                     <button name="action_draft" type="object" string="Reset to Draft"
-                             invisible="state != 'cancelled'"
-                             help="Reopen a cancelled project"/>
-                     <button name="action_open_subproject_wizard" type="object"
-                             string="Create Sub-Project"
-                             help="Open the sub-project creation wizard, pre-filled from this project"/>
-                     <button name="action_open_unit_wizard" type="object"
-                             string="Bulk Create Units" class="btn-primary"
-                             help="Create units in bulk: floors x units per floor, with an optional unit mix"/>
+                    <button name="action_draft" type="object" string="Reset to Draft"
+                            invisible="state != 'cancelled'"
+                            help="Reopen a cancelled project"/>
+                    <button name="action_open_subproject_wizard" type="object"
+                            string="Create Sub-Project"
+                            help="Open the sub-project creation wizard, pre-filled from this project"/>
+                    <button name="action_open_unit_wizard" type="object"
+                            string="Bulk Create Units" class="btn-primary"
+                            help="Create units in bulk: floors x units per floor, with an optional unit mix"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
@@ -132,37 +134,75 @@
                             <field name="region_id"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
-                         <group string="Property Status">
-                             <field name="available_count" string="Available"/>
-                             <field name="booked_count" string="Booked"/>
-                             <field name="sold_count" string="Sold"/>
-                             <field name="rented_count" string="Rented"/>
-                         </group>
-                     </group>
-                     <group string="Bulk Creation &amp; Payment">
-                         <group string="Unit Layout">
-                             <field name="total_floors"/>
-                             <field name="units_per_floor"/>
-                             <field name="floor_created" readonly="1"/>
-                         </group>
-                         <group string="Commercial">
-                             <field name="sale_lease"/>
-                             <field name="payment_schedule_id"/>
-                         </group>
-                     </group>
-                     <group string="Location">
-                         <field name="address" placeholder="Street / landmark"/>
-                         <field name="city"/>
-                         <field name="state_id"/>
-                         <field name="country_id"/>
-                         <field name="zip"/>
-                         <field name="geo_latitude" placeholder="e.g. 25.8090"/>
-                         <field name="geo_longitude" placeholder="e.g. 55.9420"/>
-                     </group>
-                     <group string="Description">
-                        <field name="description" widget="html" nolabel="1"
-                               placeholder="Marketing description... (type / for the Powerbox, then use AI to draft this)"/>
+                        <group string="Property Status">
+                            <field name="available_count" string="Available"/>
+                            <field name="booked_count" string="Booked"/>
+                            <field name="sold_count" string="Sold"/>
+                            <field name="rented_count" string="Rented"/>
+                        </group>
                     </group>
+                    <notebook>
+                        <page string="Sales &amp; Collection" name="efficiency">
+                            <group>
+                                <group string="Sales">
+                                    <field name="kpi_contracts"/>
+                                    <field name="property_count"/>
+                                    <field name="kpi_absorption_pct" widget="percentage"/>
+                                    <field name="kpi_sales_value"/>
+                                    <field name="kpi_avg_unit_price"/>
+                                </group>
+                                <group string="Collection">
+                                    <field name="kpi_collected"/>
+                                    <field name="kpi_balance"/>
+                                    <field name="kpi_collection_pct" widget="percentage"/>
+                                    <field name="kpi_ar"/>
+                                    <field name="kpi_dso"/>
+                                    <field name="kpi_overdue_amount" decoration-danger="kpi_overdue_amount > 0"/>
+                                    <field name="kpi_overdue_contracts"/>
+                                </group>
+                            </group>
+                            <group>
+                                <group string="Schedule Adherence">
+                                    <field name="kpi_due_to_date"/>
+                                    <field name="kpi_schedule_pct" widget="percentage"/>
+                                </group>
+                                <group string="Forecast &amp; Projections">
+                                    <field name="kpi_forecast_30"/>
+                                    <field name="kpi_forecast_90"/>
+                                    <field name="kpi_projected_close"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Configuration" name="configuration">
+                            <group string="Bulk Creation &amp; Payment" col="2">
+                                <group string="Unit Layout" col="6">
+                                    <field name="total_floors"/>
+                                    <field name="units_per_floor"/>
+                                    <field name="floor_created" readonly="1"/>
+                                </group>
+                                <group string="Commercial" col="4">
+                                    <field name="sale_lease"/>
+                                    <field name="payment_schedule_id"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Location &amp; Description" name="location">
+                            <group string="Location" col="4">
+                                <field name="address" colspan="4" placeholder="Street / landmark"/>
+                                <field name="city"/>
+                                <field name="state_id"/>
+                                <field name="country_id"/>
+                                <field name="zip"/>
+                                <newline/>
+                                <field name="geo_latitude" placeholder="e.g. 25.8090"/>
+                                <field name="geo_longitude" placeholder="e.g. 55.9420"/>
+                            </group>
+                            <group string="Description" col="2">
+                                <field name="description" widget="html" nolabel="1" colspan="2"
+                                       placeholder="Marketing description... (type / for the Powerbox, then use AI to draft this)"/>
+                            </group>
+                        </page>
+                    </notebook>
                 </sheet>
                 <chatter/>
             </form>

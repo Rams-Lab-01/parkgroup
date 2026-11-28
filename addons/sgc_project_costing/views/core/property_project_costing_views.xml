@@ -34,6 +34,11 @@
                         groups="sgc_project_costing.group_project_cost_user">
                     <field name="cost_milestone_count" string="Milestones" widget="statinfo"/>
                 </button>
+                <button name="action_view_cost_budget" type="object"
+                        class="oe_stat_button" icon="fa-pie-chart"
+                        groups="sgc_project_costing.group_project_cost_user">
+                    <field name="cost_budget_count" string="Categories" widget="statinfo"/>
+                </button>
                 <button name="action_view_analytic_lines" type="object"
                         class="oe_stat_button" icon="fa-bar-chart"
                         groups="sgc_project_costing.group_project_cost_user">
@@ -45,20 +50,56 @@
 
             <!-- Project health (anchor: the Property Status group) -->
             <xpath expr="//group[.//field[@name='available_count']]" position="after">
-                <group string="Project Health"
+                <group string="Project Health" col="3"
                        groups="sgc_project_costing.group_project_cost_user">
-                    <field name="project_budget" widget="monetary"
-                           groups="sgc_project_costing.group_project_cost_manager"/>
-                    <field name="project_analytic_account_id"
-                           groups="sgc_project_costing.group_project_cost_manager"/>
-                    <field name="analytic_account_budget" widget="monetary"/>
-                    <field name="analytic_costed" widget="monetary"/>
-                    <field name="analytic_committed" widget="monetary"/>
-                    <field name="analytic_remaining" widget="monetary"/>
-                    <field name="burn_rate"/>
-                    <field name="budget_variance" widget="monetary"/>
-                    <field name="budget_variance_percent"/>
-                    <field name="cash_position" widget="monetary"/>
+                    <group string="Budget Overview">
+                        <field name="project_budget" widget="monetary"
+                               groups="sgc_project_costing.group_project_cost_manager"/>
+                        <field name="project_analytic_account_id"
+                               groups="sgc_project_costing.group_project_cost_manager"/>
+                        <field name="analytic_account_budget" widget="monetary"/>
+                    </group>
+                    <group string="Spend Tracking">
+                        <field name="analytic_costed" widget="monetary"/>
+                        <field name="analytic_committed" widget="monetary"/>
+                        <field name="analytic_remaining" widget="monetary"/>
+                        <field name="burn_rate"/>
+                    </group>
+                    <group string="Variance and Cash">
+                        <field name="budget_variance" widget="monetary"/>
+                        <field name="budget_variance_percent"/>
+                        <field name="cash_position" widget="monetary"/>
+                    </group>
+                </group>
+
+                <!-- Budget allocation: is the approved budget actually spread? -->
+                <group string="Budget Allocation"
+                       groups="sgc_project_costing.group_project_cost_user">
+                    <group string="Allocated vs Approved">
+                        <field name="budget_allocated" widget="monetary"/>
+                        <field name="budget_unallocated" widget="monetary"/>
+                        <field name="budget_allocation_pct" widget="progressbar"/>
+                    </group>
+                    <group string="Category Coverage">
+                        <field name="cost_category_count"/>
+                        <field name="cost_budget_count"/>
+                    </group>
+                </group>
+
+                <!-- Developer KPIs -->
+                <group string="Developer KPIs"
+                       groups="sgc_project_costing.group_project_cost_user">
+                    <group string="Scale">
+                        <field name="unit_count"/>
+                        <field name="gdv" widget="monetary"/>
+                        <field name="saleable_area"/>
+                    </group>
+                    <group string="Unit Economics">
+                        <field name="cost_per_unit" widget="monetary"/>
+                        <field name="budget_per_unit" widget="monetary"/>
+                        <field name="cost_per_sqm" widget="monetary"/>
+                        <field name="cost_to_gdv_pct" widget="progressbar"/>
+                    </group>
                 </group>
             </xpath>
 
@@ -69,20 +110,50 @@
                     <field name="expected_collections" widget="monetary"/>
                     <field name="actual_collections" widget="monetary"/>
                     <field name="collection_variance" widget="monetary"/>
+                    <field name="overdue_milestone_count"/>
                 </group>
                 <notebook name="costing_notebook"
                           groups="sgc_project_costing.group_project_cost_user">
+
+                    <!-- Budget by category -->
+                    <page string="Budget by Category" name="cost_budget">
+                        <div class="alert alert-info" role="alert"
+                             invisible="cost_budget_count &gt; 0">
+                            No category budget yet. Every dirham of the project
+                            budget should sit on exactly one developer cost
+                            category, otherwise cost-per-category and the
+                            feasibility P&amp;L cannot be produced.
+                        </div>
+                        <field name="cost_budget_ids" nolabel="1">
+                            <list editable="bottom" decoration-danger="variance &lt; 0"
+                                  decoration-warning="budget_amount == 0">
+                                <field name="category_id"/>
+                                <field name="cost_group" optional="hide"/>
+                                <field name="budget_amount" widget="monetary" sum="Total Budget"/>
+                                <field name="costed" widget="monetary" sum="Total Costed"/>
+                                <field name="committed" widget="monetary" sum="Total Committed"/>
+                                <field name="forecast" widget="monetary" optional="show"/>
+                                <field name="variance" widget="monetary" sum="Total Variance"/>
+                                <field name="pct_used" widget="progressbar"/>
+                            </list>
+                        </field>
+                    </page>
+
+                    <!-- Cost &amp; collection milestones -->
                     <page string="Cost &amp; Collection Milestones" name="cost_milestones">
                         <field name="cost_milestone_ids" nolabel="1">
-                            <list editable="bottom">
+                            <list editable="bottom" decoration-danger="state == 'overdue'"
+                                  decoration-success="state == 'completed'">
                                 <field name="name"/>
                                 <field name="milestone_type"/>
+                                <field name="project_cost_category_id" optional="show"/>
                                 <field name="planned_date"/>
                                 <field name="planned_amount" widget="monetary"/>
                                 <field name="actual_date"/>
                                 <field name="actual_amount" widget="monetary"/>
                                 <field name="variance" widget="monetary"/>
-                                <field name="is_completed"/>
+                                <field name="state"/>
+                                <field name="is_completed" column_invisible="True"/>
                             </list>
                         </field>
                     </page>
@@ -92,22 +163,235 @@
         </field>
     </record>
 
+    <!-- ═══════════════════ Cost Category (WBS taxonomy) ═══════════════════ -->
+
+    <record id="project_cost_category_view_list" model="ir.ui.view">
+        <field name="name">project.cost.category.view.list</field>
+        <field name="model">project.cost.category</field>
+        <field name="arch" type="xml">
+            <list string="Developer Cost Categories" decoration-muted="not active">
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="cost_group"/>
+                <field name="allocation_basis"/>
+                <field name="budget_owner_id"/>
+                <field name="project_count" sum="Projects"/>
+                <field name="budget_total" widget="monetary" sum="Total Budget"/>
+                <field name="costed_total" widget="monetary" sum="Total Costed"/>
+                <field name="account_count"/>
+                <field name="active" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="project_cost_category_view_form" model="ir.ui.view">
+        <field name="name">project.cost.category.view.form</field>
+        <field name="model">project.cost.category</field>
+        <field name="arch" type="xml">
+            <form string="Developer Cost Category">
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_budget_lines" type="object"
+                                class="oe_stat_button" icon="fa-pie-chart">
+                            <field name="project_count" string="Projects" widget="statinfo"/>
+                        </button>
+                        <button name="action_view_gl_accounts" type="object"
+                                class="oe_stat_button" icon="fa-book">
+                            <field name="account_count" string="GL Accounts" widget="statinfo"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <label for="name" string="Category"/>
+                        <h1><field name="name" placeholder="e.g. Main Construction"/></h1>
+                        <field name="code" placeholder="e.g. CONST-01"/>
+                    </div>
+                    <group>
+                        <group string="Classification">
+                            <field name="cost_group"/>
+                            <field name="allocation_basis"/>
+                            <field name="sequence"/>
+                            <field name="is_contingency"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group string="Ownership">
+                            <field name="budget_owner_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="parent_id"/>
+                        </group>
+                    </group>
+                    <group string="Group-Wide Roll-Up" col="4">
+                        <field name="budget_total" widget="monetary"/>
+                        <field name="costed_total" widget="monetary"/>
+                        <field name="committed_total" widget="monetary"/>
+                    </group>
+                    <notebook>
+                        <page string="Policy" name="policy">
+                            <field name="note" nolabel="1"
+                                   placeholder="Capitalization treatment, tax treatment, or anything the controller must know before posting into this category..."/>
+                        </page>
+                        <page string="GL Accounts" name="gl_accounts">
+                            <field name="account_ids" nolabel="1">
+                                <list>
+                                    <field name="code"/>
+                                    <field name="name"/>
+                                    <field name="account_type"/>
+                                    <field name="company_ids" column_invisible="True"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="project_cost_category_view_search" model="ir.ui.view">
+        <field name="name">project.cost.category.view.search</field>
+        <field name="model">project.cost.category</field>
+        <field name="arch" type="xml">
+            <search string="Developer Cost Categories">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="cost_group"/>
+                <field name="budget_owner_id"/>
+                <filter name="filter_active" string="Active"
+                        domain="[('active', '=', True)]"/>
+                <filter name="filter_archived" string="Archived"
+                        domain="[('active', '=', False)]"/>
+                <separator/>
+                <filter name="filter_contingency" string="Contingency Lines"
+                        domain="[('is_contingency', '=', True)]"/>
+                <filter name="filter_unowned" string="No Budget Owner"
+                        domain="[('budget_owner_id', '=', False)]"/>
+                <group>
+                    <filter name="group_cost_group" string="Cost Group"
+                            context="{'group_by': 'cost_group'}"/>
+                    <filter name="group_owner" string="Budget Owner"
+                            context="{'group_by': 'budget_owner_id'}"/>
+                    <filter name="group_allocation" string="Default Allocation"
+                            context="{'group_by': 'allocation_basis'}"/>
+                    <filter name="group_company" string="Company"
+                            context="{'group_by': 'company_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ═══════════════════ Cost Budget (WBS budget line) ═══════════════════ -->
+
+    <record id="project_cost_budget_view_list" model="ir.ui.view">
+        <field name="name">project.cost.budget.view.list</field>
+        <field name="model">project.cost.budget</field>
+        <field name="arch" type="xml">
+            <list string="Budget by Category" editable="bottom"
+                  decoration-danger="variance &lt; 0"
+                  decoration-warning="budget_amount == 0">
+                <field name="project_id"/>
+                <field name="category_id"/>
+                <field name="cost_group" optional="hide"/>
+                <field name="budget_amount" widget="monetary" sum="Total Budget"/>
+                <field name="costed" widget="monetary" sum="Total Costed"/>
+                <field name="committed" widget="monetary" sum="Total Committed"/>
+                <field name="forecast" widget="monetary" optional="show"/>
+                <field name="variance" widget="monetary" sum="Total Variance"/>
+                <field name="pct_used" widget="progressbar"/>
+                <field name="company_id" column_invisible="True"/>
+                <field name="currency_id" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="project_cost_budget_view_form" model="ir.ui.view">
+        <field name="name">project.cost.budget.view.form</field>
+        <field name="model">project.cost.budget</field>
+        <field name="arch" type="xml">
+            <form string="Budget by Category">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="project_id"/>
+                            <field name="category_id"/>
+                            <field name="cost_group"/>
+                            <field name="is_contingency" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="company_id" invisible="1"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="budget_amount" widget="monetary"/>
+                        </group>
+                    </group>
+                    <group string="Actuals (from the analytic ledger)" col="4">
+                        <field name="costed" widget="monetary"/>
+                        <field name="committed" widget="monetary"/>
+                        <field name="forecast" widget="monetary"/>
+                        <field name="variance" widget="monetary"/>
+                    </group>
+                    <group>
+                        <group string="Remaining">
+                            <field name="remaining" widget="monetary"/>
+                            <field name="pct_used" widget="progressbar"/>
+                        </group>
+                    </group>
+                    <group string="Basis / Notes">
+                        <field name="notes" nolabel="1"
+                               placeholder="BOQ ref, contract value, benchmark, or why this category is still unbudgeted..."/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="project_cost_budget_view_search" model="ir.ui.view">
+        <field name="name">project.cost.budget.view.search</field>
+        <field name="model">project.cost.budget</field>
+        <field name="arch" type="xml">
+            <search string="Budget by Category">
+                <field name="project_id"/>
+                <field name="category_id"/>
+                <filter name="filter_unbudgeted" string="No Budget Set"
+                        domain="[('budget_amount', '=', 0)]"/>
+                <separator/>
+                <filter name="filter_contingency" string="Contingency"
+                        domain="[('is_contingency', '=', True)]"/>
+                <group>
+                    <filter name="group_project" string="Project"
+                            context="{'group_by': 'project_id'}"/>
+                    <filter name="group_cost_group" string="Cost Group"
+                            context="{'group_by': 'cost_group'}"/>
+                    <filter name="group_category" string="Category"
+                            context="{'group_by': 'category_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <!-- ═══════════════════ Project Milestone views ═══════════════════ -->
 
     <record id="project_cost_milestone_view_list" model="ir.ui.view">
         <field name="name">project.cost.milestone.view.list</field>
         <field name="model">project.cost.milestone</field>
         <field name="arch" type="xml">
-            <list string="Cost Milestones" sample="1">
+            <list string="Cost Milestones" sample="1"
+                  decoration-danger="state == 'overdue'"
+                  decoration-success="state == 'completed'"
+                  decoration-muted="state == 'planned'">
                 <field name="project_id" optional="show"/>
                 <field name="name"/>
                 <field name="milestone_type"/>
+                <field name="project_cost_category_id" optional="show"/>
                 <field name="planned_date"/>
                 <field name="actual_date"/>
                 <field name="planned_amount" widget="monetary"/>
                 <field name="actual_amount" widget="monetary"/>
                 <field name="variance" widget="monetary"/>
-                <field name="is_completed"/>
+                <field name="variance_pct" optional="hide"/>
+                <field name="days_variance" optional="hide"/>
+                <field name="state"/>
+                <field name="is_completed" column_invisible="True"/>
+                <field name="currency_id" column_invisible="True"/>
             </list>
         </field>
     </record>
@@ -117,27 +401,76 @@
         <field name="model">project.cost.milestone</field>
         <field name="arch" type="xml">
             <form string="Cost Milestone">
+                <header>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="planned,in_progress,completed"/>
+                </header>
                 <sheet>
+                    <div class="oe_title">
+                        <label for="name" string="Milestone"/>
+                        <h1><field name="name" placeholder="e.g. Substructure complete"/></h1>
+                    </div>
                     <group>
                         <group>
                             <field name="project_id"/>
                             <field name="name"/>
                             <field name="milestone_type"/>
-                            <field name="planned_date"/>
-                            <field name="actual_date"/>
+                            <field name="project_cost_category_id"
+                                   invisible="milestone_type != 'cost'"/>
                             <field name="is_completed"/>
                         </group>
                         <group>
+                            <field name="planned_date"/>
                             <field name="planned_amount" widget="monetary"/>
+                            <field name="actual_date"/>
                             <field name="actual_amount" widget="monetary"/>
-                            <field name="variance" widget="monetary"/>
+                            <field name="currency_id" invisible="1"/>
                         </group>
+                    </group>
+                    <group string="Variance" col="4">
+                        <field name="variance" widget="monetary"/>
+                        <field name="variance_pct" widget="progressbar"/>
+                        <field name="days_variance"/>
                     </group>
                     <group>
                         <field name="notes" nolabel="1" placeholder="Notes / reason for variance..."/>
                     </group>
                 </sheet>
+                <chatter/>
             </form>
+        </field>
+    </record>
+
+    <record id="project_cost_milestone_view_search" model="ir.ui.view">
+        <field name="name">project.cost.milestone.view.search</field>
+        <field name="model">project.cost.milestone</field>
+        <field name="arch" type="xml">
+            <search string="Cost Milestones">
+                <field name="name"/>
+                <field name="project_id"/>
+                <field name="project_cost_category_id"/>
+                <filter name="filter_cost" string="Cost Milestones"
+                        domain="[('milestone_type', '=', 'cost')]"/>
+                <filter name="filter_collection" string="Collection Milestones"
+                        domain="[('milestone_type', '=', 'collection')]"/>
+                <separator/>
+                <filter name="filter_overdue" string="Overdue"
+                        domain="[('state', '=', 'overdue')]"/>
+                <filter name="filter_completed" string="Completed"
+                        domain="[('state', '=', 'completed')]"/>
+                <group>
+                    <filter name="group_project" string="Project"
+                            context="{'group_by': 'project_id'}"/>
+                    <filter name="group_type" string="Type"
+                            context="{'group_by': 'milestone_type'}"/>
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_category" string="Cost Category"
+                            context="{'group_by': 'project_cost_category_id'}"/>
+                    <filter name="group_month" string="Planned Month"
+                            context="{'group_by': 'planned_date:month'}"/>
+                </group>
+            </search>
         </field>
     </record>
 

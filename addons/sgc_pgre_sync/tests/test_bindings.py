@@ -3,9 +3,7 @@
 # Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
 """Binding table behaviour: uniqueness, idempotent bind(), lookups."""
 
-from psycopg2 import IntegrityError
-
-from odoo.tools import mute_logger
+from odoo.exceptions import ValidationError
 
 from .common import PgreSyncCommon, SRC_JOURNAL_ID
 
@@ -21,10 +19,10 @@ class TestBinding(PgreSyncCommon):
 
     def test_unique_model_pgre_id(self):
         Binding = self.env['pgre.sync.binding']
-        Binding.create({'model': 'account.move', 'pgre_id': 4242, 'vps_id': 1})
-        with mute_logger('odoo.sql_db'), self.assertRaises(IntegrityError), \
-                self.env.cr.savepoint():
-            Binding.create({'model': 'account.move', 'pgre_id': 4242, 'vps_id': 2})
+        pgre_id = self.unique_pgre_id('account.move')
+        Binding.create({'model': 'account.move', 'pgre_id': pgre_id, 'vps_id': 1})
+        with self.assertRaises(ValidationError):
+            Binding.create({'model': 'account.move', 'pgre_id': pgre_id, 'vps_id': 2})
 
     def test_get_binding_and_for_vps(self):
         Binding = self.env['pgre.sync.binding']
@@ -36,6 +34,7 @@ class TestBinding(PgreSyncCommon):
 
     def test_same_pgre_id_different_models_allowed(self):
         Binding = self.env['pgre.sync.binding']
-        Binding.create({'model': 'account.move', 'pgre_id': 777, 'vps_id': 1})
-        Binding.create({'model': 'account.payment', 'pgre_id': 777, 'vps_id': 2})
-        self.assertEqual(len(Binding.search([('pgre_id', '=', 777)])), 2)
+        pgre_id = self.unique_pgre_id('account.payment')
+        Binding.create({'model': 'account.move', 'pgre_id': pgre_id, 'vps_id': 1})
+        Binding.create({'model': 'account.payment', 'pgre_id': pgre_id, 'vps_id': 2})
+        self.assertEqual(len(Binding.search([('pgre_id', '=', pgre_id)])), 2)

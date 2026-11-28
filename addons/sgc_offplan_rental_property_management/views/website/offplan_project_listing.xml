@@ -28,7 +28,7 @@
                                     <h4 class="card-title" t-esc="project.name"/>
                                     <div class="card-text text-muted small" t-out="project.description"/>
                                     <div class="mt-auto d-flex justify-content-between align-items-center">
-                                        <span class="badge badge-info">
+                                        <span class="badge text-bg-info">
                                             <t t-esc="project.property_count"/> Properties
                                         </span>
                                         <a t-att-href="'/offplan/project/%s' % project.id"

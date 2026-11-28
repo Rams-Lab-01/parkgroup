@@ -2,6 +2,7 @@
 
 Runs only where sgc_pgre_sync is installed; it reuses that module's own test fixtures.
 """
+import logging
 from unittest.mock import patch
 
 from odoo.tests import tagged
@@ -15,6 +16,8 @@ except ImportError:  # sync module not installed: nothing to protect
     PgreSyncCommon = None
 
 if PgreSyncCommon:
+    from odoo.addons.sgc_pgre_sync.services.applier_base import PgreApplierBase
+
     MOVE, PAYMENT = 'account.move', 'account.payment'
     TEMPLATES = {n: {'id': n, 'name': 'U%s' % n, 'default_code': 'U%s' % n, 'building_name': 'ULS Building'}
                  for n in (901, 902)}
@@ -28,13 +31,26 @@ if PgreSyncCommon:
             cls.project = cls.env['property.project'].create({'name': 'ULS Project'})
             cls.legacy_unit, cls.moved_unit, cls.manual_unit = (cls.env['property.details'].create(
                 {'name': 'ULS %s' % n, 'unit_number': n, 'project_id': cls.project.id}) for n in ('U901', 'U902', 'M1'))
-            patcher = patch.dict(specs.BUILDING_PROJECTS, {'ULSBUILDING': 'ULS Project'})
-            patcher.start()
-            cls.addClassCleanup(patcher.stop)
+            building_patch = patch.dict(specs.BUILDING_PROJECTS, {'ULSBUILDING': 'ULS Project'})
+            building_patch.start()
+            cls.addClassCleanup(building_patch.stop)
+            # On a production clone the source company name resolves to a real
+            # res.company whose journals are NOT the test journals, so the
+            # journal/company guard parks every record. Pin the applier to the
+            # test company for the duration of the suite.
+            company_patch = patch.object(
+                PgreApplierBase, 'resolve_company', lambda self, value: cls.env.company)
+            company_patch.start()
+            cls.addClassCleanup(company_patch.stop)
 
         def _payment(self, template=901, write_date='2026-10-07 09:00:00', **extra):
             rec = source_payment(state='posted', write_date=write_date)
             rec['property_id'] = [template, 'unit'] if template else False
+            # The staging DB is a production clone: the canned legacy names
+            # ('P-001', F-001...) collide with real migrated entries shipped
+            # there, and find_migrated_twin would swallow the sync. Unique
+            # names keep the duplicate guard silent in the test.
+            rec['name'] = 'ULS-RCPT-9001'
             rec.update(extra)
             return rec
 
@@ -43,11 +59,14 @@ if PgreSyncCommon:
 
         def _link(self, record, unit):
             self.env['unit.link.wizard'].with_context(
-                active_model=record._name, active_ids=record.ids).create({'property_id': unit.id}).action_link()
+                active_model=record._name, active_ids=record.ids).create({
+                    'project_id': unit.project_id.id,   # locked first in the new pair flow
+                    'property_id': unit.id}).action_link()
 
         def test_payment_update_from_legacy_keeps_manual_unit(self):
             applier = self._applier(FakeClient(templates=TEMPLATES))
-            applier.apply_records(PAYMENT, [self._payment()])
+            counts = applier.apply_records(PAYMENT, [self._payment()])
+            self.assertEqual(counts['errors'], 0, counts)
             payment = self._mirror(PAYMENT, SRC_PAYMENT_ID)
             self.assertEqual(payment.property_id, self.legacy_unit)
             self._link(payment, self.manual_unit)
@@ -64,9 +83,11 @@ if PgreSyncCommon:
 
         def test_invoice_update_from_legacy_keeps_manual_unit(self):
             rec = source_move()
+            rec['name'] = 'ULS-INV-9002'   # unique: real clones carry 'P-001' style names
             rec['property_id'] = [901, 'unit']
             applier = self._applier(FakeClient(move_lines=[source_move_line()], templates=TEMPLATES))
-            applier.apply_records(MOVE, [rec])
+            counts = applier.apply_records(MOVE, [rec])
+            self.assertEqual(counts['errors'], 0, counts)
             move = self._mirror(MOVE, SRC_MOVE_ID)
             self.assertEqual(move.property_id, self.legacy_unit)
             self._link(move, self.manual_unit)
@@ -78,7 +99,8 @@ if PgreSyncCommon:
             self.assertTrue(move.pgre_unit_differs)
 
         def test_unit_backfill_keeps_manual_unit(self):
-            self._applier(FakeClient()).apply_records(PAYMENT, [self._payment(template=False)])
+            counts = self._applier(FakeClient()).apply_records(PAYMENT, [self._payment(template=False)])
+            self.assertEqual(counts['errors'], 0, counts)
             payment = self._mirror(PAYMENT, SRC_PAYMENT_ID)
             self._link(payment, self.manual_unit)
             remote = FakeClient(payments=[{'id': SRC_PAYMENT_ID, 'property_id': [901, 'unit']}], templates=TEMPLATES)
@@ -90,7 +112,8 @@ if PgreSyncCommon:
 
         def test_sync_fills_the_unit_again_once_the_link_is_removed_from_a_blank_record(self):
             """By design the sync fills a blank unit: removing the only source of a unit lets the legacy one in."""
-            self._applier(FakeClient()).apply_records(PAYMENT, [self._payment(template=False)])
+            counts = self._applier(FakeClient()).apply_records(PAYMENT, [self._payment(template=False)])
+            self.assertEqual(counts['errors'], 0, counts)
             payment = self._mirror(PAYMENT, SRC_PAYMENT_ID)
             self._link(payment, self.manual_unit)
             self.env['unit.link.wizard'].with_context(

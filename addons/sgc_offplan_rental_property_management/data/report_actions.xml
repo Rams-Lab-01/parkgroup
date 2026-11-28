@@ -99,6 +99,20 @@
             <field name="paperformat_id" ref="sgc_offplan_rental_property_management.paperformat_property_report"/>
         </record>
 
+        <!-- Lease Brokerage Agreement between the Broker and the Tenant
+             (RERA/RL/RB No.2 / Vr.3) - printed from the tenancy contract -->
+        <record id="action_report_lease_brokerage_tenant" model="ir.actions.report">
+            <field name="name">Lease Brokerage Agreement (Broker &amp; Tenant)</field>
+            <field name="model">rent.contract</field>
+            <field name="report_type">qweb-pdf</field>
+<field name="report_name">sgc_offplan_rental_property_management.lease_brokerage_tenant_template</field>
+<field name="report_file">sgc_offplan_rental_property_management.lease_brokerage_tenant_template</field>
+            <field name="binding_model_id" ref="model_rent_contract"/>
+            <field name="binding_type">report</field>
+            <field name="print_report_name">'Lease Brokerage Agreement - %s' % (object.name)</field>
+            <field name="paperformat_id" ref="sgc_offplan_rental_property_management.paperformat_property_report"/>
+        </record>
+
         <!-- Maintenance / AMC Contract Report Action -->
         <record id="action_report_maintenance_contract" model="ir.actions.report">
             <field name="name">Maintenance Contract</field>

@@ -2,7 +2,7 @@
 # Copyright 2026 SGC TECH AI
 # Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
 {
-    "name": "SGC - Property Management",
+    "name": "SGC - Developer Property Management",
     "description": """
         Property Management: Core Management, Portal Syndication & Public Website
         ===============================================================================
@@ -24,7 +24,7 @@
         - Public rental website with search, filtering, and inquiry capture
     """,
     "summary": "Property Sale & Management with Portal Syndication and Public Website",
-    "version": "19.0.2.82",
+    "version": "19.0.2.143",
     "author": "SGC TECH AI",
     "company": "SGC TECH AI",
     "maintainer": "SGC TECH AI",
@@ -53,6 +53,7 @@
         "security/ir.model.access.csv",
         "security/security.xml",
         "security/portal_groups.xml",
+        "security/system_groups.xml",
         "security/portal_security.xml",
         "security/critical_audit_security.xml",
         # Report paperformats + shared report design system must load before
@@ -100,6 +101,7 @@
         "views/core/rent_bill_view.xml",
         "views/core/rent_invoice_view.xml",
         "views/core/sale_contract_views.xml",
+        "views/core/sale_contract_fee_views.xml",
         "views/core/rent_contract_views.xml",
         "views/core/rent_contract_view.xml",
         "views/core/property_crm_lead_inherit_view.xml",
@@ -109,6 +111,7 @@
         # Portal actions must load before core menus.xml (which references portal actions)
         "views/portal/actions.xml",
         "views/core/menus.xml",
+        "views/core/payment_monitor_views.xml",
         # CRM compatibility views
         "views/compat/crm_lead_views_compatibility.xml",
         # Public website views
@@ -147,6 +150,7 @@
         "wizard/views/critical_audit_reason_wizard_views.xml",
         "wizard/views/critical_audit_delete_actions.xml",
         "wizard/views/sale_confirm_warning_wizard_views.xml",
+        "wizard/views/sale_contract_cancel_wizard_views.xml",
         "wizard/views/bulk_creation_wizard_views.xml",
         # Report templates
         "report/property_brochure_luxury_template.xml",
@@ -157,20 +161,17 @@
         "report/statement_of_account_template.xml",
         "report/payment_schedule_template.xml",
         "report/rent_contract_report_template.xml",
+        "report/lease_brokerage_tenant_template.xml",
         "report/portfolio_statistics_report_template.xml",
         "report/project_summary_report_template.xml",
         "report/critical_audit_verification_report.xml",
         "report/rera_form_a_report_template.xml",
         "report/maintenance_contract_report_template.xml",
         "report/booking_agreement_template.xml",
-        # Navigation consolidation re-parents menus AND references report ACTIONS
-        # that live in the templates above (e.g. action_report_property_brochure_luxury
-        # in property_brochure_luxury_template.xml). It must therefore load after
-        # every report template, otherwise a fresh install fails with
-        # "External ID not found". Menus stay last among the data files.
         "views/core/navigation_consolidation.xml",
         "data/ir_cron_feed_ingest.xml",
         "data/ir_cron.xml",
+        "data/sale_contract_fee_data.xml",
     ],
     "assets": {
         "web.assets_backend": [
@@ -178,6 +179,7 @@
             "sgc_offplan_rental_property_management/static/src/lib/leaflet.css",
             "sgc_offplan_rental_property_management/static/src/lib/leaflet.js",
             "sgc_offplan_rental_property_management/static/src/css/style.css",
+            "sgc_offplan_rental_property_management/static/src/css/invoice_form_fix.css",
             "sgc_offplan_rental_property_management/static/src/xml/template.xml",
             "sgc_offplan_rental_property_management/static/src/scss/style.scss",
             "sgc_offplan_rental_property_management/static/src/js/rental.js",
@@ -203,3 +205,4 @@
     "currency": "USD",
     "post_init_hook": "post_init_hook",
 }
+

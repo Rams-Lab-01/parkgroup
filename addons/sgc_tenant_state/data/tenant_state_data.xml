@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- The single row the tenant receiver updates. -->
+        <record id="tenant_state_row" model="sgc.tenant.state">
+            <field name="state">active</field>
+            <field name="docs_status">pending</field>
+            <field name="version">0</field>
+        </record>
+    </data>
+</odoo>

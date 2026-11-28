@@ -35,9 +35,7 @@ class AccountMove(models.Model):
 
     def _post(self, soft=True):
         wrong = []
-        # A credit note that reverses an existing invoice is always allowed: it is how a wrong-company invoice is undone.
-        for move in self.filtered(lambda m: m.move_type in ('out_invoice', 'out_refund') and m.sold_id
-                                  and not m.reversed_entry_id):
+        for move in self.filtered(lambda m: m.move_type in ('out_invoice', 'out_refund') and m.sold_id):
             # Only the buyer's own billing belongs to the owner: PINV's commission invoice to the developer
             # (e.g. GJ) for the same contract is legitimately booked in PINV.
             if move.partner_id.commercial_partner_id != move.sold_id.buyer_id.commercial_partner_id:

@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Joint Purchaser on every sale-contract print.
+
+    One shared sub-template (report_purchasers) builds the purchaser list for a
+    sale.contract: the main buyer first, then the joint purchaser (contract
+    snapshot fields, falling back to the contact), then any further contacts in
+    "Joint / Additional Purchasers" (x_joint_buyer_ids, when that field exists).
+
+    It is called by the reports below, each in the mode it needs:
+      cards      - SPA "Parties" section: one full-width card per purchaser,
+                   joint purchaser(s) directly below the main buyer
+      signatures - SPA signature boxes: Seller + every purchaser
+      rows4      - Installment Statement particulars (4-column table)
+      rows2      - Statement of Account customer table (2-column table)
+
+    Parameters: pc (sale.contract or empty), fallback_partner (res.partner used
+    when there is no contract, e.g. an SPA printed from a property.vendor
+    booking), mode, and seller_name (signatures mode).
+-->
+<odoo>
+
+    <template id="report_purchasers" name="Report: Purchasers (main + joint)">
+        <t t-set="sgcpp_addr" t-value="lambda p: ', '.join(filter(None, [p.street, p.street2, p.city, p.state_id.name, p.country_id.name])) if p else ''"/>
+        <t t-set="sgcpp_from_partner" t-value="lambda p: {
+            'name': p.name or '',
+            'nationality': p.country_id.name or '',
+            'passport': '',
+            'emirates_id': '',
+            'address': sgcpp_addr(p),
+            'mobile': p.phone or '',
+            'email': p.email or '',
+            'vat': p.vat or '',
+        }"/>
+        <t t-set="sgcpp_main" t-value="False"/>
+        <t t-set="sgcpp_joint" t-value="False"/>
+        <t t-set="sgcpp_extra" t-value="[]"/>
+        <t t-if="pc">
+            <t t-if="pc.buyer_id or pc.buyer_name">
+                <t t-set="sgcpp_main" t-value="{
+                    'name': pc.buyer_name or pc.buyer_id.name or '',
+                    'nationality': (pc.buyer_nationality_id or pc.buyer_id.country_id).name or '',
+                    'passport': pc.buyer_passport_no or '',
+                    'emirates_id': pc.buyer_emirates_id or '',
+                    'address': pc.buyer_address or sgcpp_addr(pc.buyer_id),
+                    'mobile': pc.buyer_mobile or pc.buyer_id.phone or '',
+                    'email': pc.buyer_email or pc.buyer_id.email or '',
+                    'vat': pc.buyer_id.vat or '',
+                }"/>
+            </t>
+            <t t-if="pc.joint_buyer_id or pc.joint_buyer_name">
+                <t t-set="sgcpp_joint" t-value="{
+                    'name': pc.joint_buyer_name or pc.joint_buyer_id.name or '',
+                    'nationality': (pc.joint_buyer_nationality_id or pc.joint_buyer_id.country_id).name or '',
+                    'passport': pc.joint_buyer_passport_no or '',
+                    'emirates_id': pc.joint_buyer_emirates_id or '',
+                    'address': pc.joint_buyer_address or sgcpp_addr(pc.joint_buyer_id),
+                    'mobile': pc.joint_buyer_mobile or pc.joint_buyer_id.phone or '',
+                    'email': pc.joint_buyer_email or pc.joint_buyer_id.email or '',
+                    'vat': pc.joint_buyer_id.vat or '',
+                }"/>
+            </t>
+            <t t-if="'x_joint_buyer_ids' in pc._fields">
+                <t t-set="sgcpp_extra" t-value="list(map(sgcpp_from_partner, pc.x_joint_buyer_ids - pc.buyer_id - pc.joint_buyer_id))"/>
+            </t>
+        </t>
+        <t t-if="not sgcpp_main and fallback_partner">
+            <t t-set="sgcpp_main" t-value="sgcpp_from_partner(fallback_partner)"/>
+        </t>
+        <t t-set="joints" t-value="([sgcpp_joint] if sgcpp_joint else []) + sgcpp_extra"/>
+        <t t-set="purchasers" t-value="([sgcpp_main] if sgcpp_main else []) + joints"/>
+        <t t-set="joint_label" t-value="lambda i: 'Joint Purchaser' + ((' %d' % (i + 1)) if len(joints) &gt; 1 else '')"/>
+
+        <!-- ── cards: SPA Parties (purchasers stacked, joint below main) ── -->
+        <t t-if="mode == 'cards'">
+            <t t-foreach="purchasers" t-as="pp">
+                <div class="o_pmg_card" style="margin-top: 8px;">
+                    <div class="o_pmg_card-label">
+                        <t t-if="pp_index == 0">Purchaser<t t-if="joints"> 1 (Main Buyer)</t></t>
+                        <t t-else=""><t t-out="joint_label(pp_index - 1)"/></t>
+                        <span dir="rtl" style="float: right; letter-spacing: 0; white-space: nowrap;"><t t-if="pp_index == 0">المشتري</t><t t-else="">المشتري المشترك</t></span>
+                    </div>
+                    <div class="o_pmg_card-value" t-out="pp['name'] or ' - '"/>
+                    <table class="o_pmg_dl" style="margin-top: 4px;">
+                        <colgroup><col style="width:18%;"/><col style="width:32%;"/><col style="width:18%;"/><col style="width:32%;"/></colgroup>
+                        <tr>
+                            <td class="o_pmg_dl-label">Nationality</td><td class="o_pmg_dl-value" t-out="pp['nationality'] or ' - '"/>
+                            <td class="o_pmg_dl-label">Passport No.</td><td class="o_pmg_dl-value" t-out="pp['passport'] or ' - '"/>
+                        </tr>
+                        <tr>
+                            <td class="o_pmg_dl-label">Emirates ID</td><td class="o_pmg_dl-value" t-out="pp['emirates_id'] or ' - '"/>
+                            <td class="o_pmg_dl-label">Mobile</td><td class="o_pmg_dl-value" t-out="pp['mobile'] or ' - '"/>
+                        </tr>
+                        <tr>
+                            <td class="o_pmg_dl-label">Email</td><td class="o_pmg_dl-value" t-out="pp['email'] or ' - '"/>
+                            <td class="o_pmg_dl-label"><t t-if="pp['vat']">TRN</t></td><td class="o_pmg_dl-value" t-out="pp['vat'] or ''"/>
+                        </tr>
+                        <tr>
+                            <td class="o_pmg_dl-label">Address</td><td class="o_pmg_dl-value" colspan="3" t-out="pp['address'] or ' - '"/>
+                        </tr>
+                    </table>
+                </div>
+            </t>
+            <p t-if="joints" class="o_pmg_clause" style="margin-top: 8px;">
+                The Purchasers named above are together referred to in this Agreement as the
+                <strong>"Buyer"</strong>, and are jointly and severally bound by, and liable for,
+                every obligation of the Buyer under this Agreement.
+            </p>
+        </t>
+
+        <!-- ── signatures: Seller + every purchaser ─────────────────────── -->
+        <t t-if="mode == 'signatures'">
+            <t t-set="signature_slots" t-value="[{'label': 'Seller', 'name': seller_name or ' - ', 'lines': ['Date: ____________________']}]
+                + list(map(lambda ip: {
+                    'label': ('Buyer' if not joints else 'Purchaser 1 (Main Buyer)') if ip[0] == 0 else joint_label(ip[0] - 1),
+                    'name': ip[1]['name'] or ' - ', 'lines': ['Date: ____________________']},
+                   enumerate(purchasers)))"/>
+            <t t-if="not purchasers">
+                <t t-set="signature_slots" t-value="signature_slots + [{'label': 'Buyer', 'name': ' - ', 'lines': ['Date: ____________________']}]"/>
+            </t>
+            <t t-call="sgc_offplan_rental_property_management.property_report_signatures"/>
+        </t>
+
+        <!-- ── rows4: Installment Statement particulars ─────────────────── -->
+        <t t-if="mode == 'rows4'">
+            <t t-foreach="joints" t-as="jp">
+                <tr>
+                    <td class="o_pmg_dl-label" t-out="joint_label(jp_index)"/>
+                    <td class="o_pmg_dl-value" t-out="jp['name'] or ' - '"/>
+                    <td class="o_pmg_dl-label">Passport / EID</td>
+                    <td class="o_pmg_dl-value" t-out="jp['passport'] or jp['emirates_id'] or ' - '"/>
+                </tr>
+                <tr>
+                    <td class="o_pmg_dl-label">Email</td>
+                    <td class="o_pmg_dl-value" t-out="jp['email'] or ' - '"/>
+                    <td class="o_pmg_dl-label">Phone</td>
+                    <td class="o_pmg_dl-value" t-out="jp['mobile'] or ' - '"/>
+                </tr>
+            </t>
+        </t>
+
+        <!-- ── rows2: Statement of Account customer table ───────────────── -->
+        <t t-if="mode == 'rows2'">
+            <t t-foreach="joints" t-as="jp">
+                <tr><td class="o_pmg_dl-label" t-out="joint_label(jp_index)"/><td class="o_pmg_dl-value" t-out="jp['name'] or ' - '"/></tr>
+                <tr t-if="jp['email']"><td class="o_pmg_dl-label">Email</td><td class="o_pmg_dl-value" t-out="jp['email']"/></tr>
+                <tr t-if="jp['mobile']"><td class="o_pmg_dl-label">Phone</td><td class="o_pmg_dl-value" t-out="jp['mobile']"/></tr>
+            </t>
+        </t>
+    </template>
+
+    <!-- ================= SPA: Parties + signatures ================= -->
+    <template id="spa_joint_purchasers"
+              inherit_id="sgc_offplan_rental_property_management.sales_purchase_agreement_document"
+              name="SPA: Joint Purchasers">
+        <xpath expr="//div[@t-if='seller_partner or buyer_partner']" position="replace">
+            <t t-set="spa_pc" t-value="contract if contract and contract._name == 'sale.contract' else False"/>
+            <!-- Seller: the contract's seller contact, else the selling company
+                 (same rule as sale.contract.seller_company_name). -->
+            <t t-set="spa_seller" t-value="seller_partner or (spa_pc and spa_pc.company_id.partner_id) or company.partner_id"/>
+            <t t-set="spa_seller_name" t-value="(spa_pc and spa_pc.seller_company_name) or spa_seller.name or ' - '"/>
+            <div class="o_pmg_section" t-if="spa_seller or buyer_partner or spa_pc">
+                <div class="o_pmg_section-heading"><span class="o_pmg_h-en">Parties</span><span class="o_pmg_h-ar" dir="rtl">الأطراف</span></div>
+                <div class="o_pmg_section-body">
+                    <div class="o_pmg_card" t-if="spa_seller">
+                        <div class="o_pmg_card-label">Seller <span dir="rtl" style="float: right; letter-spacing: 0; white-space: nowrap;">البائع</span></div>
+                        <div class="o_pmg_card-value" t-out="spa_seller_name"/>
+                        <table class="o_pmg_dl" style="margin-top: 4px;">
+                            <colgroup><col style="width:18%;"/><col style="width:32%;"/><col style="width:18%;"/><col style="width:32%;"/></colgroup>
+                            <tr>
+                                <td class="o_pmg_dl-label">TRN</td><td class="o_pmg_dl-value" t-out="spa_seller.vat or ' - '"/>
+                                <td class="o_pmg_dl-label">Tel</td><td class="o_pmg_dl-value" t-out="(spa_pc and spa_pc.seller_telephone) or spa_seller.phone or ' - '"/>
+                            </tr>
+                            <tr>
+                                <td class="o_pmg_dl-label">Email</td><td class="o_pmg_dl-value" t-out="spa_seller.email or ' - '"/>
+                                <td class="o_pmg_dl-label">RERA / Reg.</td><td class="o_pmg_dl-value" t-out="(spa_pc and spa_pc.seller_registration_no and spa_pc.seller_registration_no != spa_pc.seller_office_address and spa_pc.seller_registration_no) or spa_seller.company_registry or ' - '"/>
+                            </tr>
+                            <tr>
+                                <td class="o_pmg_dl-label">Address</td>
+                                <td class="o_pmg_dl-value" colspan="3" t-out="(spa_pc and spa_pc.seller_office_address) or ', '.join(filter(None, [spa_seller.street, spa_seller.street2, spa_seller.city, spa_seller.country_id.name])) or ' - '"/>
+                            </tr>
+                        </table>
+                    </div>
+                    <t t-call="sgc_property_eoi_workflow.report_purchasers">
+                        <t t-set="pc" t-value="spa_pc"/>
+                        <t t-set="fallback_partner" t-value="buyer_partner"/>
+                        <t t-set="mode" t-value="'cards'"/>
+                    </t>
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//t[@t-call='sgc_offplan_rental_property_management.property_report_signatures']" position="replace">
+            <t t-call="sgc_property_eoi_workflow.report_purchasers">
+                <t t-set="pc" t-value="contract if contract and contract._name == 'sale.contract' else False"/>
+                <t t-set="fallback_partner" t-value="buyer_partner"/>
+                <t t-set="seller_name" t-value="spa_seller_name"/>
+                <t t-set="mode" t-value="'signatures'"/>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- ================= Installment Statement ================= -->
+    <template id="installment_statement_joint_purchasers"
+              inherit_id="sgc_offplan_rental_property_management.sale_contract_installment_plan_template"
+              name="Installment Statement: Joint Purchasers">
+        <xpath expr="//t[@t-set='report_subtitle']" position="attributes">
+            <attribute name="t-value">'%s · %s · Contract %s' % (' &amp; '.join(filter(None, [o.buyer_id.name, o.joint_buyer_name or o.joint_buyer_id.name])) or ' - ', o.property_id.name or ' - ', o.name or ' - ')</attribute>
+        </xpath>
+        <xpath expr="//table[hasclass('o_pmg_dl-4')]//td[hasclass('o_pmg_dl-label')][text()='Customer']" position="replace">
+            <td class="o_pmg_dl-label"><t t-if="o.joint_buyer_id or o.joint_buyer_name">Purchaser 1</t><t t-else="">Customer</t></td>
+        </xpath>
+        <xpath expr="//table[hasclass('o_pmg_dl-4')]//tr[td[text()='Phone']]" position="after">
+            <t t-call="sgc_property_eoi_workflow.report_purchasers">
+                <t t-set="pc" t-value="o"/>
+                <t t-set="mode" t-value="'rows4'"/>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- ================= Statement of Account (invoice) ================= -->
+    <template id="statement_of_account_joint_purchasers"
+              inherit_id="sgc_offplan_rental_property_management.statement_of_account_template"
+              name="Statement of Account: Joint Purchasers">
+        <xpath expr="//tr[@t-if='o.partner_id and o.partner_id.phone']" position="after">
+            <t t-call="sgc_property_eoi_workflow.report_purchasers">
+                <t t-set="pc" t-value="o.sold_id or ('sgc_sale_contract_id' in o._fields and o.sgc_sale_contract_id) or False"/>
+                <t t-set="mode" t-value="'rows2'"/>
+            </t>
+        </xpath>
+    </template>
+
+</odoo>

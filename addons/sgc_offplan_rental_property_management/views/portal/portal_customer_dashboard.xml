@@ -162,7 +162,7 @@
                                 <td t-esc="inq.property_id.name or ''"/>
                                 <td t-esc="inq.create_date"/>
                                 <td>
-                                    <span class="badge badge-info"
+                                    <span class="badge text-bg-info"
                                           t-esc="dict(inq._fields.get('stage_id') and inq._fields['stage_id']._description_selection(inq.env) or inq._fields.get('state').selection or []).get(inq.stage_id.name if inq.stage_id else '', inq.stage_id.name if inq.stage_id else 'Open') if inq.stage_id else 'Open'"/>
                                 </td>
                                 <td><a t-att-href="'/my/inquiries/%s' % inq.id"
@@ -291,7 +291,7 @@
                                 <td t-esc="p.contract_date or '-'"/>
                                 <td t-esc="p.handover_date or '-'"/>
                                 <td>
-                                    <span class="badge badge-info"
+                                    <span class="badge text-bg-info"
                                           t-esc="dict(p._fields['state'].selection).get(p.state, p.state)"/>
                                 </td>
                                 <td>
@@ -341,7 +341,7 @@
                                 <td t-esc="b.property_id.name or ''"/>
                                 <td t-esc="b.date or b.contract_date or '-'"/>
                                 <td>
-                                    <span class="badge badge-info"
+                                    <span class="badge text-bg-info"
                                           t-esc="dict(b._fields['state'].selection).get(b.state, b.state)"/>
                                 </td>
                                 <td>
