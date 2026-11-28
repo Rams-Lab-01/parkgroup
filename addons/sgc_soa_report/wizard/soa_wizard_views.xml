@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_soa_statement_wizard_form" model="ir.ui.view">
+        <field name="name">sgc.soa.statement.wizard.form</field>
+        <field name="model">sgc.soa.statement.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Statement of Account">
+                <group>
+                    <group>
+                        <field name="statement_type" widget="radio" options="{'horizontal': True}"/>
+                        <field name="partner_id" options="{'no_create': True}"/>
+                        <field name="company_id" groups="base.group_multi_company"
+                               options="{'no_create': True}"/>
+                    </group>
+                    <group>
+                        <field name="date_from"/>
+                        <field name="date_to"/>
+                        <field name="unit_visible" invisible="1"/>
+                        <field name="unit_candidates" invisible="1"/>
+                        <field name="unit_id"
+                               invisible="not unit_visible"
+                               domain="[('id', 'in', unit_candidates.ids)]"
+                               options="{'no_create': True, 'no_open': True}"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_print_pdf" type="object"
+                            string="Download PDF" class="btn-primary"/>
+                    <button name="action_export_xlsx" type="object"
+                            string="Download Excel" class="btn-secondary"/>
+                    <button special="cancel" string="Close" class="btn-link"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_soa_wizard" model="ir.actions.act_window">
+        <field name="name">Statement of Account</field>
+        <field name="res_model">sgc.soa.statement.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="group_ids" eval="[(4, ref('account.group_account_invoice'))]"/>
+    </record>
+
+    <menuitem id="menu_soa_report"
+              name="Partner Statements"
+              parent="account.menu_finance_reports"
+              action="action_soa_wizard"
+              sequence="90"
+              groups="account.group_account_invoice"/>
+</odoo>

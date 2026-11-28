@@ -265,6 +265,7 @@ class AccountPaymentEscrowGuard(models.Model):
                 for payment, project in violations:
                     message = self._escrow_violation_message(payment, project)
                     _logger.warning('sgc_escrow: %s', message)
-                    payment.reconciled_invoice_ids.message_post(body=message)
+                    for invoice in payment.reconciled_invoice_ids:
+                        invoice.message_post(body=message)
 
         return super().action_post()

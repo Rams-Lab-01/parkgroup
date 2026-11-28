@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cron_intercompany_match" model="ir.cron">
+        <field name="name">Intercompany: Run Matching</field>
+        <field name="model_id" ref="model_intercompany_match_run"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_run_matching()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="cron_intercompany_overdue" model="ir.cron">
+        <field name="name">Intercompany: Overdue Counterpart Drafts</field>
+        <field name="model_id" ref="model_intercompany_document"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_overdue_counterparts()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

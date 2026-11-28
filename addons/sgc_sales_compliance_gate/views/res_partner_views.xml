@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 SGC TECH AI
+     Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details. -->
+<odoo>
+
+    <!-- ======================================================
+         PARTNER — compliance state
+    ====================================================== -->
+    <record id="view_partner_form_compliance" model="ir.ui.view">
+        <field name="name">res.partner.form.compliance</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Compliance" name="sgc_compliance">
+                    <group>
+                        <group name="sgc_compliance_state">
+                            <field name="sgc_kyc_state"/>
+                            <field name="sgc_screening_state"/>
+                            <field name="sgc_risk_state"/>
+                            <field name="sgc_registration_state"/>
+                            <field name="sgc_is_registered_customer"/>
+                            <field name="sgc_compliance_clear"/>
+                        </group>
+                        <group name="sgc_vat_state">
+                            <field name="sgc_vat_registration"/>
+                            <field name="sgc_vat_trn"/>
+                            <field name="sgc_vat_trn_valid"/>
+                            <field name="sgc_vat_rate"/>
+                            <field name="sgc_agent_status"/>
+                            <field name="sgc_agent_type"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-danger" role="alert" invisible="sgc_compliance_clear or not sgc_compliance_blockers">
+                        <strong>Not clear for sale:</strong>
+                        <field name="sgc_compliance_blockers" nolabel="1" readonly="1"/>
+                    </div>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

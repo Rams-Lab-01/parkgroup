@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Client action for the theme's home menu (app grid).
+
+        community_enterprise_theme_lite_pr registers a client action under
+        tag "menu" (HomeMenuAction in home_menu_service.js). Persisting it in
+        the database lets it be used as res.users.action_id ("Home Action").
+    -->
+    <record id="action_home_menu" model="ir.actions.client">
+        <field name="name">Main Menu</field>
+        <field name="tag">menu</field>
+        <field name="target">current</field>
+    </record>
+</odoo>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 SGC TECH AI
+     Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details. -->
+<odoo>
+
+    <!-- ======================================================
+         THE OVERRIDE DIALOG
+    ====================================================== -->
+    <record id="view_compliance_override_form" model="ir.ui.view">
+        <field name="name">sgc.compliance.override.wizard.form</field>
+        <field name="model">sgc.compliance.override.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Compliance Override">
+                <div class="alert alert-warning" role="alert">
+                    <strong>This action is not permitted yet.</strong>
+                    You are about to override the compliance rules. The decision, the
+                    conditions that were not met, and your reason are recorded.
+                </div>
+                <group>
+                    <field name="label"/>
+                    <field name="action" invisible="1"/>
+                    <field name="model" invisible="1"/>
+                    <field name="res_id" invisible="1"/>
+                </group>
+                <group string="Conditions that are not met">
+                    <field name="blockers" nolabel="1" readonly="1"/>
+                </group>
+                <group string="Override">
+                    <field name="reason" placeholder="Why is this being released before the conditions are met?"/>
+                    <field name="acknowledge"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Override and continue"
+                            class="btn-warning"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+</odoo>

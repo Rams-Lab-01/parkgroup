@@ -3,7 +3,7 @@
 # Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
 {
     "name": "SGC - Property Lead Journey",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.4",
     "summary": "Single, governed CRM lead spine for property sales (lead -> EOI -> booking -> SPA)",
     "description": """
 SGC Property Lead Journey

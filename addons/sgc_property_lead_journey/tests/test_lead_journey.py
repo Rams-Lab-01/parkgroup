@@ -64,3 +64,19 @@ class TestLeadJourney(TransactionCase):
         })
         self.assertTrue(inquiry.lead_id)
         self.assertEqual(inquiry.lead_id.property_id, self.unit)
+
+    def test_deal_tracker_shows_contract_invoices_commission(self):
+        if not self.unit:
+            self.skipTest("No available property.details to test against.")
+        lead = self.Lead.create({"name": "Tracker Lead", "type": "opportunity",
+                                 "property_id": self.unit.id, "partner_id": self.partner.id})
+        self.assertIn("No sale contract yet", lead.deal_tracker_html)
+        contract = self._make_contract(lead, "booked")
+        broker = self.env["res.partner"].create({"name": "Tracker Broker"})
+        self.env["property.commission.line"].create({
+            "contract_id": contract.id, "partner_id": broker.id, "category": "external",
+            "role": "broker", "computation_type": "fixed_amount", "commission_fixed_amount": 2000.0})
+        lead.invalidate_recordset(["deal_tracker_html"])
+        html = lead.deal_tracker_html
+        for text in (contract.name, "Booked", "Customer invoices", "Tracker Broker", "no bill"):
+            self.assertIn(text, html)

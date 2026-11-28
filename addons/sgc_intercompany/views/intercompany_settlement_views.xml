@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_intercompany_settlement_wizard_form" model="ir.ui.view">
+        <field name="name">intercompany.settlement.wizard.form</field>
+        <field name="model">intercompany.settlement.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <group>
+                        <field name="document_id"/>
+                        <field name="side"/>
+                    </group>
+                    <group>
+                        <field name="amount"/>
+                        <field name="date"/>
+                    </group>
+                </group>
+                <group string="Note">
+                    <field name="note"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object"
+                            string="Confirm Settlement" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_intercompany_settlement_wizard" model="ir.actions.act_window">
+        <field name="name">Record Settlement</field>
+        <field name="res_model">intercompany.settlement.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <record id="view_intercompany_document_form_settlement" model="ir.ui.view">
+        <field name="name">intercompany.document.form.settlement</field>
+        <field name="model">intercompany.document</field>
+        <field name="inherit_id" ref="sgc_intercompany.view_intercompany_document_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="%(action_intercompany_settlement_wizard)d" type="action"
+                        string="Record Settlement"
+                        context="{'default_document_id': id, 'default_side': 'counterpart'}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

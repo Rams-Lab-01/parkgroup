@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 SGC TECH AI
+     Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details. -->
+<odoo>
+
+    <!-- ======================================================
+         COMPLIANCE CASE — the audit trail
+    ====================================================== -->
+    <record id="view_compliance_case_list" model="ir.ui.view">
+        <field name="name">sgc.compliance.case.list</field>
+        <field name="model">sgc.compliance.case</field>
+        <field name="arch" type="xml">
+            <list string="Compliance Decisions" create="false" edit="false"
+                  decoration-danger="outcome == 'blocked'"
+                  decoration-warning="outcome == 'shadow_blocked'"
+                  decoration-success="outcome == 'overridden'">
+                <field name="name"/>
+                <field name="date"/>
+                <field name="action"/>
+                <field name="model"/>
+                <field name="record_ref"/>
+                <field name="outcome" widget="badge"/>
+                <field name="user_id"/>
+                <field name="role"/>
+                <field name="reason" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_compliance_case_form" model="ir.ui.view">
+        <field name="name">sgc.compliance.case.form</field>
+        <field name="model">sgc.compliance.case</field>
+        <field name="arch" type="xml">
+            <form string="Compliance Decision" create="false" edit="false">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="date"/>
+                            <field name="action"/>
+                            <field name="outcome"/>
+                            <field name="user_id"/>
+                            <field name="role"/>
+                        </group>
+                        <group>
+                            <field name="model"/>
+                            <field name="record_ref"/>
+                            <field name="company_id"/>
+                        </group>
+                    </group>
+                    <group string="Unmet Conditions">
+                        <field name="blockers" nolabel="1" readonly="1"/>
+                    </group>
+                    <group string="Override Reason" invisible="not reason">
+                        <field name="reason" nolabel="1" readonly="1"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_compliance_case_search" model="ir.ui.view">
+        <field name="name">sgc.compliance.case.search</field>
+        <field name="model">sgc.compliance.case</field>
+        <field name="arch" type="xml">
+            <search string="Compliance Decisions">
+                <field name="record_ref"/>
+                <field name="action"/>
+                <field name="user_id"/>
+                <filter name="overridden" string="Overridden" domain="[('outcome','=','overridden')]"/>
+                <filter name="shadow" string="Shadow blocked" domain="[('outcome','=','shadow_blocked')]"/>
+                <filter name="blocked" string="Blocked" domain="[('outcome','=','blocked')]"/>
+                <group name="group_by">
+                    <filter name="group_outcome" string="Outcome" context="{'group_by': 'outcome'}"/>
+                    <filter name="group_user" string="Decided by" context="{'group_by': 'user_id'}"/>
+                    <filter name="group_date" string="Date" context="{'group_by': 'date'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_compliance_case" model="ir.actions.act_window">
+        <field name="name">Compliance Decisions</field>
+        <field name="res_model">sgc.compliance.case</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_compliance_case_search"/>
+    </record>
+
+    <menuitem id="menu_compliance_root" name="Compliance" sequence="95"/>
+    <menuitem id="menu_compliance_decisions" name="Compliance Decisions"
+              parent="menu_compliance_root" action="action_compliance_case" sequence="10"/>
+    <menuitem id="menu_commission_lines" name="Commission Lines"
+              parent="menu_compliance_root" action="action_commission_line" sequence="20"/>
+
+</odoo>

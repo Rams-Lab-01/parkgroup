@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_intercompany_document_form_agency" model="ir.ui.view">
+        <field name="name">intercompany.document.form.agency</field>
+        <field name="model">intercompany.document</field>
+        <field name="inherit_id" ref="sgc_intercompany.view_intercompany_document_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='origin_reference']" position="after">
+                <field name="payment_id"/>
+                <field name="invoice_id"/>
+                <field name="agency_receipt"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

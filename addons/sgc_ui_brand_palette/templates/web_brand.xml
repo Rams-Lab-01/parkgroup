@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Replace Odoo's "Powered by" badge with the product credit this
+    platform is white-labelled under: "Powered by SGC TECH AI".
+
+    Inherits `web.brand_promotion_message` (verified present in the
+    live Odoo 19 image - odoo/addons/web/views/webclient_templates.xml),
+    the single template every frontend promotion badge funnels through
+    (website footers, portal footers).  The Odoo logo link and the
+    per-context "Create a free website" upsell are both dropped; what
+    remains is one small, linkable product credit line.
+-->
+<odoo>
+
+    <template id="web_brand_promotion_message_sgc" inherit_id="web.brand_promotion_message" name="Brand Promotion Message: Powered by SGC TECH AI">
+        <xpath expr="//t[@t-set='odoo_logo']" position="replace"/>
+        <xpath expr="//t[@t-set='final_message']" position="replace"/>
+        <xpath expr="//t[@t-out]" position="replace">
+            <div class="small">Powered by <a target="_blank" rel="noopener" href="https://sgctech.ai">SGC TECH AI</a></div>
+        </xpath>
+    </template>
+
+</odoo>

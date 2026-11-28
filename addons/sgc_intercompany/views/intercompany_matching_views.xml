@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_intercompany_matching_rule_list" model="ir.ui.view">
+        <field name="name">intercompany.matching.rule.list</field>
+        <field name="model">intercompany.matching.rule</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="priority" widget="handle"/>
+                <field name="name"/>
+                <field name="group_id"/>
+                <field name="origin_company_id"/>
+                <field name="counterpart_company_id"/>
+                <field name="transaction_type_id"/>
+                <field name="match_by"/>
+                <field name="amount_tolerance"/>
+                <field name="date_tolerance_days"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_intercompany_matching_rule_form" model="ir.ui.view">
+        <field name="name">intercompany.matching.rule.form</field>
+        <field name="model">intercompany.matching.rule</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="group_id"/>
+                            <field name="priority"/>
+                            <field name="sequence"/>
+                        </group>
+                        <group>
+                            <field name="origin_company_id"/>
+                            <field name="counterpart_company_id"/>
+                            <field name="transaction_type_id"/>
+                            <field name="match_by"/>
+                        </group>
+                    </group>
+                    <group string="Tolerances">
+                        <group>
+                            <field name="amount_tolerance"/>
+                            <field name="date_tolerance_days"/>
+                        </group>
+                        <group>
+                            <field name="allow_multiple_candidates"/>
+                            <field name="allow_partial"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_intercompany_match_run_list" model="ir.ui.view">
+        <field name="name">intercompany.match.run.list</field>
+        <field name="model">intercompany.match.run</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="group_id"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="matched_count"/>
+                <field name="proposed_count"/>
+                <field name="exception_count"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_intercompany_match_run_form" model="ir.ui.view">
+        <field name="name">intercompany.match.run.form</field>
+        <field name="model">intercompany.match.run</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_run" type="object" string="Run"
+                            class="btn-primary" invisible="state == 'running'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="group_id"/>
+                        </group>
+                        <group>
+                            <field name="date_from"/>
+                            <field name="date_to"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="matched_count"/>
+                        <field name="proposed_count"/>
+                        <field name="exception_count"/>
+                    </group>
+                    <notebook>
+                        <page string="Results">
+                            <field name="line_ids">
+                                <list>
+                                    <field name="document_id"/>
+                                    <field name="counterpart_document_id"/>
+                                    <field name="match_id"/>
+                                    <field name="status"/>
+                                    <field name="reason"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_intercompany_match_wizard_form" model="ir.ui.view">
+        <field name="name">intercompany.match.wizard.form</field>
+        <field name="model">intercompany.match.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <group>
+                        <field name="origin_document_id"/>
+                        <field name="counterpart_document_id"/>
+                    </group>
+                    <group>
+                        <field name="matched_amount"/>
+                        <field name="difference_amount"/>
+                        <field name="note"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object"
+                            string="Confirm Match" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_intercompany_exception_kanban" model="ir.ui.view">
+        <field name="name">intercompany.exception.kanban</field>
+        <field name="model">intercompany.exception</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state">
+                <field name="name"/>
+                <field name="type"/>
+                <field name="severity"/>
+                <field name="state"/>
+                <field name="assigned_to"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <div class="oe_kanban_global_click">
+                            <strong><field name="name"/></strong>
+                            <div><field name="type"/> · <field name="severity"/></div>
+                            <div><field name="assigned_to"/></div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_intercompany_exception_pivot" model="ir.ui.view">
+        <field name="name">intercompany.exception.pivot</field>
+        <field name="model">intercompany.exception</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="type" type="row"/>
+                <field name="severity" type="col"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_intercompany_exception_graph" model="ir.ui.view">
+        <field name="name">intercompany.exception.graph</field>
+        <field name="model">intercompany.exception</field>
+        <field name="arch" type="xml">
+            <graph>
+                <field name="type"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_intercompany_document_pivot" model="ir.ui.view">
+        <field name="name">intercompany.document.pivot</field>
+        <field name="model">intercompany.document</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="company_id" type="row"/>
+                <field name="agreement_state" type="col"/>
+                <field name="amount_total" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_intercompany_document_graph" model="ir.ui.view">
+        <field name="name">intercompany.document.graph</field>
+        <field name="model">intercompany.document</field>
+        <field name="arch" type="xml">
+            <graph>
+                <field name="company_id"/>
+                <field name="amount_total" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_intercompany_match_run" model="ir.actions.act_window">
+        <field name="name">Matching Runs</field>
+        <field name="res_model">intercompany.match.run</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="action_intercompany_matching_rule" model="ir.actions.act_window">
+        <field name="name">Matching Rules</field>
+        <field name="res_model">intercompany.matching.rule</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+<record id="action_intercompany_match_wizard" model="ir.actions.act_window">
+        <field name="name">Manual Match</field>
+        <field name="res_model">intercompany.match.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <record id="action_intercompany_document_dashboard" model="ir.actions.act_window">
+        <field name="name">Intercompany Dashboard</field>
+        <field name="res_model">intercompany.document</field>
+        <field name="view_mode">pivot,graph</field>
+    </record>
+
+    <record id="action_intercompany_exception_dashboard" model="ir.actions.act_window">
+        <field name="name">Exception Dashboard</field>
+        <field name="res_model">intercompany.exception</field>
+        <field name="view_mode">pivot,graph,kanban</field>
+    </record>
+
+    <record id="view_intercompany_document_form_match" model="ir.ui.view">
+        <field name="name">intercompany.document.form.match</field>
+        <field name="model">intercompany.document</field>
+        <field name="inherit_id" ref="sgc_intercompany.view_intercompany_document_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="%(action_intercompany_match_wizard)d" type="action"
+                        string="Manual Match"
+                        context="{'default_origin_document_id': id}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_intercompany_shadow_log_list" model="ir.ui.view">
+        <field name="name">intercompany.shadow.log.list</field>
+        <field name="model">intercompany.shadow.log</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="create_date"/>
+                <field name="payment_id"/>
+                <field name="invoice_id"/>
+                <field name="company_a_id"/>
+                <field name="company_b_id"/>
+                <field name="amount"/>
+                <field name="status"/>
+                <field name="reason"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_intercompany_shadow_log" model="ir.actions.act_window">
+        <field name="name">Shadow Log</field>
+        <field name="res_model">intercompany.shadow.log</field>
+        <field name="view_mode">list</field>
+    </record>
+</odoo>

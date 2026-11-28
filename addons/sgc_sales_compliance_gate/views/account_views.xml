@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 SGC TECH AI
+     Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details. -->
+<odoo>
+
+    <!-- ======================================================
+         ACCOUNT MOVE — the contract details
+    ====================================================== -->
+    <record id="view_move_form_sgc_contract" model="ir.ui.view">
+        <field name="name">account.move.form.sgc.contract</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Property Contract" name="sgc_property_contract">
+                    <group>
+                        <group name="sgc_contract_link">
+                            <field name="sgc_sale_contract_id"/>
+                            <field name="sgc_contract_reference" readonly="1"/>
+                            <field name="sgc_joint_buyer_id" readonly="1"/>
+                            <field name="sgc_sale_price" readonly="1"/>
+                            <field name="sgc_currency_id" invisible="1"/>
+                            <button name="action_load_from_contract" type="object"
+                                    string="Load from the property contract" class="btn-secondary"/>
+                        </group>
+                        <group name="sgc_buyer_identity">
+                            <field name="sgc_buyer_name"/>
+                            <field name="sgc_buyer_nationality_id"/>
+                            <field name="sgc_buyer_passport_no"/>
+                            <field name="sgc_buyer_emirates_id"/>
+                            <field name="sgc_buyer_address"/>
+                            <field name="sgc_buyer_mobile"/>
+                            <field name="sgc_buyer_email"/>
+                        </group>
+                        <group name="sgc_joint_buyer_identity">
+                            <field name="sgc_joint_buyer_name"/>
+                            <field name="sgc_joint_buyer_nationality_id"/>
+                            <field name="sgc_joint_buyer_passport_no"/>
+                            <field name="sgc_joint_buyer_address"/>
+                            <field name="sgc_joint_buyer_mobile"/>
+                            <field name="sgc_joint_buyer_email"/>
+                        </group>
+                        <group name="sgc_property_identity">
+                            <field name="sgc_seller_company_name"/>
+                            <field name="sgc_plot_number"/>
+                            <field name="sgc_unit_type_code"/>
+                            <field name="sgc_unit_size_sqft"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ======================================================
+         ACCOUNT PAYMENT — the contract details
+    ====================================================== -->
+    <record id="view_account_payment_form_sgc_contract" model="ir.ui.view">
+        <field name="name">account.payment.form.sgc.contract</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Property Contract" name="sgc_property_contract">
+                    <group>
+                        <group name="sgc_contract_link">
+                            <field name="sgc_sale_contract_id"/>
+                            <field name="sgc_contract_reference" readonly="1"/>
+                            <field name="sgc_joint_buyer_id" readonly="1"/>
+                            <field name="sgc_sale_price" readonly="1"/>
+                            <field name="sgc_currency_id" invisible="1"/>
+                            <button name="action_load_from_contract" type="object"
+                                    string="Load from the property contract" class="btn-secondary"/>
+                        </group>
+                        <group name="sgc_buyer_identity">
+                            <field name="sgc_buyer_name"/>
+                            <field name="sgc_buyer_nationality_id"/>
+                            <field name="sgc_buyer_passport_no"/>
+                            <field name="sgc_buyer_emirates_id"/>
+                            <field name="sgc_buyer_address"/>
+                            <field name="sgc_buyer_mobile"/>
+                            <field name="sgc_buyer_email"/>
+                        </group>
+                        <group name="sgc_joint_buyer_identity">
+                            <field name="sgc_joint_buyer_name"/>
+                            <field name="sgc_joint_buyer_nationality_id"/>
+                            <field name="sgc_joint_buyer_passport_no"/>
+                            <field name="sgc_joint_buyer_address"/>
+                            <field name="sgc_joint_buyer_mobile"/>
+                            <field name="sgc_joint_buyer_email"/>
+                        </group>
+                        <group name="sgc_property_identity">
+                            <field name="sgc_seller_company_name"/>
+                            <field name="sgc_plot_number"/>
+                            <field name="sgc_unit_type_code"/>
+                            <field name="sgc_unit_size_sqft"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

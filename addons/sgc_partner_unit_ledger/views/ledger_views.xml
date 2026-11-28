@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Units of a customer: balance per unit -->
+    <record id="partner_unit_summary_list" model="ir.ui.view">
+        <field name="name">partner.unit.summary.list</field>
+        <field name="model">partner.unit.summary</field>
+        <field name="arch" type="xml">
+            <list string="Units" create="0" edit="0" delete="0" action="action_open_contract" type="object" default_order="unit_label">
+                <field name="currency_id" column_invisible="1"/>
+                <field name="property_id" column_invisible="1"/>
+                <field name="partner_id" optional="hide"/>
+                <field name="unit_label"/>
+                <field name="company_id" optional="show"/>
+                <field name="role" optional="show"/>
+                <field name="billed_to_id" optional="show"/>
+                <field name="sale_price" optional="hide"/>
+                <field name="invoiced" sum="Invoiced"/>
+                <field name="applied" sum="Received"/>
+                <field name="open_now" sum="Due now" decoration-danger="open_now &gt; 0"/>
+                <field name="not_yet_due" sum="Not yet due" optional="show"/>
+                <field name="unallocated" sum="Unallocated" decoration-info="unallocated &gt; 0"/>
+                <field name="net" sum="Net" decoration-bf="1"/>
+                <field name="contract_paid" optional="hide"/>
+                <field name="contract_balance" optional="hide"/>
+                <button name="action_open_contract" type="object" icon="fa-external-link" string="Open contract / unit"
+                        invisible="not property_id"/>
+                <button name="action_open_items" type="object" icon="fa-list" string="Invoices and receipts of this unit"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="partner_unit_summary_search" model="ir.ui.view">
+        <field name="name">partner.unit.summary.search</field>
+        <field name="model">partner.unit.summary</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="unit_label"/>
+                <field name="partner_id"/>
+                <filter name="due" string="Something due now" domain="[('open_now', '&gt;', 0)]"/>
+                <filter name="unallocated" string="Has unallocated receipts" domain="[('unallocated', '&gt;', 0)]"/>
+                <filter name="billed_other" string="Billed to someone else" domain="[('role', '=', 'payer')]"/>
+                <group>
+                    <filter name="group_partner" string="Customer" context="{'group_by': 'partner_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_partner_unit_summary" model="ir.actions.act_window">
+        <field name="name">Units</field>
+        <field name="res_model">partner.unit.summary</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="partner_unit_summary_list"/>
+        <field name="search_view_id" ref="partner_unit_summary_search"/>
+    </record>
+
+    <!-- Invoices and receipts of a customer, by unit -->
+    <record id="partner_unit_item_list" model="ir.ui.view">
+        <field name="name">partner.unit.item.list</field>
+        <field name="model">partner.unit.item</field>
+        <field name="arch" type="xml">
+            <list string="Invoices and receipts" create="0" edit="0" delete="0" action="action_open_document" type="object"
+                  default_order="unit_label, date, id" decoration-info="kind == 'receipt'">
+                <field name="company_currency_id" column_invisible="1"/>
+                <field name="partner_id" optional="hide"/>
+                <field name="unit_label"/>
+                <field name="date"/>
+                <field name="date_maturity" optional="show"/>
+                <field name="name"/>
+                <field name="kind"/>
+                <field name="company_id" optional="hide"/>
+                <field name="debit" sum="Invoiced" optional="show"/>
+                <field name="credit" sum="Received" optional="show"/>
+                <field name="amount_residual" sum="Open"/>
+                <field name="matching_number" optional="show"/>
+                <button name="action_open_document" type="object" icon="fa-external-link" string="Open document"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="partner_unit_item_search" model="ir.ui.view">
+        <field name="name">partner.unit.item.search</field>
+        <field name="model">partner.unit.item</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="unit_label"/>
+                <field name="partner_id"/>
+                <filter name="open" string="Open" domain="[('reconciled', '=', False)]"/>
+                <separator/>
+                <filter name="invoices" string="Invoices" domain="[('kind', 'in', ('invoice', 'credit_note'))]"/>
+                <filter name="receipts" string="Receipts" domain="[('kind', '=', 'receipt')]"/>
+                <filter name="no_unit" string="Not a purchased unit" domain="[('property_id', '=', False)]"/>
+                <group>
+                    <filter name="group_unit" string="Unit" context="{'group_by': 'property_id'}"/>
+                    <filter name="group_kind" string="Type" context="{'group_by': 'kind'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_partner_unit_item" model="ir.actions.act_window">
+        <field name="name">Invoices and receipts</field>
+        <field name="res_model">partner.unit.item</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="partner_unit_item_list"/>
+        <field name="search_view_id" ref="partner_unit_item_search"/>
+        <field name="context">{'search_default_open': 1}</field>
+    </record>
+
+    <!-- The contact form: smart buttons and the Properties &amp; Payments tab -->
+    <record id="view_partner_form_unit_ledger" model="ir.ui.view">
+        <field name="name">res.partner.form.unit.ledger</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button class="oe_stat_button" type="object" name="action_view_ledger_units" icon="fa-building-o"
+                        groups="account.group_account_invoice" invisible="not ledger_unit_count">
+                    <field name="ledger_unit_count" widget="statinfo" string="Units"/>
+                </button>
+                <button class="oe_stat_button" type="object" name="action_view_ledger_items" icon="fa-balance-scale"
+                        groups="account.group_account_invoice" invisible="not ledger_unit_count">
+                    <div class="o_stat_info">
+                        <span class="o_stat_value"><field name="ledger_net" widget="monetary"/></span>
+                        <span class="o_stat_text">Net balance</span>
+                    </div>
+                </button>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Properties &amp; Payments" name="unit_ledger"
+                      groups="account.group_account_invoice" invisible="not ledger_unit_count">
+                    <field name="ledger_currency_id" invisible="1"/>
+                    <separator string="Units"/>
+                    <field name="unit_summary_ids" nolabel="1" readonly="1">
+                        <list create="0" edit="0" delete="0" action="action_open_contract" type="object" default_order="unit_label">
+                            <field name="currency_id" column_invisible="1"/>
+                            <field name="property_id" column_invisible="1"/>
+                            <field name="unit_label"/>
+                            <field name="company_id" optional="show"/>
+                            <field name="role" optional="show"/>
+                            <field name="billed_to_id" optional="show"/>
+                            <field name="invoiced" sum="Invoiced"/>
+                            <field name="applied" sum="Received"/>
+                            <field name="open_now" sum="Due now" decoration-danger="open_now &gt; 0"/>
+                            <field name="not_yet_due" sum="Not yet due"/>
+                            <field name="unallocated" sum="Unallocated" decoration-info="unallocated &gt; 0"/>
+                            <field name="net" sum="Net" decoration-bf="1"/>
+                            <field name="contract_balance" optional="hide"/>
+                            <button name="action_open_contract" type="object" icon="fa-external-link" string="Open contract / unit"
+                                    invisible="not property_id"/>
+                            <button name="action_open_items" type="object" icon="fa-list" string="Invoices and receipts of this unit"/>
+                        </list>
+                    </field>
+                    <separator string="Open invoices and unallocated receipts"/>
+                    <field name="unit_item_ids" nolabel="1" readonly="1">
+                        <list create="0" edit="0" delete="0" action="action_open_document" type="object" default_order="unit_label, date, id"
+                              decoration-info="kind == 'receipt'">
+                            <field name="company_currency_id" column_invisible="1"/>
+                            <field name="unit_label"/>
+                            <field name="date"/>
+                            <field name="date_maturity" optional="show"/>
+                            <field name="name"/>
+                            <field name="kind"/>
+                            <field name="amount_residual" sum="Open"/>
+                            <button name="action_open_document" type="object" icon="fa-external-link" string="Open document"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

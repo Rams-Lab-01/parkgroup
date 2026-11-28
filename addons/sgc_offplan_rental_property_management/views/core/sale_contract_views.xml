@@ -127,6 +127,10 @@
                             <field name="total_paid"
                                    widget="monetary"
                                    options="{'currency_field': 'currency_id'}"/>
+                            <field name="total_paid_fees"
+                                   widget="monetary"
+                                   options="{'currency_field': 'currency_id'}"
+                                   invisible="not total_paid_fees"/>
                             <field name="payment_schedule_id"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>

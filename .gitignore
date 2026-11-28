@@ -11,9 +11,10 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 .env
-.env.example
 .venv/
 venv/
+
+# NOTE: .env.example IS source (a committed template) - never ignore it.
 
 # Excel workbooks (not source)
 *.xlsx
@@ -76,16 +77,20 @@ __pycache__/
 *.pyc
 *.pyo
 
-# Odoo module non-source
-i18n/
-static/lib/
-static/description/
-video and ss/
-docs/
-ops/
-services/
-migrations/
-tools/demo/
+# Odoo module generated / non-source
+# NOTE: these were previously unanchored, so they hid real addon source
+# (migrations/, services/, ops/ and docs/ under addons/<module>/).
+# Only genuinely generated or vendored paths are ignored, and each rule is scoped.
+i18n/*.pot
+/addons/*/static/description/index.html
+/addons/*/static/lib/
+/addons/sgc_offplan_rental_property_management/video and ss/
+/tools/demo/
+/ops/
+
+# Agent / OMC internal state
+.omc/
+/addons/.omc/
 
 # Recon work pickles
 recon_work/audit4/*.pkl
@@ -109,18 +114,18 @@ PGV*.xlsx
 PRY*.xlsx
 
 # ===== Dev scratch: one-off inspection / deploy / verify scripts =====
+# Root-level scratch scripts were re-categorised into scripts/ (2026-10-21):
+#   scripts/odoo/      Odoo ORM / data inspection + verification
+#   scripts/ops/       server, deploy, SSH, hardening (shell)
+#   scripts/db/        raw SQL
+#   scripts/assets/    frontend / asset / CSS work
+#   scripts/migration/ backfill, staging and mapping scripts
 /.vscode/
 /recon_work/
-/check_*.py
-/check_*.sql
-/check_*.sh
-/find_*.py
-/list_*.py
+/scripts/
 /parse_mounts.py
 /scan_*.sh
 /server_*.sh
-/verify_*.sh
-/verify_*.py
 /deploy*.sh
 /copy_template.sh
 /read_template*.sh
@@ -131,6 +136,21 @@ PRY*.xlsx
 /test_method.sh
 /tmp_check_view_arch.sql
 /*.html
+
+# ===== Reorganised workspace folders (2026-10-21) =====
+# NOTE: gitignore has no inline comments - keep each pattern on its own line.
+/docs/
+/data/
+/reports/
+/assets/
+/archive/
+/backups/
+/projects/
+/.playwright-mcp/
+*.jpg
+*.jpeg
+*.dump
+*.sha256
 
 # ===== Archives / dumps (not source) =====
 *.tgz

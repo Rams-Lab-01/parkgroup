@@ -1,0 +1,448 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="soa_report_pdf">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="data" t-value="o._prepare_data()"/>
+                <t t-call="sgc_report_standard.layout">
+                    <style t-out="res_company._sgc_font_css()"/>
+                    <style>
+                        .o_soa { font-family: 'PRSans', 'Noto Sans', 'DejaVu Sans', sans-serif;
+                                 color: #1B2B3F; font-size: 12px; line-height: 17px; }
+                        .o_soa * { box-sizing: border-box; }
+                        .o_soa_masthead { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+                        .o_soa_masthead td { border: 0; padding: 0; vertical-align: bottom; }
+                        .o_soa_eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 2px;
+                                         text-transform: uppercase; color: #B4945C; }
+                        .o_soa_title { font-size: 30px; line-height: 38px; font-weight: 700;
+                                       letter-spacing: 5px; text-transform: uppercase;
+                                       color: #0D2A48; margin: 2px 0 0 0;
+                                       padding-bottom: 8px; border-bottom: 2px solid #B4945C; }
+                        .o_soa_sub { font-size: 13px; color: #7E8895; margin-top: 7px; }
+                        .o_soa_refbox { text-align: right; font-size: 11px; color: #1B2B3F; }
+                        .o_soa_refbox .lbl { font-size: 9px; font-weight: 700; letter-spacing: 1.4px;
+                                             text-transform: uppercase; color: #7E8895; }
+                        .o_soa_refbox .val { font-weight: 700; color: #0D2A48; margin-bottom: 5px; }
+                        .o_soa_party { width: 100%; border-collapse: separate; border-spacing: 8px 0;
+                                       margin: 14px -8px 2px -8px; }
+                        .o_soa_party td { width: 50%; vertical-align: top; border: 0;
+                                          background: #F1F5F8; padding: 10px 12px; font-size: 11.5px;
+                                          line-height: 16px; }
+                        .o_soa_party .lbl { font-size: 9px; font-weight: 700; letter-spacing: 1.4px;
+                                            text-transform: uppercase; color: #7E8895;
+                                            padding-bottom: 4px; }
+                        .o_soa_party .name { font-weight: 700; color: #0D2A48; font-size: 12.5px; }
+                        .o_soa_tiles { width: 100%; border-collapse: separate; border-spacing: 8px 0;
+                                       margin: 12px -8px 4px -8px; }
+                        .o_soa_tiles td { width: 25%; border: 0; padding: 9px 12px; vertical-align: top;
+                                          background: #ffffff; border-top: 2px solid #0D2A48; }
+                        .o_soa_tiles .lbl { font-size: 9px; font-weight: 700; letter-spacing: 1.4px;
+                                            text-transform: uppercase; color: #7E8895; }
+                        .o_soa_tiles .val { font-size: 15px; font-weight: 700; color: #0D2A48;
+                                            margin-top: 3px; }
+                        .o_soa_tiles td.o_soa_primary { background: #0D2A48; border-top: 2px solid #B4945C; }
+                        .o_soa_tiles td.o_soa_primary .lbl { color: #C9D3DE; }
+                        .o_soa_tiles td.o_soa_primary .val { color: #ffffff; }
+                        .o_soa h3 { font-size: 14px; font-weight: 700; letter-spacing: 2.5px;
+                                    text-transform: uppercase; color: #0D2A48;
+                                    margin: 20px 0 7px 0; }
+                        .o_soa h3 .o_soa_h3note { font-size: 10px; font-weight: 400; letter-spacing: 0;
+                                                  text-transform: none; color: #7E8895; }
+                        .o_soa table.ledger { width: 100%; border-collapse: collapse; font-size: 11px; }
+                        .o_soa table.ledger th { background: #0D2A48; color: #ffffff; font-size: 9px;
+                                                 font-weight: 700; letter-spacing: 1px;
+                                                 text-transform: uppercase; padding: 6px 6px;
+                                                 border: 0; white-space: nowrap;
+                                                 vertical-align: middle; text-align: left; }
+                        .o_soa table.ledger td { border: 0; border-bottom: 1px solid #E2E6EB;
+                                                 padding: 5px 6px; vertical-align: top; }
+                        .o_soa table.ledger tbody tr:nth-child(even) td { background: #F1F5F8; }
+                        .o_soa table.ledger td.num, .o_soa table.ledger th.num { text-align: right;
+                                                                                 white-space: nowrap; }
+                        .o_soa table.ledger thead { display: table-header-group; }
+                        .o_soa table.ledger tr { page-break-inside: avoid; }
+                        .o_soa table.ledger tr.o_soa_open td { background: #E9EEF4; font-weight: 700;
+                                                              color: #0D2A48; border-bottom: 0; }
+                        .o_soa table.ledger tr.o_soa_close td { background: #0D2A48; color: #ffffff;
+                                                                font-weight: 700; border: 0; }
+                        .o_soa table.ledger tr.o_soa_close td.num { color: #ffffff; }
+                        .o_soa table.ledger tr.o_soa_neg td.o_soa_amt { color: #8A5A2B; }
+                        .o_soa .docref { font-weight: 700; color: #0D2A48; }
+                        .o_soa .muted { color: #7E8895; }
+                        .o_soa .num { white-space: nowrap; }
+                        .o_soa table.ageing { width: 100%; border-collapse: collapse; font-size: 11px; }
+                        .o_soa table.ageing th { background: #E9EEF4; color: #0D2A48; font-size: 9px;
+                                                 font-weight: 700; letter-spacing: 1px;
+                                                 text-transform: uppercase; padding: 6px;
+                                                 border: 0; border-bottom: 1px solid #E2E6EB;
+                                                 text-align: right; }
+                        .o_soa table.ageing th.first { text-align: left; }
+                        .o_soa table.ageing td { border: 0; border-bottom: 1px solid #E2E6EB;
+                                                 padding: 5px 6px; text-align: right;
+                                                 white-space: nowrap; }
+                        .o_soa table.ageing td.first { text-align: left; }
+                        .o_soa table.ageing tr.o_soa_total td { border-top: 2px solid #B4945C;
+                                                                border-bottom: 0; font-weight: 700;
+                                                                color: #0D2A48; }
+                        .o_soa .o_soa_note { background: #F1F5F8; border-left: 3px solid #B4945C;
+                                             padding: 9px 12px; font-size: 10.5px; line-height: 15px;
+                                             color: #1B2B3F; margin-top: 10px; }
+                        .o_soa .o_soa_box { border: 1px solid #E2E6EB; border-top: 2px solid #0D2A48;
+                                            padding: 12px 14px; font-size: 11px; color: #7E8895;
+                                            background: #ffffff; margin-top: 8px; }
+                        .o_soa .o_soa_section { page-break-inside: avoid; }
+                        .o_soa .o_soa_break { page-break-before: always; }
+                        .o_soa .small { font-size: 10px; }
+                    </style>
+
+                    <div class="o_soa">
+                        <!-- masthead -->
+                        <table class="o_soa_masthead">
+                            <tr>
+                                <td>
+                                    <div class="o_soa_eyebrow">Park Group &#183; Statement</div>
+                                    <h2 class="o_soa_title">Statement of Account</h2>
+                                    <div class="o_soa_sub">
+                                        <t t-out="data['type_label']"/> statement &#183;
+                                        <t t-out="data['company'].name"/> &#183;
+                                        <t t-out="o._fmt_date(data['date_from'])"/> &#8211;
+                                        <t t-out="o._fmt_date(data['date_to'])"/>
+                                    </div>
+                                </td>
+                                <td class="o_soa_refbox" style="width: 215px;">
+                                    <div class="lbl">Statement no.</div>
+                                    <div class="val" t-out="data['reference']"/>
+                                    <div class="lbl">Issued</div>
+                                    <div class="val" t-out="o._fmt_date(data['generated_on'])"/>
+                                    <div class="lbl">Currency</div>
+                                    <div class="val" t-out="data['currency'].name"/>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <!-- parties -->
+                        <table class="o_soa_party">
+                            <tr>
+                                <td>
+                                    <div class="lbl">Statement to</div>
+                                    <div class="name" t-out="data['partner_display']['name']"/>
+                                    <t t-if="data['partner_display']['ref']">
+                                        <div>Ref: <t t-out="data['partner_display']['ref']"/></div>
+                                    </t>
+                                    <t t-if="data['partner_display']['vat']">
+                                        <div>VAT: <t t-out="data['partner_display']['vat']"/></div>
+                                    </t>
+                                    <div t-if="data['partner_display']['street']"
+                                         t-out="data['partner_display']['street']"/>
+                                    <div t-if="data['partner_display']['street2']"
+                                         t-out="data['partner_display']['street2']"/>
+                                    <div>
+                                        <t t-out="data['partner_display']['city']"/>
+                                        <t t-if="data['partner_display']['country']">
+                                            , <t t-out="data['partner_display']['country']"/>
+                                        </t>
+                                    </div>
+                                    <div t-if="data['partner_display']['email']"
+                                         t-out="data['partner_display']['email']"/>
+                                </td>
+                                <td>
+                                    <div class="lbl">From</div>
+                                    <div class="name" t-out="data['company_display']['name']"/>
+                                    <t t-if="data['company_display']['vat']">
+                                        <div>VAT: <t t-out="data['company_display']['vat']"/></div>
+                                    </t>
+                                    <div t-if="data['company_display']['street']"
+                                         t-out="data['company_display']['street']"/>
+                                    <div>
+                                        <t t-out="data['company_display']['city']"/>
+                                        <t t-if="data['company_display']['country']">
+                                            , <t t-out="data['company_display']['country']"/>
+                                        </t>
+                                    </div>
+                                    <div t-if="data['company_display']['email']"
+                                         t-out="data['company_display']['email']"/>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <!-- summary tiles -->
+                        <table class="o_soa_tiles">
+                            <tr>
+                                <td>
+                                    <div class="lbl">Opening balance</div>
+                                    <div class="val" t-out="o._fmt(data['opening'])"/>
+                                </td>
+                                <td>
+                                    <div class="lbl">Invoiced / debits</div>
+                                    <div class="val" t-out="o._fmt(data['movements_debit'])"/>
+                                </td>
+                                <td>
+                                    <div class="lbl">Payments / credits</div>
+                                    <div class="val" t-out="o._fmt(data['movements_credit'])"/>
+                                </td>
+                                <td class="o_soa_primary">
+                                    <div class="lbl">Closing balance</div>
+                                    <div class="val" t-out="o._fmt(data['closing'])"/>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <!-- movements -->
+                        <h3>Account movements
+                            <span class="o_soa_h3note" t-if="data['unit_applied']">
+                                &#183; Unit filter:
+                                <t t-out="', '.join(data['unit_names'])"/>
+                            </span>
+                            <span class="o_soa_h3note" t-else="">
+                                &#183; All <t t-out="data['type_label']"/> accounts
+                            </span>
+                        </h3>
+
+                        <div class="o_soa_box" t-if="data['period_empty']">
+                            No movements in this period.
+                            <t t-if="abs(data['opening']) &gt; 0.005">
+                                The balance brought forward is
+                                <t t-out="o._fmt(data['opening'])"/>
+                                <t t-out="data['currency'].name"/>.
+                            </t>
+                        </div>
+
+                        <table class="ledger" t-if="not data['period_empty']">
+                            <thead>
+                                <tr>
+                                    <th style="width: 62px;">Date</th>
+                                    <th style="width: 118px;">Document</th>
+                                    <th style="width: 80px;">Type</th>
+                                    <th>Reference</th>
+                                    <th t-if="data['show_units']" style="width: 96px;">Unit</th>
+                                    <th class="num" style="width: 82px;">Debit</th>
+                                    <th class="num" style="width: 82px;">Credit</th>
+                                    <th class="num" style="width: 92px;">Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="o_soa_open">
+                                    <td/>
+                                    <td colspan="4">Balance brought forward</td>
+                                    <td class="num"/>
+                                    <td class="num"/>
+                                    <td class="num" t-out="o._fmt(data['opening'])"/>
+                                </tr>
+                                <tr t-foreach="data['rows']" t-as="row"
+                                    t-att-class="'o_soa_neg' if row['balance'] &lt; 0 else ''">
+                                    <td class="docref" t-out="o._fmt_date(row['date'])"/>
+                                    <td class="docref" t-out="row['doc_number']"/>
+                                    <td t-out="row['label']"/>
+                                    <td>
+                                        <t t-out="row['ref']"/>
+                                        <t t-if="row['doc_currency'] and
+                                                 row['doc_currency'] != data['currency']">
+                                            <span class="muted small">
+                                                &#183; <t t-out="row['doc_currency'].name"/>
+                                                <t t-out="o._fmt(row['doc_amount'])"/>
+                                            </span>
+                                        </t>
+                                    </td>
+                                    <td t-if="data['show_units']">
+                                        <t t-if="row['unit']" t-out="row['unit'].name"/>
+                                    </td>
+                                    <td class="num" t-out="o._fmt(row['debit']) if row['debit'] else ''"/>
+                                    <td class="num" t-out="o._fmt(row['credit']) if row['credit'] else ''"/>
+                                    <td class="num" t-out="o._fmt(row['balance'])"/>
+                                </tr>
+                                <tr class="o_soa_close">
+                                    <td colspan="4">Closing balance</td>
+                                    <td t-if="data['show_units']"/>
+                                    <td class="num" t-out="o._fmt(data['movements_debit'])"/>
+                                    <td class="num" t-out="o._fmt(data['movements_credit'])"/>
+                                    <td class="num" t-out="o._fmt(data['closing'])"/>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <!-- open items -->
+                        <div class="o_soa_break"/>
+                        <h3>Outstanding documents at <t t-out="o._fmt_date(data['date_to'])"/></h3>
+
+                        <div class="o_soa_box" t-if="not data['docs_open']">
+                            No outstanding documents at the period end.
+                        </div>
+
+                        <table class="ledger" t-if="data['docs_open']">
+                            <thead>
+                                <tr>
+                                    <th style="width: 62px;">Date</th>
+                                    <th style="width: 118px;">Document</th>
+                                    <th style="width: 88px;">Due</th>
+                                    <th>Reference</th>
+                                    <th t-if="data['show_units']" style="width: 96px;">Unit</th>
+                                    <th class="num" style="width: 62px;">Days late</th>
+                                    <th class="num" style="width: 92px;">Outstanding</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="data['docs_open']" t-as="doc"
+                                    t-att-class="'o_soa_neg' if doc['residual'] &lt; 0 else ''">
+                                    <td class="docref" t-out="o._fmt_date(doc['date'])"/>
+                                    <td class="docref" t-out="doc['doc_number']"/>
+                                    <td t-out="o._fmt_date(doc['due'])"/>
+                                    <td>
+                                        <t t-out="doc['ref']"/>
+                                        <t t-if="doc['doc_currency'] and
+                                                 doc['doc_currency'] != data['currency']">
+                                            <span class="muted small">
+                                                &#183; <t t-out="doc['doc_currency'].name"/>
+                                                <t t-out="o._fmt(doc['doc_amount'])"/>
+                                            </span>
+                                        </t>
+                                    </td>
+                                    <td t-if="data['show_units']">
+                                        <t t-if="doc['unit']" t-out="doc['unit'].name"/>
+                                    </td>
+                                    <td class="num" t-out="doc['overdue_days'] or ''"/>
+                                    <td class="num" t-out="o._fmt(doc['residual'])"/>
+                                </tr>
+                                <tr class="o_soa_close">
+                                    <td colspan="5">Total outstanding</td>
+                                    <td class="num"/>
+                                    <td class="num" t-out="o._fmt(data['net_open'])"/>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <!-- ageing -->
+                        <div class="o_soa_section" t-if="data['docs_open']">
+                            <h3>Ageing of outstanding balance</h3>
+                            <table class="ageing">
+                                <thead>
+                                    <tr>
+                                        <th class="first">Bucket</th>
+                                        <th>Not due</th>
+                                        <th>1&#8211;30</th>
+                                        <th>31&#8211;60</th>
+                                        <th>61&#8211;90</th>
+                                        <th>&gt; 90</th>
+                                        <th>Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="first">Outstanding</td>
+                                        <td t-out="o._fmt(data['ageing']['not_due'])"/>
+                                        <td t-out="o._fmt(data['ageing']['b1_30'])"/>
+                                        <td t-out="o._fmt(data['ageing']['b31_60'])"/>
+                                        <td t-out="o._fmt(data['ageing']['b61_90'])"/>
+                                        <td t-out="o._fmt(data['ageing']['b90plus'])"/>
+                                        <td t-out="o._fmt(data['ageing_total'])"/>
+                                    </tr>
+                                    <tr class="o_soa_total" t-if="abs(data['ageing']['credits']) &gt; 0.005">
+                                        <td class="first">Credit balances (not aged)</td>
+                                        <td/>
+                                        <td/>
+                                        <td/>
+                                        <td/>
+                                        <td/>
+                                        <td t-out="o._fmt(data['ageing']['credits'])"/>
+                                    </tr>
+                                    <tr class="o_soa_total" t-if="abs(data['ageing']['credits']) &gt; 0.005">
+                                        <td class="first">Net outstanding</td>
+                                        <td/>
+                                        <td/>
+                                        <td/>
+                                        <td/>
+                                        <td/>
+                                        <td t-out="o._fmt(data['net_open'])"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- payments & allocations -->
+                        <div class="o_soa_section" t-if="data['allocations']">
+                            <h3>Payments &amp; allocations
+                                <span class="o_soa_h3note">
+                                    &#183; <t t-out="len(data['allocations'])"/> application(s)
+                                    in the period
+                                </span>
+                            </h3>
+                            <table class="ledger">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 70px;">Date</th>
+                                        <th style="width: 150px;">Payment</th>
+                                        <th>Applied to</th>
+                                        <th class="num" style="width: 100px;">Amount applied</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="data['allocations']" t-as="alloc">
+                                        <td class="docref" t-out="o._fmt_date(alloc['date'])"/>
+                                        <td>
+                                            <span class="docref" t-out="alloc['payment_ref']"/>
+                                            <span class="muted small">
+                                                &#183; <t t-out="alloc['payment_label']"/>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span class="docref" t-out="alloc['applied_to']"/>
+                                            <span class="muted small">
+                                                &#183; <t t-out="alloc['applied_to_label']"/>
+                                            </span>
+                                        </td>
+                                        <td class="num" t-out="o._fmt(alloc['applied_amount'])"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <div class="o_soa_note small" t-if="data['unapplied_total'] &gt; 0.005">
+                                Unapplied payment balance at the period end:
+                                <strong><t t-out="o._fmt(data['unapplied_total'])"/>
+                                <t t-out="data['currency'].name"/></strong>.
+                            </div>
+                        </div>
+
+                        <!-- notes / basis -->
+                        <div class="o_soa_note">
+                            <strong>Basis of preparation.</strong>
+                            This statement is drawn from the posted accounting entries of
+                            <t t-out="data['company_display']['name']"/> for
+                            <t t-out="data['partner_display']['name']"/>.
+                            Opening and closing balances reflect the ledger at
+                            <t t-out="o._fmt_date(data['date_from'])"/> and
+                            <t t-out="o._fmt_date(data['date_to'])"/> respectively; outstanding
+                            documents are stated at the same cut-off date, after applying the
+                            payment allocations recorded up to that date. Amounts are expressed in
+                            <t t-out="data['currency'].name"/>.
+                        </div>
+
+                        <div class="o_soa_note small" t-if="data['unit_applied']">
+                            <strong>Unit filter.</strong>
+                            This statement covers the property unit(s)
+                            <t t-out="', '.join(data['unit_names'])"/>.
+                            <t t-if="data['excluded_count']">
+                                <t t-out="data['excluded_count']"/> document(s) without a matching
+                                unit, with a net balance of
+                                <t t-out="o._fmt(data['excluded_net'])"/>
+                                <t t-out="data['currency'].name"/>, are excluded from this
+                                statement.
+                            </t>
+                        </div>
+
+                        <div class="o_soa_note small" t-if="abs(data['integrity_delta']) &gt; 0.005">
+                            <strong>Reconciliation note.</strong>
+                            The ledger closing balance differs from the summed open documents by
+                            <t t-out="o._fmt(data['integrity_delta'])"/>
+                            <t t-out="data['currency'].name"/>; the difference consists of
+                            items fully settled before the cut-off, as reconciled in the ledger.
+                        </div>
+
+                        <div class="o_soa_note small">
+                            This is a computer-generated statement. Please quote the statement
+                            number in any correspondence and notify us within 30 days of any
+                            discrepancy.
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

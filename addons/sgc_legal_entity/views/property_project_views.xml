@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="property_project_view_form_legal_entity" model="ir.ui.view">
+        <field name="name">property.project.form.legal.entity</field>
+        <field name="model">property.project</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.property_project_view_form"/>
+        <field name="arch" type="xml">
+            <field name="company_id" position="after">
+                <field name="legal_company_id" groups="base.group_multi_company"/>
+            </field>
+        </field>
+    </record>
+</odoo>

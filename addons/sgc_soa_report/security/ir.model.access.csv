@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_soa_wizard_user,soa statement wizard (billing),model_sgc_soa_statement_wizard,account.group_account_invoice,1,1,1,1
+access_soa_wizard_manager,soa statement wizard (manager),model_sgc_soa_statement_wizard,account.group_account_manager,1,1,1,1
+access_soa_unit_user,soa unit candidate (billing),model_sgc_soa_unit,account.group_account_invoice,1,1,1,1
+access_soa_unit_manager,soa unit candidate (manager),model_sgc_soa_unit,account.group_account_manager,1,1,1,1

@@ -97,6 +97,13 @@ class PgreSyncRunner(models.Model):
         return result
 
     @api.model
+    def backfill_units(self, dry_run=True):
+        """Fill unit and project on mirrored payments and moves from the legacy
+        unit. Dry run by default; fill-only (see services/units.py)."""
+        from ..services.units import backfill_units
+        return backfill_units(self.env, dry_run=dry_run)
+
+    @api.model
     def run_reconcile(self):
         if not self._engine_enabled():
             self._log_info('Sync engine is disabled (pgre_sync.enabled != True).')

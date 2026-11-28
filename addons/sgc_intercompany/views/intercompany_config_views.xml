@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_intercompany_config_wizard_form" model="ir.ui.view">
+        <field name="name">intercompany.config.wizard.form</field>
+        <field name="model">intercompany.config.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_populate_members" type="object"
+                            string="Populate Companies"/>
+                    <button name="action_preview" type="object"
+                            string="Preview" class="btn-primary"/>
+                    <button name="action_apply" type="object"
+                            string="Apply" class="btn-primary"
+                            invisible="state != 'review'"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="group_id" invisible="1"/>
+                            <field name="name"/>
+                            <field name="code"/>
+                            <field name="parent_company_id"/>
+                        </group>
+                        <group>
+                            <field name="currency_id"/>
+                            <field name="approval_limit"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Members">
+                            <field name="member_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="company_id"/>
+                                    <field name="partner_id"/>
+                                    <field name="role"/>
+                                    <field name="ownership_pct"/>
+                                    <field name="receivable_account_id"/>
+                                    <field name="payable_account_id"/>
+                                    <field name="clearing_account_id"/>
+                                    <field name="sales_journal_id"/>
+                                    <field name="purchase_journal_id"/>
+                                    <field name="general_journal_id"/>
+                                    <field name="sequence_prefix"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Tax Matrix">
+                            <field name="tax_matrix_ids">
+                                <list editable="bottom">
+                                    <field name="company_id"/>
+                                    <field name="transaction_type_id"/>
+                                    <field name="registration"/>
+                                    <field name="origin_tax_id"/>
+                                    <field name="counterpart_tax_id"/>
+                                    <field name="effective_from"/>
+                                    <field name="effective_to"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Preview">
+                            <field name="preview" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_intercompany_tax_matrix_list" model="ir.ui.view">
+        <field name="name">intercompany.tax.matrix.list</field>
+        <field name="model">intercompany.tax.matrix</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="group_id"/>
+                <field name="company_id"/>
+                <field name="transaction_type_id"/>
+                <field name="registration"/>
+                <field name="origin_tax_id"/>
+                <field name="counterpart_tax_id"/>
+                <field name="effective_from"/>
+                <field name="effective_to"/>
+                <field name="approved_by"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_intercompany_config_wizard" model="ir.actions.act_window">
+        <field name="name">Configure Intercompany</field>
+        <field name="res_model">intercompany.config.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <record id="action_intercompany_tax_matrix" model="ir.actions.act_window">
+        <field name="name">Tax Matrix</field>
+        <field name="res_model">intercompany.tax.matrix</field>
+        <field name="view_mode">list</field>
+    </record>
+</odoo>

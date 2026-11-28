@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
 
 <t t-name="sgc_crm_dashboard.Dashboard">
-    <div class="o_crm_dashboard d-flex flex-column h-100 overflow-auto" t-att-class="{ o_tv: state.tv }" t-att-data-rev="state.rev" t-ref="root">
+    <div class="o_crm_dashboard d-flex flex-column h-100 overflow-auto" t-att-class="{ o_tv: state.tv, o_entered: state.entered }" t-att-data-rev="state.rev" t-ref="root">
         <t t-if="state.loading">
             <div class="d-flex justify-content-center align-items-center h-100">
                 <div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>
@@ -24,19 +24,19 @@
                     </button>
                     <label class="small fw-semibold">Date Range:</label>
                     <select class="form-select form-select-sm" t-on-change="onDateRangeChange" t-att-value="state.selectedDateRange">
-                        <option value="all">All Time</option>
+                        <option value="all" selected="selected">All Time</option>
                         <option value="today">Today</option>
                         <option value="7d">Last 7 Days</option>
-                        <option value="30d" selected="selected">Last 30 Days</option>
+                        <option value="30d">Last 30 Days</option>
                         <option value="90d">Last 90 Days</option>
                         <option value="6m">Last 6 Months</option>
                         <option value="12m">Last 12 Months</option>
                         <option value="custom">Custom Range...</option>
                     </select>
-                    <t t-if="state.isAdmin and !state.selectedUserId">
-                        <label class="small fw-semibold">Filter by:</label>
-                        <select class="form-select form-select-sm" t-on-change="onFilterChange">
-                            <option value="">All Users</option>
+                    <t t-if="state.isAdmin">
+                        <label class="small fw-semibold">Salesperson:</label>
+                        <select class="form-select form-select-sm" t-on-change="onFilterChange" t-att-value="state.selectedUserId || ''">
+                            <option value="" t-att-selected="!state.selectedUserId ? 'selected' : undefined">All Users</option>
                             <t t-foreach="state.allUsers" t-as="u" t-key="u.id">
                                 <option t-att-value="u.id" t-att-selected="state.selectedUserId === u.id ? 'selected' : undefined" t-esc="u.name"/>
                             </t>
@@ -68,243 +68,125 @@
                 </div>
             </div>
 
-            <!-- Salesperson detail -->
-            <div t-if="state.selectedSalesperson" class="mx-3 o_detail_panel mb-4">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0 fw-bold">
-                        <i class="fa fa-user-circle me-2" style="color:#C7A23A;"/>
-                        <t t-esc="state.salesperson?.find(p => p.id === state.selectedSalesperson)?.name || 'Salesperson'"/>
-                    </h5>
-                    <button class="btn btn-sm btn-outline-secondary" t-on-click="closeDetail"><i class="fa fa-times"/> Close</button>
-                </div>
-                <div class="card-body">
-                    <div t-if="state.detailLoading" class="text-center py-3"><div class="spinner-border spinner-border-sm"/></div>
-                    <t t-if="!state.detailLoading and state.salespersonDetail">
-                        <div class="o_kpi_grid o_kpi_grid_4 mb-3">
-                            <div t-foreach="detailCards" t-as="c" t-key="c.label" class="o_stat_box o_stat-muted">
-                                <div class="o_stat_value" t-esc="c.value"/>
-                                <div class="o_stat_label" t-esc="c.label"/>
-                            </div>
-                        </div>
-                        <div class="o_chart_grid">
-                            <div>
-                                <h6 class="fw-semibold mb-2">Activity Types</h6>
-                                <div t-if="!state.salespersonDetail.activity_types.length" class="small" style="opacity:0.5;">No activities recorded</div>
-                                <div t-foreach="state.salespersonDetail.activity_types" t-as="at" t-key="at.type" class="d-flex justify-content-between align-items-center o_activity_type_row">
-                                    <span t-esc="at.type"/>
-                                    <span>
-                                        <span class="badge bg-success-subtle" t-esc="at.done + ' done'"/>
-                                        <span class="badge bg-secondary-subtle ms-1" t-esc="at.total + ' total'"/>
-                                    </span>
+            <!-- Main layout: sticky sales funnel (left) + scorecard, charts and rankings (right) -->
+            <div class="o_main_layout px-3">
+                <aside class="o_funnel_side">
+                    <div class="o_funnel_head">
+                        <h6><i class="fa fa-filter me-2"/>Sales funnel</h6>
+                        <small>Active leads in each stage now · click a layer to open them</small>
+                    </div>
+                    <div class="o_funnel_box" t-ref="funnelBox">
+                    <svg class="o_funnel_svg" t-att-viewBox="'0 0 ' + state.funnelBox.w + ' ' + state.funnelBox.h" role="img" aria-label="Sales funnel">
+                        <defs>
+                            <linearGradient id="oFunnelShine" x1="0" x2="1" y1="0" y2="0">
+                                <stop offset="0" stop-color="#000" stop-opacity=".18"/>
+                                <stop offset=".45" stop-color="#fff" stop-opacity=".14"/>
+                                <stop offset="1" stop-color="#000" stop-opacity=".22"/>
+                            </linearGradient>
+                        </defs>
+                        <t t-foreach="funnelLayers" t-as="l" t-key="l.id">
+                            <g class="o_funnel_layer" t-on-click="() => this.openRecords('funnel_layer', { stage_name: l.name, stage_ids: l.ids })">
+                                <title t-esc="l.name + ': ' + l.count + ' active leads in this stage'"/>
+                                <polygon t-att-points="l.points" t-att-fill="l.color"/>
+                                <polygon t-att-points="l.points" fill="url(#oFunnelShine)"/>
+                                <ellipse t-att-cx="l.rim.cx" t-att-cy="l.rim.cy" t-att-rx="l.rim.rx" t-att-ry="l.rim.ry" t-att-fill="l.color" class="o_funnel_rim"/>
+                                <text t-att-x="l.rim.cx" t-att-y="l.yName" text-anchor="middle" class="o_funnel_name" t-att-fill="l.ink" t-attf-style="font-size:{{l.fsName}}px"><t t-esc="l.name"/></text>
+                                <text t-att-x="l.rim.cx" t-att-y="l.yNum" text-anchor="middle" class="o_funnel_num" t-att-fill="l.ink" t-attf-style="font-size:{{l.fsNum}}px" t-esc="l.count"/>
+                                <text t-if="l.yConv" t-att-x="l.rim.cx" t-att-y="l.yConv" text-anchor="middle" class="o_funnel_conv" t-att-fill="l.ink" t-attf-style="font-size:{{l.fsConv}}px"><t t-esc="l.share.toFixed(1)"/>% of leads</text>
+                            </g>
+                        </t>
+                    </svg>
+                    </div>
+                    <div t-if="!funnelLayers.length" class="o_chart_empty"><div class="small">No pipeline stages yet.</div></div>
+                </aside>
+                <section class="o_right_col">
+                    <div class="o_section_title">Scorecard</div>
+                    <div class="o_kpi_grid o_kpi_grid_scorecard">
+                        <div t-foreach="scoreCards" t-as="c" t-key="c.label" class="card o_kpi_card"
+                             t-att-class="{ o_kpi_clickable: c.kind }"
+                             t-attf-style="border-left:4px solid {{c.color}} !important;"
+                             t-on-click="() => c.kind and this.openRecords(c.kind)">
+                            <div class="card-body">
+                                <div class="o_kpi_icon" t-attf-style="background:{{c.color}}26;"><i t-attf-class="fa {{c.icon}}" t-attf-style="color:{{c.color}};"/></div>
+                                <div class="o_kpi_text">
+                                    <div class="o_kpi_label" t-esc="c.label"/>
+                                    <div class="o_kpi_value" t-esc="c.value"/>
+                                    <div class="o_kpi_sublabel" t-esc="c.sub || ''"/>
                                 </div>
                             </div>
-                            <div>
-                                <h6 class="fw-semibold mb-2">Recent Leads</h6>
-                                <div class="table-responsive">
-                                    <table class="table table-hover align-middle mb-0">
-                                        <thead><tr><th>Lead</th><th>Created</th><th>Stage</th><th class="text-center">Prob %</th></tr></thead>
-                                        <tbody>
-                                            <tr t-foreach="state.salespersonDetail.recent_leads" t-as="l" t-key="l_index">
-                                                <td class="fw-medium" t-esc="l.name.length > 40 ? l.name.substring(0,40) + '...' : l.name"/>
-                                                <td t-esc="l.create_date"/>
-                                                <td><span class="badge bg-light" t-esc="l.stage"/></td>
-                                                <td class="text-center" t-esc="l.probability + '%'"/>
-                                            </tr>
-                                        </tbody>
-                                    </table>
+                        </div>
+                    </div>
+                    <div class="o_section_title">Markets <small class="text-muted fw-normal ms-2" style="text-transform:none;letter-spacing:0;">all companies · lead lists open for the companies ticked in the switcher</small></div>
+                    <div class="o_kpi_grid o_kpi_grid_scorecard">
+                        <div t-foreach="marketTiles" t-as="c" t-key="c.label" class="card o_kpi_card"
+                             t-att-class="{ o_kpi_clickable: c.kind }"
+                             t-attf-style="border-left:4px solid {{c.color}} !important;"
+                             t-on-click="() => c.kind and this.openRecords(c.kind, c.params)">
+                            <div class="card-body">
+                                <div class="o_kpi_icon" t-attf-style="background:{{c.color}}26;"><i t-attf-class="fa {{c.icon}}" t-attf-style="color:{{c.color}};"/></div>
+                                <div class="o_kpi_text">
+                                    <div class="o_kpi_label" t-esc="c.label"/>
+                                    <div class="o_kpi_value" t-att-class="{ o_kpi_value_text: c.text }" t-att-title="c.value" t-esc="c.value"/>
+                                    <div class="o_kpi_sublabel" t-esc="c.sub || ''"/>
                                 </div>
                             </div>
                         </div>
-                    </t>
-                </div>
-            </div>
-
-            <!-- KPI rows: 6 uniform cards each -->
-            <t t-foreach="[['Sales Performance', salesCards], ['Efficiency &amp; Collections', opsCards], ['Developer &amp; Inventory', propertyCards]]" t-as="row" t-key="row[0]">
-                <div class="o_section_title px-3" t-esc="row[0]"/>
-                <div class="o_kpi_grid px-3 mb-4">
-                    <div t-foreach="row[1]" t-as="c" t-key="c.label"
-                         class="card o_kpi_card"
-                         t-att-class="{ o_kpi_clickable: c.kind }"
-                         t-att-role="c.kind ? 'button' : undefined" t-att-tabindex="c.kind ? 0 : undefined"
-                         t-attf-style="border-left:4px solid {{c.color}} !important;"
-                         t-on-click="() => c.kind and this.openRecords(c.kind)"
-                         t-on-keydown="(ev) => c.kind and this.onClickableKeydown(ev, c.kind)">
-                        <div class="card-body">
-                            <div class="o_kpi_icon" t-attf-style="background:{{c.color}}26;"><i t-attf-class="fa {{c.icon}}" t-attf-style="color:{{c.color}};"/></div>
-                            <div class="o_kpi_text">
-                                <div class="o_kpi_label" t-esc="c.label"/>
-                                <div class="o_kpi_value" t-esc="c.value"/>
-                                <div class="o_kpi_sublabel" t-esc="c.sub || ''"/>
+                    </div>
+                    <div class="o_chart_grid o_market_grid">
+                        <div class="card o_dash_card">
+                            <div class="card-header"><h6><i class="fa fa-globe me-2"/>Sales vs Leads by Market</h6><small>Share of sales value against share of leads. Hover for the invest signal, click to open.</small></div>
+                            <div class="card-body o_chart_body">
+                                <canvas t-if="state.market.rows.length" t-ref="marketChart"/>
+                                <div t-else="" class="o_chart_empty"><div class="small">No located leads or buyers in this period.</div></div>
+                            </div>
+                        </div>
+                        <div class="card o_dash_card">
+                            <div class="card-header"><h6><i class="fa fa-line-chart me-2"/>Lead Movement by Market</h6><small>Leads created per month, 5 busiest markets. Click a point to open those leads.</small></div>
+                            <div class="card-body o_chart_body">
+                                <canvas t-if="state.market.movement.series.length" t-ref="marketMoveChart"/>
+                                <div t-else="" class="o_chart_empty"><div class="small">No located leads in this period.</div></div>
                             </div>
                         </div>
                     </div>
-                </div>
-            </t>
-
-            <!-- Projects: inventory + sales/collections per project -->
-            <div class="o_section_title px-3">Projects</div>
-            <div class="o_chart_grid px-3 mb-4">
-                <div class="card o_dash_card">
-                    <div class="card-header">
-                        <h6><i class="fa fa-building me-2"/>Inventory by Project</h6>
-                        <small>Sold vs available units per project.</small>
-                    </div>
-                    <div class="card-body o_chart_body">
-                        <canvas t-if="state.property.projects.length" t-ref="projectChart"/>
-                        <div t-else="" class="o_chart_empty"><i class="fa fa-info-circle fa-2x mb-2"/><div class="small">No project inventory.</div></div>
-                    </div>
-                </div>
-                <div class="card o_dash_card">
-                    <div class="card-header">
-                        <h6><i class="fa fa-money me-2"/>Sales vs Collected by Project</h6>
-                        <small>Contract value against cash collected (AED).</small>
-                    </div>
-                    <div class="card-body o_chart_body">
-                        <canvas t-if="state.property.projects.length" t-ref="projectSalesChart"/>
-                        <div t-else="" class="o_chart_empty"><i class="fa fa-info-circle fa-2x mb-2"/><div class="small">No sales yet.</div></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Rankings: brokers and RMs, same booked-value basis -->
-            <div class="o_section_title px-3">Rankings</div>
-            <div class="o_chart_grid px-3 mb-4">
-                <t t-foreach="[['Broker Ranking', 'fa-handshake-o', state.property.brokers], ['RM Ranking', 'fa-user', state.property.rms]]" t-as="rk" t-key="rk[0]">
-                    <div class="card o_dash_card">
-                        <div class="card-header">
-                            <h6><i t-attf-class="fa {{rk[1]}} me-2"/><t t-esc="rk[0]"/></h6>
-                            <small>Top 10 by contract value in the selected period (cancelled excluded).</small>
+                    <div class="o_section_title">Charts</div>
+                    <div class="o_chart_grid">
+                        <div class="card o_dash_card">
+                            <div class="card-header"><h6><i class="fa fa-line-chart me-2"/>Pipeline Movement</h6><small>Leads created vs deals won per month.</small></div>
+                            <div class="card-body o_chart_body"><canvas t-if="state.monthly.length" t-ref="movementLineChart"/><div t-else="" class="o_chart_empty"><div class="small">No monthly lead data yet.</div></div></div>
                         </div>
-                        <div class="card-body p-0 o_chart_body o_scroll">
-                            <table t-if="rk[2].length" class="table table-hover align-middle mb-0">
-                                <thead><tr><th class="ps-3">#</th><th>Name</th><th class="text-center">Deals</th><th class="text-center">Confirmed</th><th class="text-end pe-3">Value (AED)</th></tr></thead>
-                                <tbody>
-                                    <tr t-foreach="rk[2]" t-as="r" t-key="r.id">
-                                        <td class="ps-3" t-esc="r.rank"/>
-                                        <td class="fw-medium" t-esc="r.name"/>
-                                        <td class="text-center" t-esc="r.deals"/>
-                                        <td class="text-center" t-esc="r.confirmed"/>
-                                        <td class="text-end pe-3" t-esc="formatAbbrev(r.value)"/>
-                                    </tr>
-                                </tbody>
-                            </table>
-                            <div t-else="" class="o_chart_empty"><div class="small">No bookings in this period.</div></div>
+                        <div class="card o_dash_card">
+                            <div class="card-header"><h6><i class="fa fa-hourglass-half me-2"/>Pipeline Aging</h6><small>Open leads by age — red = rotting.</small></div>
+                            <div class="card-body o_chart_body"><canvas t-ref="agingChart"/></div>
                         </div>
                     </div>
-                </t>
-            </div>
-
-            <!-- Charts: always two per row, identical card height -->
-            <div class="o_section_title px-3">Pipeline</div>
-            <div class="o_chart_grid px-3 mb-4">
-                <div class="card o_dash_card">
-                    <div class="card-header">
-                        <h6><i class="fa fa-filter me-2"/>Conversion Funnel</h6>
-                        <small>Leads per stage (all-time). Click a bar to view them.</small>
-                    </div>
-                    <div class="card-body o_chart_body"><canvas t-ref="funnelChart"/></div>
-                </div>
-                <div class="card o_dash_card">
-                    <div class="card-header">
-                        <h6><i class="fa fa-bar-chart me-2"/>Pipeline Movement (6 months)</h6>
-                        <small>Created vs won vs lost per month. Click a bar to view them.</small>
-                    </div>
-                    <div class="card-body o_chart_body"><canvas t-ref="monthlyChart"/></div>
-                </div>
-                <div class="card o_dash_card">
-                    <div class="card-header">
-                        <h6><i class="fa fa-hourglass-half me-2"/>Pipeline Aging</h6>
-                        <small>Open leads by age — red = rotting. Click a bar to view them.</small>
-                    </div>
-                    <div class="card-body o_chart_body"><canvas t-ref="agingChart"/></div>
-                </div>
-                <div class="card o_dash_card">
-                    <div class="card-header">
-                        <h6><i class="fa fa-users me-2"/>Pipeline by Owner</h6>
-                        <small>Open leads per salesperson — flags concentration risk.</small>
-                    </div>
-                    <div class="card-body o_chart_body">
-                        <canvas t-if="state.owner_pipeline.length" t-ref="ownerChart"/>
-                        <div t-else="" class="o_chart_empty"><i class="fa fa-info-circle fa-2x mb-2"/><div class="small">No leads assigned to salespeople.</div></div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="o_section_title px-3">Lead Sources</div>
-            <div class="o_chart_grid px-3 mb-4">
-                <div class="card o_dash_card">
-                    <div class="card-header">
-                        <h6><i class="fa fa-pie-chart me-2"/>Lead Volume by Source</h6>
-                        <small>Where open leads come from. Click a slice to view them.</small>
-                    </div>
-                    <div class="card-body o_chart_body">
-                        <canvas t-if="state.pipeline_by_source.length" t-ref="sourceChart"/>
-                        <div t-else="" class="o_chart_empty"><i class="fa fa-info-circle fa-2x mb-2"/><div class="small">No UTM source on open leads.<br/>Populate campaign tracking.</div></div>
-                    </div>
-                </div>
-                <div class="card o_dash_card">
-                    <div class="card-header">
-                        <h6><i class="fa fa-percent me-2"/>Source Conversion Rate</h6>
-                        <small>Won ÷ total leads per source — your highest-ROI channels.</small>
-                    </div>
-                    <div class="card-body o_chart_body">
-                        <canvas t-if="state.kpi.source_conversion and state.kpi.source_conversion.length" t-ref="sourceConversionChart"/>
-                        <div t-else="" class="o_chart_empty"><i class="fa fa-info-circle fa-2x mb-2"/><div class="small">No conversion data yet.</div></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Qualification (only when sgc_sales_playbook is installed) -->
-            <t t-if="state.qualification.enabled">
-                <div class="o_section_title px-3">Qualification &amp; Gate Compliance</div>
-                <div class="o_kpi_grid o_kpi_grid_4 px-3 mb-4">
-                    <div t-foreach="qualTiles" t-as="c" t-key="c.label" class="o_stat_box o_stat-muted o_stat_clickable" role="button" tabindex="0"
-                         t-on-click="() => this.openRecords(c.kind)" t-on-keydown="(ev) => this.onClickableKeydown(ev, c.kind)">
-                        <div class="o_stat_value" t-esc="c.value"/>
-                        <div class="o_stat_label" t-esc="c.label"/>
-                        <div class="small text-muted" style="font-size:0.65rem;" t-esc="c.sub || ''"/>
-                    </div>
-                </div>
-            </t>
-
-            <!-- Salesperson performance -->
-            <div class="o_section_title px-3">Team</div>
-            <div class="px-3 pb-4">
-                <div class="card o_dash_card">
-                    <div class="card-header">
-                        <h6><i class="fa fa-user me-2"/>Salesperson Performance</h6>
-                        <small>Click a row to view individual activity &amp; productivity</small>
-                    </div>
-                    <div class="card-body p-0 o_chart_body o_scroll">
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0">
-                                <thead>
-                                    <tr>
-                                        <th class="ps-3">Salesperson</th>
-                                        <th class="text-center">Leads</th>
-                                        <th class="text-center">Won</th>
-                                        <th class="text-center">Lost</th>
-                                        <th class="text-center">Days W/O Booking</th>
-                                        <th class="text-center pe-3">Win Rate</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr t-foreach="state.salesperson" t-as="p" t-key="p.id" t-on-click="selectSalesperson" class="cursor-pointer"
-                                        t-attf-data-user-id="{{p.id}}" t-att-class="{ o_row_selected: state.selectedSalesperson === p.id }">
-                                        <td class="ps-3"><i class="fa fa-user-circle me-1" style="opacity:0.5;"/><span class="fw-medium" t-esc="p.name"/></td>
-                                        <td class="text-center" t-esc="formatNumber(p.leads)"/>
-                                        <td class="text-center"><span class="badge rounded-pill bg-success-subtle" t-esc="formatNumber(p.won)"/></td>
-                                        <td class="text-center"><span class="badge rounded-pill bg-danger-subtle" t-esc="formatNumber(p.lost)"/></td>
-                                        <td class="text-center"><span t-att-style="'color:' + daysColor(p.days_without_booking) + ';'" t-esc="daysLabel(p.days_without_booking)"/></td>
-                                        <td class="text-center pe-3" t-esc="p.leads > 0 ? ((p.won / p.leads) * 100).toFixed(1) + '%' : '-'"/>
-                                    </tr>
-                                </tbody>
-                            </table>
+                    <div class="o_section_title">Rankings</div>
+                    <div class="o_chart_grid">
+                        <div class="card o_dash_card">
+                            <div class="card-header"><h6><i class="fa fa-handshake-o me-2"/>Broker Ranking</h6><small>Top 10 by contract value (cancelled excluded).</small></div>
+                            <div class="card-body p-0 o_chart_body o_scroll">
+                                <table t-if="state.property.brokers.length" class="table table-hover align-middle mb-0">
+                                    <thead><tr><th class="ps-3">#</th><th>Name</th><th class="text-center">Deals</th><th class="text-end pe-3">Value (AED)</th></tr></thead>
+                                    <tbody>
+                                        <tr t-foreach="state.property.brokers" t-as="r" t-key="r.id"><td class="ps-3" t-esc="r.rank"/><td class="fw-medium" t-esc="r.name"/><td class="text-center" t-esc="r.deals"/><td class="text-end pe-3" t-esc="formatAbbrev(r.value)"/></tr>
+                                    </tbody>
+                                </table>
+                                <div t-else="" class="o_chart_empty"><div class="small">No broker bookings in this period.</div></div>
+                            </div>
                         </div>
-                        <div t-if="!state.salesperson.length" class="o_chart_empty"><div class="small">No leads assigned to salespeople yet.</div></div>
+                        <div class="card o_dash_card">
+                            <div class="card-header"><h6><i class="fa fa-user me-2"/>Salesperson Ranking</h6><small>Top 10 by deals won.</small></div>
+                            <div class="card-body p-0 o_chart_body o_scroll">
+                                <table t-if="salespersonRanking.length" class="table table-hover align-middle mb-0">
+                                    <thead><tr><th class="ps-3">#</th><th>Name</th><th class="text-center">Leads</th><th class="text-center">Won</th><th class="text-end pe-3">Win Rate</th></tr></thead>
+                                    <tbody>
+                                        <tr t-foreach="salespersonRanking" t-as="p" t-key="p.id"><td class="ps-3" t-esc="p.rank"/><td class="fw-medium" t-esc="p.name"/><td class="text-center" t-esc="formatNumber(p.leads)"/><td class="text-center" t-esc="formatNumber(p.won)"/><td class="text-end pe-3" t-esc="p.rate.toFixed(1) + '%'"/></tr>
+                                    </tbody>
+                                </table>
+                                <div t-else="" class="o_chart_empty"><div class="small">No salesperson data in this period.</div></div>
+                            </div>
+                        </div>
                     </div>
-                </div>
+                </section>
             </div>
 
             <!-- News ticker (screen mode only; two copies make the loop seamless) -->

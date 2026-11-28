@@ -3,7 +3,9 @@
 # Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
 """Binding table behaviour: uniqueness, idempotent bind(), lookups."""
 
-from odoo.exceptions import ValidationError
+from psycopg2 import IntegrityError
+
+from odoo.tools import mute_logger
 
 from .common import PgreSyncCommon, SRC_JOURNAL_ID
 
@@ -20,7 +22,8 @@ class TestBinding(PgreSyncCommon):
     def test_unique_model_pgre_id(self):
         Binding = self.env['pgre.sync.binding']
         Binding.create({'model': 'account.move', 'pgre_id': 4242, 'vps_id': 1})
-        with self.assertRaises(ValidationError):
+        with mute_logger('odoo.sql_db'), self.assertRaises(IntegrityError), \
+                self.env.cr.savepoint():
             Binding.create({'model': 'account.move', 'pgre_id': 4242, 'vps_id': 2})
 
     def test_get_binding_and_for_vps(self):

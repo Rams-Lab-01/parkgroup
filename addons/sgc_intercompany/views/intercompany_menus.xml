@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_intercompany_root"
+              name="Intercompany"
+              sequence="100"
+              web_icon="account,static/description/icon.png"/>
+
+    <menuitem id="menu_intercompany_dashboard"
+              name="Dashboard"
+              parent="menu_intercompany_root"
+              action="action_intercompany_document_dashboard"
+              sequence="5"/>
+
+    <menuitem id="menu_intercompany_document"
+              name="Documents"
+              parent="menu_intercompany_root"
+              action="action_intercompany_document"
+              sequence="10"/>
+
+    <menuitem id="menu_intercompany_exception"
+              name="Exceptions"
+              parent="menu_intercompany_root"
+              action="action_intercompany_exception"
+              sequence="20"/>
+
+    <menuitem id="menu_intercompany_exception_dashboard"
+              name="Exception Dashboard"
+              parent="menu_intercompany_root"
+              action="action_intercompany_exception_dashboard"
+              sequence="21"/>
+
+    <menuitem id="menu_intercompany_close"
+              name="Close Runs"
+              parent="menu_intercompany_root"
+              action="action_intercompany_close_run"
+              sequence="30"/>
+
+    <menuitem id="menu_intercompany_match_run"
+              name="Matching Runs"
+              parent="menu_intercompany_root"
+              action="action_intercompany_match_run"
+              sequence="25"/>
+
+    <menuitem id="menu_intercompany_loan"
+              name="Loans"
+              parent="menu_intercompany_root"
+              action="action_intercompany_loan"
+              sequence="40"/>
+
+    <menuitem id="menu_intercompany_cash"
+              name="Cash Transfers"
+              parent="menu_intercompany_root"
+              action="action_intercompany_cash_transfer"
+              sequence="50"/>
+
+    <menuitem id="menu_intercompany_configuration"
+              name="Configuration"
+              parent="menu_intercompany_root"
+              sequence="90"/>
+
+    <menuitem id="menu_intercompany_config_wizard"
+              name="Configuration Wizard"
+              parent="menu_intercompany_configuration"
+              action="action_intercompany_config_wizard"
+              sequence="5"/>
+
+    <menuitem id="menu_intercompany_group"
+              name="Groups"
+              parent="menu_intercompany_configuration"
+              action="action_intercompany_group"
+              sequence="10"/>
+
+    <menuitem id="menu_intercompany_type"
+              name="Transaction Types"
+              parent="menu_intercompany_configuration"
+              action="action_intercompany_type"
+              sequence="20"/>
+
+    <menuitem id="menu_intercompany_account_map"
+              name="Account Maps"
+              parent="menu_intercompany_configuration"
+              action="action_intercompany_account_map"
+              sequence="30"/>
+
+    <menuitem id="menu_intercompany_tax_matrix"
+              name="Tax Matrix"
+              parent="menu_intercompany_configuration"
+              action="action_intercompany_tax_matrix"
+              sequence="40"/>
+
+    <menuitem id="menu_intercompany_matching_rule"
+              name="Matching Rules"
+              parent="menu_intercompany_configuration"
+              action="action_intercompany_matching_rule"
+              sequence="25"/>
+
+    <menuitem id="menu_intercompany_backfill"
+              name="Backfill Preview"
+              parent="menu_intercompany_configuration"
+              action="action_intercompany_backfill_wizard"
+              sequence="50"/>
+
+    <menuitem id="menu_intercompany_shadow_log"
+              name="Shadow Log"
+              parent="menu_intercompany_configuration"
+              action="action_intercompany_shadow_log"
+              sequence="60"/>
+</odoo>

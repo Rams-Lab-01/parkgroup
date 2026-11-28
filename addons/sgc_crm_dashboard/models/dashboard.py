@@ -1,7 +1,7 @@
 from odoo import models, api, fields, _
 from odoo.exceptions import UserError
 from datetime import datetime, timedelta
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 
 import psycopg2
 
@@ -34,9 +34,64 @@ class CRMDashboard(models.AbstractModel):
         return cr.fetchone() is not None
 
     @api.model
+    def _effective_user_id(self, user_id=None):
+        """Return the user whose records the caller is allowed to see.
+
+        Admins may filter by any user. Everyone else is always pinned to
+        their own id, even when a crafted RPC call supplies another user's
+        id — a salesperson must never be able to read a colleague's book.
+        """
+        if self._is_admin():
+            return user_id or None
+        return self.env.user.id
+
+    @api.model
+    def _dashboard_user_options(self):
+        """Internal users worth showing in the admin salesperson filter.
+
+        Archived users are included so a salesperson who has left still keeps
+        their historical pipeline reachable through the per-person filter. A
+        user qualifies when they own CRM/sales records or belong to a sales
+        group. This deliberately excludes OdooBot, portal logins and test
+        accounts that would otherwise clutter the dropdown without owning any
+        pipeline.
+        """
+        sales_groups = [
+            group.id for group in (
+                self.env.ref("sales_team.group_sale_salesman", raise_if_not_found=False),
+                self.env.ref("sales_team.group_sale_manager", raise_if_not_found=False),
+            ) if group
+        ]
+        sales_clause = ""
+        params = []
+        if sales_groups:
+            sales_clause = """
+                  OR EXISTS (
+                      SELECT 1 FROM res_groups_users_rel ug
+                      WHERE ug.uid = u.id AND ug.gid IN %s
+                  )
+            """
+            params.append(tuple(sales_groups))
+        self.env.cr.execute(f"""
+            SELECT DISTINCT u.id, u.active
+            FROM res_users u
+            WHERE u.share = false
+              AND u.id > 1
+              AND (
+                  EXISTS (SELECT 1 FROM crm_lead l WHERE l.user_id = u.id)
+                  OR EXISTS (SELECT 1 FROM sale_order so WHERE so.user_id = u.id)
+                  {sales_clause}
+              )
+            ORDER BY u.active DESC, u.id
+        """, params)
+        return self.env["res.users"].browse([row[0] for row in self.env.cr.fetchall()])
+
+    @api.model
     def _scope(self, user_id, date_range=None):
-        """(is_admin, target_ids, lead_domain_base) for the given salesperson
-        filter. Shared by get_dashboard_data (to compute the numbers) and
+        """(is_admin, target_ids, lead_domain_base, date_filter, date_params,
+        effective_user_id) for the given salesperson filter.
+
+        Shared by get_dashboard_data (to compute the numbers) and
         open_records (to compute the domain behind a click) so the two can
         never silently diverge — the count shown and the list it opens must
         always describe the same records.
@@ -48,46 +103,62 @@ class CRMDashboard(models.AbstractModel):
         is_admin = self._is_admin()
         current_user = self.env.user
 
+        # The caller-supplied id is only honoured for admins. For a
+        # salesperson it is replaced by their own id before any query runs.
+        if not is_admin:
+            user_id = current_user.id
+
         if user_id:
-            target_users = self.env["res.users"].browse(user_id)
+            target_users = self.env["res.users"].browse(user_id).exists()
+            if not target_users:
+                target_users = current_user
+                user_id = current_user.id
         elif is_admin:
-            target_users = self.env["res.users"].search([("id", ">", 2)])
+            target_users = self._dashboard_user_options()
+            if not target_users:
+                target_users = self.env["res.users"].search([
+                    ("id", ">", 1), ("active", "=", True), ("share", "=", False),
+                ])
         else:
             target_users = current_user
+            user_id = current_user.id
 
         target_ids = target_users.ids
 
-        lead_domain_base = [("user_id", "in", target_ids)] if not user_id and not is_admin else []
         if user_id:
             lead_domain_base = [("user_id", "=", user_id)]
+        elif not is_admin:
+            lead_domain_base = [("user_id", "in", target_ids)]
+        else:
+            lead_domain_base = []
 
         # Build date-range filter, applied uniformly across every KPI query
         date_filter = ""
         date_params = []
         if date_range:
             if date_range == "today":
-                date_filter = "AND l.create_date >= CURRENT_DATE"
+                date_filter = " AND l.create_date >= CURRENT_DATE"
             elif date_range == "7d":
-                date_filter = "AND l.create_date >= CURRENT_DATE - INTERVAL '6 days'"
+                date_filter = " AND l.create_date >= CURRENT_DATE - INTERVAL '6 days'"
             elif date_range == "30d":
-                date_filter = "AND l.create_date >= CURRENT_DATE - INTERVAL '29 days'"
+                date_filter = " AND l.create_date >= CURRENT_DATE - INTERVAL '29 days'"
             elif date_range == "90d":
-                date_filter = "AND l.create_date >= CURRENT_DATE - INTERVAL '89 days'"
+                date_filter = " AND l.create_date >= CURRENT_DATE - INTERVAL '89 days'"
             elif date_range == "6m":
-                date_filter = "AND l.create_date >= CURRENT_DATE - INTERVAL '179 days'"
+                date_filter = " AND l.create_date >= CURRENT_DATE - INTERVAL '179 days'"
             elif date_range == "12m":
-                date_filter = "AND l.create_date >= CURRENT_DATE - INTERVAL '364 days'"
+                date_filter = " AND l.create_date >= CURRENT_DATE - INTERVAL '364 days'"
             elif "," in date_range:
                 # "start,end" ISO dates; validated, then bound as parameters (never interpolated)
                 try:
                     start_s, end_s = (fields.Date.to_date(x.replace("custom", "").strip("_")).isoformat()
                                       for x in date_range.split(",", 1))
-                    date_filter = "AND l.create_date >= %s AND l.create_date < (%s::date + 1)"
+                    date_filter = " AND l.create_date >= %s AND l.create_date < (%s::date + 1)"
                     date_params = [start_s, end_s]
                 except Exception:
                     pass  # gracefully fall back to no date filter
 
-        return is_admin, target_ids, lead_domain_base, date_filter, date_params
+        return is_admin, target_ids, lead_domain_base, date_filter, date_params, user_id
 
     @api.model
     def _stage_map(self):
@@ -130,6 +201,23 @@ class CRMDashboard(models.AbstractModel):
         }
 
     @api.model
+    def _dashboard_refresh_interval(self):
+        """Seconds between the wall-screen auto-refreshes.
+
+        Configurable through the ir.config_parameter
+        ``sgc_crm_dashboard.refresh_interval`` so a wallboard can be slowed
+        down or sped up without a redeploy. Clamped to a sane range: faster
+        than 15s only adds load, slower than an hour is not a dashboard.
+        """
+        raw = self.env["ir.config_parameter"].sudo().get_param(
+            "sgc_crm_dashboard.refresh_interval")
+        try:
+            seconds = int(str(raw).strip())
+        except (TypeError, ValueError):
+            seconds = 60
+        return max(15, min(seconds, 3600))
+
+    @api.model
     def get_dashboard_data(self, user_id=None, date_range=None):
         lead = self.env["crm.lead"]
         order = self.env["sale.order"]
@@ -142,7 +230,7 @@ class CRMDashboard(models.AbstractModel):
         except psycopg2.Error:
             pass
 
-        is_admin, target_ids, lead_domain_base, date_filter, date_params = self._scope(user_id, date_range)
+        is_admin, target_ids, lead_domain_base, date_filter, date_params, user_id = self._scope(user_id, date_range)
         current_user = self.env.user
 
         # Get won stage ids dynamically from CRM stages
@@ -328,14 +416,21 @@ class CRMDashboard(models.AbstractModel):
         cr.execute(f"""
             SELECT s.id, s.name->>%s AS name,
                    COUNT(l.id) FILTER (WHERE l.active = true) AS funnel_count,
-                   COUNT(l.id) FILTER (WHERE l.active = true) AS stage_count
+                   COUNT(l.id) FILTER (WHERE l.active = true) AS stage_count,
+                   -- a stage that never held a lead (e.g. Odoo's default stages
+                   -- left in the database) is not part of the real pipeline
+                   (COALESCE(s.is_won, false)
+                    OR EXISTS (SELECT 1 FROM crm_lead x WHERE x.stage_id = s.id)) AS used
             FROM crm_stage s
-            LEFT JOIN crm_lead l ON l.stage_id = s.id {stage_user_filter}
-            GROUP BY s.id, s.name, s.sequence
-            ORDER BY s.sequence
-        """, (lang,) + tuple(stage_params))
+            LEFT JOIN crm_lead l ON l.stage_id = s.id
+                 -- companies ticked in the switcher, like Odoo's own pipeline
+                 AND (l.company_id IS NULL OR l.company_id IN %s) {stage_user_filter}
+            GROUP BY s.id, s.name, s.sequence, s.is_won
+            ORDER BY s.sequence, s.id
+        """, (lang, tuple(self.env.companies.ids)) + tuple(stage_params))
         funnel_rows = cr.dictfetchall()
-        funnel_stages = [{"name": r["name"], "count": r["funnel_count"]} for r in funnel_rows]
+        funnel_stages = [{"id": r["id"], "name": r["name"], "count": r["funnel_count"], "used": r["used"]}
+                         for r in funnel_rows]
         stages = [{"name": r["name"], "count": r["stage_count"]} for r in funnel_rows if r["stage_count"] > 0]
 
         # ─── Pipeline Aging (replace Conversion Funnel insight) ─────────
@@ -396,7 +491,7 @@ class CRMDashboard(models.AbstractModel):
             FROM res_users u
             LEFT JOIN res_partner p ON u.partner_id = p.id
             JOIN crm_lead l ON l.user_id = u.id AND l.active = true
-            WHERE u.active = true AND u.id > 2
+            WHERE u.id > 1
               """ + owner_filter + """
             GROUP BY u.id, p.name, u.login
             HAVING COUNT(l.id) > 0
@@ -541,45 +636,52 @@ class CRMDashboard(models.AbstractModel):
         # Stale-lead count: parked 30+ days in a dead/lost stage with no
         # lost_reason_id ever set. Dead stages are resolved by name; if the
         # tenant has none, the metric is 0. Uses only stock crm.lead fields.
+        # This is a point-in-time backlog metric, not a date-window metric:
+        # a lead that has been rotting for 30+ days is by definition older
+        # than the default 30-day card window, so applying the window here
+        # would always report 0. Only the salesperson scope applies.
         stale_cutoff_dt = fields.Datetime.to_string(datetime.now() - timedelta(days=30))
         stale_lead_filter = ""
         stale_params = [stale_cutoff_dt]
         if user_id:
-            stale_lead_filter = "AND user_id = %s"
+            stale_lead_filter = "AND l.user_id = %s"
             stale_params.append(user_id)
         elif not is_admin:
-            stale_lead_filter = "AND user_id IN %s"
+            stale_lead_filter = "AND l.user_id IN %s"
             stale_params.append(tuple(target_ids))
-        if date_filter:
-            stale_lead_filter = stale_lead_filter + date_filter
-            if date_params:
-                stale_params = stale_params + date_params
         dead_stage_ids = sm["dead"]
         if dead_stage_ids:
             dead_sql = ",".join(map(str, dead_stage_ids))
             cr.execute(f"""
                 SELECT COUNT(*)
-                FROM crm_lead
-                WHERE active = true
-                  AND stage_id IN ({dead_sql})
-                  AND lost_reason_id IS NULL
-                  AND write_date <= %s
+                FROM crm_lead l
+                WHERE l.active = true
+                  AND l.stage_id IN ({dead_sql})
+                  AND l.lost_reason_id IS NULL
+                  AND l.write_date <= %s
                   {stale_lead_filter}
             """, stale_params)
             stale_lead_count = cr.fetchone()[0] or 0
         else:
             stale_lead_count = 0
 
-        # Per-salesperson summary with days-since-booking
+        # Per-salesperson summary with days-since-booking and real contract
+        # sales. The dashboard's own date window is applied to the contract
+        # date (a sale is booked when the contract is dated), while lead
+        # counts keep their create_date scope.
         cr = self.env.cr
         user_filter = ""
         params = []
-        if user_id:
-            user_filter = "AND l.user_id = %s"
-            params = [user_id]
-        elif not is_admin:
+        # The ranking ignores the salesperson filter: a manager always sees the
+        # whole team; a salesperson only ever sees their own row.
+        if not is_admin:
             user_filter = "AND l.user_id = %s"
             params = [current_user.id]
+        else:
+            # The Team table is a staff view: brokerage logins are ranked in
+            # the Broker Ranking instead of posing as salespeople.
+            user_filter = "AND u.id NOT IN %s"
+            params = [tuple(self._external_broker_user_ids()) or (0,)]
         # Add date range filter
         if date_filter:
             user_filter = user_filter + date_filter
@@ -587,6 +689,59 @@ class CRMDashboard(models.AbstractModel):
                 params = params + date_params
 
         won_stage_ids_sql = ",".join(map(str, won_stage_ids)) if won_stage_ids else "0"
+
+        # Real contract sales per CRM owner (contract -> lead -> user).
+        contract_select = "0 AS contracts, 0 AS confirmed_contracts, 0::numeric AS sale_value"
+        contract_join = ""
+        contract_group_by = ""
+        contract_params = []
+        if "sale.contract" in self.env:
+            sold_sql = ",".join("'%s'" % s for s in self._SOLD_CONTRACT_STATES)
+            contract_range_sql, contract_range_params = "", []
+            range_days = {"today": 0, "7d": 6, "30d": 29, "90d": 89, "6m": 179, "12m": 364}
+            if date_range in range_days:
+                contract_range_sql = " AND c.contract_date >= CURRENT_DATE - %s"
+                contract_range_params = [range_days[date_range]]
+            elif date_range and "," in date_range:
+                try:
+                    c_start, c_end = (
+                        fields.Date.to_date(x.replace("custom", "").strip("_")).isoformat()
+                        for x in date_range.split(",", 1)
+                    )
+                    contract_range_sql = (
+                        " AND c.contract_date >= %s AND c.contract_date < (%s::date + 1)"
+                    )
+                    contract_range_params = [c_start, c_end]
+                except Exception:
+                    pass
+            contract_select = (
+                "COALESCE(cs.contracts, 0) AS contracts, "
+                "COALESCE(cs.confirmed_contracts, 0) AS confirmed_contracts, "
+                "COALESCE(cs.sale_value, 0) AS sale_value, "
+                "cs.last_contract_date AS last_contract_date"
+            )
+            contract_join = f"""
+                LEFT JOIN (
+                    SELECT cl.user_id,
+                           COUNT(c.id) AS contracts,
+                           COUNT(c.id) FILTER (WHERE c.state IN ({sold_sql})) AS confirmed_contracts,
+                           COALESCE(SUM(c.sale_price), 0) AS sale_value,
+                           MAX(c.contract_date) AS last_contract_date
+                    FROM sale_contract c
+                    JOIN crm_lead cl ON cl.id = c.lead_id
+                    WHERE c.state NOT IN ('cancelled', 'refunded')
+                      AND c.company_id IN %s
+                      {contract_range_sql}
+                    GROUP BY cl.user_id
+                ) cs ON cs.user_id = u.id
+            """
+            contract_group_by = (
+                ", cs.contracts, cs.confirmed_contracts, cs.sale_value, cs.last_contract_date"
+            )
+            contract_params = [tuple(self.env.companies.ids)] + contract_range_params
+            sales_order = "COALESCE(cs.sale_value, 0) DESC, total DESC"
+        else:
+            sales_order = "total DESC"
 
         cr.execute(f"""
             SELECT
@@ -598,14 +753,16 @@ class CRMDashboard(models.AbstractModel):
                 MAX(CASE WHEN l.active=true AND l.stage_id IN ({won_stage_ids_sql}) THEN l.date_closed END) as last_win_date,
                 MAX(l.write_date) as last_activity_date,
                 SUM(CASE WHEN l.create_date >= NOW() - INTERVAL '30 days' THEN 1 ELSE 0 END) as last_30d,
-                SUM(CASE WHEN l.create_date >= NOW() - INTERVAL '7 days' THEN 1 ELSE 0 END) as last_7d
+                SUM(CASE WHEN l.create_date >= NOW() - INTERVAL '7 days' THEN 1 ELSE 0 END) as last_7d,
+                {contract_select}
             FROM crm_lead l
             JOIN res_users u ON l.user_id = u.id
             LEFT JOIN res_partner p ON u.partner_id = p.id
-            WHERE u.active = true AND u.id > 2 {user_filter}
-            GROUP BY u.id, p.name, u.login
-            ORDER BY total DESC
-        """, params)
+            {contract_join}
+            WHERE u.id > 1 {user_filter}
+            GROUP BY u.id, p.name, u.login{contract_group_by}
+            ORDER BY {sales_order}
+        """, contract_params + params)
         salesperson_data = []
         for r in cr.dictfetchall():
             last_win = r["last_win_date"]
@@ -619,8 +776,15 @@ class CRMDashboard(models.AbstractModel):
                 days_since_act = (now - last_act.replace(tzinfo=None)).days
             else:
                 days_since_act = None
-            # "Days without booking" = days since last win; if no wins, days since last activity
-            days_without_booking = days_since_win if days_since_win is not None else days_since_act
+            last_contract = r.get("last_contract_date")
+            days_since_contract = (now.date() - last_contract).days if last_contract else None
+            # "Days without booking" = days since the last real contract;
+            # fall back to the last CRM win, then to the last activity.
+            days_without_booking = (
+                days_since_contract if days_since_contract is not None
+                else days_since_win if days_since_win is not None
+                else days_since_act
+            )
             salesperson_data.append({
                 "id": r["user_id"],
                 "name": r["name"],
@@ -632,6 +796,9 @@ class CRMDashboard(models.AbstractModel):
                 "days_since_win": days_since_win,
                 "days_since_activity": days_since_act,
                 "days_without_booking": days_without_booking,
+                "contracts": r.get("contracts") or 0,
+                "confirmed_contracts": r.get("confirmed_contracts") or 0,
+                "sale_value": round(float(r.get("sale_value") or 0), 2),
             })
 
         # Monthly activity: last 6 months of created / won / archived.
@@ -646,6 +813,14 @@ class CRMDashboard(models.AbstractModel):
             months[key] = {"created": 0, "won": 0, "lost": 0}
 
         range_start = (now - timedelta(days=180)).strftime("%Y-%m-%d")
+        # The monthly series is its own fixed 6-month window - the x-axis IS
+        # the period. The KPI date range (today/7d/30d/...) belongs to the
+        # cards, not to a trend line: applying it here emptied the movement
+        # chart, and it also filtered the closed-deals query on create_date
+        # while that query groups by date_closed, which silently dropped every
+        # deal closed in a month whose leads were created earlier. The
+        # drill-down (open_records "chart_monthly") already uses these same
+        # month bounds, so the chart and the list it opens always agree.
         month_user_filter = ""
         month_params = []
         if user_id:
@@ -654,10 +829,6 @@ class CRMDashboard(models.AbstractModel):
         elif not is_admin:
             month_user_filter = "AND l.user_id IN %s"
             month_params = [tuple(target_ids)]
-        if date_filter:
-            month_user_filter = month_user_filter + date_filter
-            if date_params:
-                month_params = month_params + date_params
 
         cr.execute(f"""
             SELECT TO_CHAR(create_date, 'YYYY-MM') AS month, COUNT(*) AS cnt
@@ -692,17 +863,28 @@ class CRMDashboard(models.AbstractModel):
         # (Teams block removed — DB has only 1 team, no insight. Replaced
         # by owner_pipeline + pipeline_by_source above.)
 
-        # All users for filter dropdown (admin only, exclude inactive)
+        # Admin-only salesperson filter. Salespeople never receive the list of
+        # other staff, so the client cannot render a "view as" control.
         all_users = []
         if is_admin:
-            for u in self.env["res.users"].search([("id", ">", 2), ("active", "=", True)]):
-                all_users.append({"id": u.id, "name": u.partner_id.name or u.login})
+            for u in self._dashboard_user_options():
+                name = u.partner_id.name or u.login
+                if not u.active:
+                    name = f"{name} (archived)"
+                all_users.append({
+                    "id": u.id,
+                    "name": name,
+                    "active": u.active,
+                })
 
         return {
             "is_admin": is_admin,
             "current_user_id": current_user.id,
             "all_users": all_users,
-            "selected_user_id": user_id,
+            # Non-admins are pinned to their own data; do not echo a user id
+            # that could make the client think it can switch person.
+            "selected_user_id": user_id if is_admin else None,
+            "refresh_interval": self._dashboard_refresh_interval(),
             "kpi": {
                 "total_leads": total_leads,
                 "pipeline": pipeline,
@@ -738,7 +920,7 @@ class CRMDashboard(models.AbstractModel):
                 "stalled_deal_rate": self._compute_stalled_deal_rate(
                     cr, lead_domain_base, is_admin, target_ids, user_id),
                 "quota_attainment": self._compute_quota_attainment(
-                    cr, confirmed_revenue, is_admin),
+                    cr, confirmed_revenue, is_admin, user_id),
                 "source_conversion": self._compute_source_conversion(
                     cr, lead_domain_base, is_admin, target_ids, user_id),
                 # ─── NEW: Date-scoped Real Estate KPIs ─────────────
@@ -775,7 +957,7 @@ class CRMDashboard(models.AbstractModel):
             # ─── Kept widgets ──────────────────────────────────────────
             "funnel": funnel_stages,
             "stages": stages,
-            "salesperson": salesperson_data[:10] if is_admin and not user_id else salesperson_data,
+            "salesperson": sorted(salesperson_data, key=lambda p: (-(p.get("won") or 0), -(p.get("leads") or 0)))[:20] if is_admin else salesperson_data,
             "monthly": monthly,
         }
 
@@ -803,12 +985,12 @@ class CRMDashboard(models.AbstractModel):
             return None
         won_sql = ",".join(map(str, won_stage_ids))
         cr.execute(f"""
-            SELECT AVG(EXTRACT(EPOCH FROM (date_closed - create_date))/86400.0) AS avg_dom
-            FROM crm_lead
-            WHERE active = true
-              AND stage_id IN ({won_sql})
-              AND date_closed IS NOT NULL
-              AND create_date IS NOT NULL
+            SELECT AVG(EXTRACT(EPOCH FROM (l.date_closed - l.create_date))/86400.0) AS avg_dom
+            FROM crm_lead l
+            WHERE l.active = true
+              AND l.stage_id IN ({won_sql})
+              AND l.date_closed IS NOT NULL
+              AND l.create_date IS NOT NULL
               {user_filter}
         """, params)
         row = cr.fetchone()
@@ -816,13 +998,12 @@ class CRMDashboard(models.AbstractModel):
 
     @api.model
     def _compute_avg_sale_price(self, cr, order_user_filter):
-        """Average confirmed sale order value."""
-        cr.execute("""
-            SELECT AVG(amount_total) FROM sale_order
-            WHERE state = 'sale'
-        """)
-        row = cr.fetchone()
-        return round(row[0], 2) if row and row[0] else None
+        """Average confirmed sale order value, scoped like the revenue cards."""
+        domain = list(order_user_filter or []) + [("state", "=", "sale")]
+        orders = self.env["sale.order"].search(domain)
+        if not orders:
+            return None
+        return round(sum(orders.mapped("amount_total")) / len(orders), 2)
 
     @api.model
     def _compute_active_listings(self, cr):
@@ -833,7 +1014,7 @@ class CRMDashboard(models.AbstractModel):
             return 0
         try:
             return self.env["sale.contract"].search_count([
-                ("state", "in", ("draft", "signed")),
+                ("state", "in", ("draft", "eoi", "booked", "confirmed", "spa_issued")),
             ])
         except Exception:
             return 0
@@ -900,10 +1081,10 @@ class CRMDashboard(models.AbstractModel):
         cutoff = fields.Datetime.to_string(datetime.now() - timedelta(days=14))
         cr.execute(f"""
             SELECT
-                COUNT(*) FILTER (WHERE write_date <= %s) AS stalled,
+                COUNT(*) FILTER (WHERE l.write_date <= %s) AS stalled,
                 COUNT(*) AS total
-            FROM crm_lead
-            WHERE active = true
+            FROM crm_lead l
+            WHERE l.active = true
               {user_filter}
         """, [cutoff] + list(params))
         row = cr.dictfetchone()
@@ -912,11 +1093,19 @@ class CRMDashboard(models.AbstractModel):
         return round(row["stalled"] / row["total"] * 100.0, 1)
 
     @api.model
-    def _compute_quota_attainment(self, cr, confirmed_revenue, is_admin):
+    def _compute_quota_attainment(self, cr, confirmed_revenue, is_admin, user_id=None):
         """Revenue vs. crm.team dashboard_target_revenue.
-        Returns None when no target is configured (tenant without quotas)."""
-        cr.execute("SELECT COALESCE(SUM(dashboard_target_revenue),0) FROM crm_team")
-        target = cr.fetchone()[0] or 0
+
+        Scoped to the selected person's teams when a salesperson filter is
+        active; admins viewing "All Users" compare against every team's
+        target. Returns None when no target is configured.
+        """
+        if user_id:
+            teams = self.env["crm.team"].search([("member_ids", "in", [user_id])])
+            target = sum(teams.mapped("dashboard_target_revenue")) if teams else 0
+        else:
+            cr.execute("SELECT COALESCE(SUM(dashboard_target_revenue),0) FROM crm_team")
+            target = cr.fetchone()[0] or 0
         if not target:
             return None
         return round(confirmed_revenue / target * 100.0, 1)
@@ -988,10 +1177,15 @@ class CRMDashboard(models.AbstractModel):
         if date_range == "12m":
             start = today - timedelta(days=364)
             return [("create_date", ">=", fields.Datetime.to_string(datetime.combine(start, datetime.min.time())))]
-        if date_range.startswith("custom"):
+        if "," in date_range:
+            # Same parser and inclusive-end semantics as _scope(), which the
+            # funnel counts use. The client sends either "custom_start,end" or
+            # a plain "YYYY-MM-DD,YYYY-MM-DD" pair.
             try:
-                parts = date_range.split(",", 1)
-                return [("create_date", ">=", parts[0]), ("create_date", "<=", parts[1])]
+                start_s, end_s = (fields.Date.to_date(x.replace("custom", "").strip("_")).isoformat()
+                                  for x in date_range.split(",", 1))
+                end_exclusive = (fields.Date.to_date(end_s) + timedelta(days=1)).isoformat()
+                return [("create_date", ">=", start_s), ("create_date", "<", end_exclusive)]
             except Exception:
                 return []
         return []
@@ -1068,8 +1262,17 @@ class CRMDashboard(models.AbstractModel):
         records behind the displayed number.
         """
         params = params or {}
-        is_admin, target_ids, lead_domain_base, date_filter, date_params = self._scope(user_id, date_range)
+        is_admin, target_ids, lead_domain_base, date_filter, date_params, user_id = self._scope(user_id, date_range)
         sm = self._stage_map()
+
+        # Sale-order drill-downs follow the same person scope as the revenue
+        # cards. Without this a salesperson could open the whole company's
+        # confirmed orders from their own KPI tile.
+        order_domain = []
+        if user_id:
+            order_domain = [("user_id", "=", user_id)]
+        elif not is_admin:
+            order_domain = [("user_id", "in", target_ids)]
 
         # ── Scorecard row 1 ──────────────────────────────────────────
         date_domain = self._date_range_domain(date_range)
@@ -1122,15 +1325,15 @@ class CRMDashboard(models.AbstractModel):
         if kind == "kpi_booked":
             return self._lead_action(_("Proposition"), lead_domain_base + [("active", "=", True), ("stage_id", "=", sm["meeting_booked"] or 0)] + date_domain)
         if kind == "kpi_revenue":
-            # confirmed_revenue sums ALL confirmed sale.order regardless of
-            # salesperson filter — mirrored here, not scoped either.
+            # Matches confirmed_revenue, which is scoped to the salesperson
+            # filter (or to the caller, for a salesperson).
             return {
                 "type": "ir.actions.act_window",
                 "name": _("Confirmed Revenue"),
                 "res_model": "sale.order",
                 "view_mode": "list,form",
                 "views": [[False, "list"], [False, "form"]],
-                "domain": [("state", "=", "sale")],
+                "domain": order_domain + [("state", "=", "sale")],
                 "context": {"create": False},
                 "target": "current",
             }
@@ -1155,7 +1358,25 @@ class CRMDashboard(models.AbstractModel):
                 "res_model": "sale.order",
                 "view_mode": "list,form",
                 "views": [[False, "list"], [False, "form"]],
-                "domain": [("state", "=", "sale")],
+                "domain": order_domain + [("state", "=", "sale")],
+                "context": {"create": False},
+                "target": "current",
+            }
+        if kind == "kpi_contract_value":
+            # Revenue Closed = property.details.get_development_kpis()
+            # sales_value: sale_price of contracts in these states, company
+            # scoped, all-time; per salesperson (contract -> lead -> user) when
+            # one is selected or the viewer is not a manager.
+            if "sale.contract" not in self.env:
+                raise UserError(_("sale.contract model not available — install sgc_offplan_rental_property_management."))
+            domain = self._sold_contract_domain(user_id)
+            return {
+                "type": "ir.actions.act_window",
+                "name": _("Closed Contract Value"),
+                "res_model": "sale.contract",
+                "view_mode": "list,form",
+                "views": [[False, "list"], [False, "form"]],
+                "domain": domain,
                 "context": {"create": False},
                 "target": "current",
             }
@@ -1168,7 +1389,7 @@ class CRMDashboard(models.AbstractModel):
                 "res_model": "sale.contract",
                 "view_mode": "list,form",
                 "views": [[False, "list"], [False, "form"]],
-                "domain": [("state", "in", ("draft", "signed"))],
+                "domain": [("state", "in", ("draft", "eoi", "booked", "confirmed", "spa_issued"))],
                 "context": {"create": False},
                 "target": "current",
             }
@@ -1179,7 +1400,7 @@ class CRMDashboard(models.AbstractModel):
                 "res_model": "sale.order",
                 "view_mode": "list,form",
                 "views": [[False, "list"], [False, "form"]],
-                "domain": [("state", "=", "sale")],
+                "domain": order_domain + [("state", "=", "sale")],
                 "context": {"create": False},
                 "target": "current",
             }
@@ -1196,7 +1417,7 @@ class CRMDashboard(models.AbstractModel):
                 "res_model": "sale.contract",
                 "view_mode": "list,form",
                 "views": [[False, "list"], [False, "form"]],
-                "domain": [("state", "in", ("draft", "signed"))],
+                "domain": [("state", "in", ("draft", "eoi", "booked", "confirmed", "spa_issued"))],
                 "context": {"create": False},
                 "target": "current",
             }
@@ -1225,16 +1446,18 @@ class CRMDashboard(models.AbstractModel):
 
         # ── Qualification & Gate Compliance (sgc_sales_playbook) ───
         if kind == "qual_gate_pass_rate":
+            # Point-in-time snapshot: the count is not date-windowed, so the
+            # list must not be either.
             return self._lead_action(_("Gateable Deals (Meeting Booked+)"), lead_domain_base + [
                 ("active", "=", True), ("stage_id.sequence", ">=", 7),
-            ] + date_domain)
+            ])
         if kind == "qual_stalled":
             stall_cutoff = fields.Datetime.to_string(datetime.now() - timedelta(weeks=3))
             return self._lead_action(_("Stalled 3+ Weeks"), lead_domain_base + [
                 ("active", "=", True),
                 ("date_last_stage_update", "!=", False),
                 ("date_last_stage_update", "<=", stall_cutoff),
-            ] + date_domain)
+            ])
         if kind == "qual_objection_conversion":
             if "sgc.lead.objection" not in self.env:
                 raise UserError(_("Objection tracking isn't installed (sgc_sales_playbook)."))
@@ -1261,7 +1484,7 @@ class CRMDashboard(models.AbstractModel):
                 ("stage_id", "in", sm["dead"] or [0]),
                 ("lost_reason_id", "=", False),
                 ("write_date", "<=", stale_cutoff_dt),
-            ] + date_domain)
+            ])
 
         # ── Charts ─────────────────────────────────────────────
         if kind == "chart_stage":
@@ -1271,9 +1494,39 @@ class CRMDashboard(models.AbstractModel):
             return self._lead_action(_("Pipeline: %s", stage_name), lead_domain_base + [
                 ("active", "=", True), ("stage_id.name", "=", stage_name),
             ] + date_domain)
+        if kind in ("market_leads", "market_contracts"):
+            markets, _meta = self._market_index(user_id, date_range)
+            b = markets.get(params.get("code")) or {}
+            ctx = {"active_test": False}
+            if kind == "market_leads":
+                ids, title = b.get("lead_ids", []), b.get("name", "")
+                month = params.get("month")
+                if month:
+                    # A point of the market lead-movement chart: that month only.
+                    ids = [i for i in ids if b["lead_month"].get(i) == month]
+                    title = "%s, %s" % (title, month)
+                return self._lead_action(_("Leads: %s", title), [("id", "in", ids)], ctx)
+            return {
+                "type": "ir.actions.act_window", "name": _("Buyers: %s", b.get("name", "")),
+                "res_model": "sale.contract", "view_mode": "list,form",
+                "views": [[False, "list"], [False, "form"]],
+                "domain": [("id", "in", b.get("contract_ids", []))],
+                "context": {"create": False, **ctx}, "target": "current",
+            }
+        if kind == "funnel_layer":
+            # Active leads currently in the clicked stage, with the same
+            # user/date scope as the number on the layer.
+            stage_ids = params.get("stage_ids") or []
+            if not stage_ids:
+                stage_name = params.get("stage_name")
+                stage_ids = self.env["crm.stage"].search([("name", "=", stage_name)]).ids if stage_name else []
+            return self._lead_action(_("Funnel: %s", params.get("stage_name") or ""),
+                                     lead_domain_base + [
+                                         ("active", "=", True),
+                                         ("stage_id", "in", stage_ids),
+                                     ] + date_domain)
         if kind == "chart_funnel":
-            # "Conversion Funnel" — all-time (active + archived) per stage,
-            # matching funnel_stages' f_domain (no active filter).
+            # Legacy all-time (active + archived) per-stage drill-down.
             stage_name = params.get("stage_name")
             return self._lead_action(_("Funnel: %s", stage_name), lead_domain_base + [
                 ("stage_id.name", "=", stage_name),
@@ -1286,7 +1539,7 @@ class CRMDashboard(models.AbstractModel):
         if kind == "chart_owner":
             owner_id = params.get("owner_id")
             owner = self.env["res.users"].browse(owner_id)
-            return self._lead_action(_("Pipeline: %s", owner.display_name), [
+            return self._lead_action(_("Pipeline: %s", owner.display_name), lead_domain_base + [
                 ("active", "=", True), ("user_id", "=", owner_id),
             ] + date_domain)
         if kind == "chart_source":
@@ -1321,7 +1574,12 @@ class CRMDashboard(models.AbstractModel):
 
     @api.model
     def get_salesperson_detail(self, user_id):
-        """Return detailed productivity data for a single salesperson."""
+        """Return detailed productivity data for a single salesperson.
+
+        Admins can open anyone's card. A salesperson is pinned to their own
+        id, so the detail endpoint cannot be used to read a colleague's book.
+        """
+        user_id = self._effective_user_id(user_id) or self.env.user.id
         cr = self.env.cr
 
         won_stage_ids = self.env["crm.stage"].search([("is_won", "=", True)]).ids
@@ -1399,6 +1657,28 @@ class CRMDashboard(models.AbstractModel):
             "stage": r["stage"] or "Unassigned",
         } for r in cr.dictfetchall()]
 
+        # Real contract sales attributed to this salesperson (contract -> lead
+        # -> owner), so the detail panel shows booked value, not just leads.
+        sales = {"contracts": 0, "confirmed": 0, "value": 0.0}
+        if "sale.contract" in self.env:
+            sold_sql = ",".join("'%s'" % s for s in self._SOLD_CONTRACT_STATES)
+            cr.execute(f"""
+                SELECT COUNT(c.id),
+                       COUNT(c.id) FILTER (WHERE c.state IN ({sold_sql})),
+                       COALESCE(SUM(c.sale_price), 0)
+                FROM sale_contract c
+                JOIN crm_lead l ON l.id = c.lead_id
+                WHERE l.user_id = %s
+                  AND c.state NOT IN ('cancelled', 'refunded')
+                  AND c.company_id IN %s
+            """, (user_id, tuple(self.env.companies.ids)))
+            contracts, confirmed, value = cr.fetchone()
+            sales = {
+                "contracts": contracts or 0,
+                "confirmed": confirmed or 0,
+                "value": round(float(value or 0), 2),
+            }
+
         return {
             "leads": {
                 "total": row["total"] or 0,
@@ -1412,6 +1692,7 @@ class CRMDashboard(models.AbstractModel):
                 "days_since_activity": days_since_act,
                 "days_without_booking": days_since_win if days_since_win is not None else days_since_act,
             },
+            "sales": sales,
             "stages": user_stages,
             "activities": {
                 "total": act["total"] or 0,
@@ -1490,7 +1771,7 @@ class CRMDashboard(models.AbstractModel):
                 COUNT(c.id) AS count
             FROM sale_contract c
             JOIN property_details p ON c.property_id = p.id
-            WHERE c.state IN ('draft', 'signed')
+            WHERE c.state IN ('draft', 'eoi', 'booked', 'confirmed', 'spa_issued')
               {date_clause}
             GROUP BY p.property_type
             ORDER BY count DESC
@@ -1561,52 +1842,50 @@ class CRMDashboard(models.AbstractModel):
     @api.model
     def _compute_commission_summary(self, cr, order_user_filter):
         """Commission summary — expected vs earned commission by salesperson.
-        Assumes a commission_rate on sale.order or a team-level commission.
-        Returns top sellers with expected/earned commission."""
+
+        `order_user_filter` is an ORM domain (the same one the revenue cards
+        use), not a SQL fragment. Keeping it as a domain means a salesperson
+        can never see the company's top sellers or another rep's commission.
+        """
         if "sale.order" not in self.env:
             return {"expected": 0, "earned": 0, "top_sellers": []}
-        try:
-            Order = self.env["sale.order"]
-        except Exception:
-            return {"expected": 0, "earned": 0, "top_sellers": []}
-        # Commission rate fallback: try order commission field, else team config
+        Order = self.env["sale.order"]
+        base_domain = list(order_user_filter or [])
+
+        earned_orders = Order.search(base_domain + [("state", "=", "sale")])
+        expected_orders = Order.search(base_domain + [("state", "in", ("draft", "sent"))])
+        earned_revenue = sum(earned_orders.mapped("amount_total"))
+        expected_revenue = sum(expected_orders.mapped("amount_total"))
+
         commission_rate = 0.0
         if Order._fields.get("commission_rate"):
-            cr.execute("SELECT COALESCE(AVG(commission_rate), 0) FROM sale_order")
-            commission_rate = cr.fetchone()[0] or 0.0
-        # If no commission_rate field, try crm.team target revenue
-        cr.execute("""
-            SELECT COALESCE(SUM(amount_total), 0)
-            FROM sale_order so WHERE so.state = 'sale' {order_filter}
-        """.format(order_filter=order_user_filter if isinstance(order_user_filter, str) else ""))
-        earned_revenue = cr.fetchone()[0] or 0
-        cr.execute("""
-            SELECT COALESCE(SUM(amount_total), 0)
-            FROM sale_order so WHERE so.state IN ('draft', 'sent') {order_filter}
-        """.format(order_filter=order_user_filter if isinstance(order_user_filter, str) else ""))
-        expected_revenue = cr.fetchone()[0] or 0
+            rates = earned_orders.mapped("commission_rate")
+            if rates:
+                commission_rate = sum(rates) / len(rates)
 
+        scoped_orders = Order.search(base_domain) if base_domain else Order.search([
+            ("user_id", ">", 1),
+        ])
+        by_user = {}
+        for order in scoped_orders:
+            if not order.user_id:
+                continue
+            bucket = by_user.setdefault(order.user_id, {"earned": 0.0, "expected": 0.0})
+            if order.state == "sale":
+                bucket["earned"] += order.amount_total
+            elif order.state in ("draft", "sent"):
+                bucket["expected"] += order.amount_total
         top_sellers = []
-        cr.execute("""
-            SELECT u.id as user_id, COALESCE(p.name, u.login) as name,
-                   COALESCE(SUM(CASE WHEN so.state = 'sale' THEN so.amount_total ELSE 0 END), 0) as earned,
-                   COALESCE(SUM(CASE WHEN so.state IN ('draft', 'sent') THEN so.amount_total ELSE 0 END), 0) as expected
-            FROM sale_order so
-            JOIN res_users u ON so.user_id = u.id
-            LEFT JOIN res_partner p ON u.partner_id = p.id
-            WHERE so.user_id > 2
-            GROUP BY u.id, p.name, u.login
-            ORDER BY earned DESC
-            LIMIT 5
-        """)
-        for r in cr.dictfetchall():
+        for user, values in sorted(
+            by_user.items(), key=lambda item: item[1]["earned"], reverse=True
+        )[:5]:
             top_sellers.append({
-                "id": r["user_id"],
-                "name": r["name"],
-                "earned": round(r["earned"] or 0, 2),
-                "expected": round(r["expected"] or 0, 2),
-                "earned_commission": round((r["earned"] or 0) * commission_rate / 100.0, 2),
-                "expected_commission": round((r["expected"] or 0) * commission_rate / 100.0, 2),
+                "id": user.id,
+                "name": user.partner_id.name or user.login,
+                "earned": round(values["earned"], 2),
+                "expected": round(values["expected"], 2),
+                "earned_commission": round(values["earned"] * commission_rate / 100.0, 2),
+                "expected_commission": round(values["expected"] * commission_rate / 100.0, 2),
             })
         return {
             "expected": round(expected_revenue, 2),
@@ -1618,9 +1897,12 @@ class CRMDashboard(models.AbstractModel):
     @api.model
     def get_property_overview(self, user_id=None, date_range=None):
         """Developer + brokerage block: per-project inventory, collections and
-        broker / RM rankings. Reuses property.details.get_development_kpis and
-        get_sales_rankings (the Executive Dashboard's own numbers) so the two
-        dashboards can never disagree. {} when the property module is absent."""
+        broker / internal sales rankings. Reuses
+        property.details.get_development_kpis (the Executive Dashboard's own
+        numbers) so the two dashboards can never disagree. {} when the
+        property module is absent."""
+        user_id = self._effective_user_id(user_id)
+        is_admin = self._is_admin()
         if "property.details" not in self.env:
             return {}
         from datetime import timedelta
@@ -1639,9 +1921,11 @@ class CRMDashboard(models.AbstractModel):
             k = Prop.get_development_kpis(flt)
         except Exception:
             return {}
-        ranks = self._rankings(d_from, d_to)
+        ranks = self._rankings(d_from, d_to) if is_admin else {"brokers": [], "rms": []}
         self.env.cr.execute("SELECT COALESCE(SUM(sale_price), 0) FROM sale_contract WHERE state = 'draft'")
         k["draft_value"] = self.env.cr.fetchone()[0]
+        if user_id:
+            k.update(self._salesperson_contract_kpis(user_id))
         names = {p.code: p.name for p in self.env["property.project"].sudo().search([])}
         projects = [
             {"name": names.get(code) or code or "—", "units": v["units"], "sold": v["sold"],
@@ -1660,13 +1944,275 @@ class CRMDashboard(models.AbstractModel):
         }
 
     @api.model
+    def _sold_contract_domain(self, user_id=None):
+        """Sold contracts behind Revenue Closed / Collection / Balance Due. A
+        contract belongs to the salesperson of its lead (every sold contract
+        has one), the same rule as the market and ranking numbers."""
+        # The property module's own sold states (not _SOLD_CONTRACT_STATES,
+        # which also counts bookings), so the company total stays identical.
+        dom = [("state", "in", ("spa_signed", "certificate_issued", "in_progress", "handover")),
+               ("company_id", "in", self.env.companies.ids)]
+        if user_id:
+            dom.append(("lead_id.user_id", "=", user_id))
+        return dom
+
+    @api.model
+    def _salesperson_contract_kpis(self, user_id):
+        """property.details.get_development_kpis ignores the salesperson, so
+        recompute its contract figures for one salesperson with the same
+        formulas: collected = paid installments, balance due = price - paid
+        (net of fees) + unit admin fees + registration fees."""
+        Contract = self.env["sale.contract"].sudo()
+        sold = Contract.search(self._sold_contract_domain(user_id))
+        sales_value = sum(c.sale_price or 0.0 for c in sold)
+        paid = self.env["sale.contract.installment"].sudo().search([
+            ("state", "=", "paid"), ("contract_id.company_id", "in", self.env.companies.ids),
+            ("contract_id.lead_id.user_id", "=", user_id)])
+        collected = sum(i.amount or 0.0 for i in paid)
+        units = sold.mapped("property_id")
+        balance = sum((c.sale_price or 0.0) - ((c.total_paid or 0.0) - (c.total_paid_fees or 0.0)) for c in sold)
+        balance += sum(units.mapped("admin_fee")) + sum(c.offplan_reg_fee_amount or 0.0 for c in sold)
+        area = sum(u.area or 0.0 for u in units)
+        drafts = Contract.search([("state", "=", "draft"), ("lead_id.user_id", "=", user_id)])
+        return {
+            "sales_value": sales_value, "collected": collected, "balance_due": balance,
+            "collection_pct": 100.0 * collected / sales_value if sales_value else 0.0,
+            "sold_units": len(sold), "avg_psf_sold": sales_value / area if area else 0.0,
+            "draft_value": sum(c.sale_price or 0.0 for c in drafts),
+        }
+
+    # --- Markets: where leads come from and where buyers come from ---
+    # Phone codes shared by several countries resolve to the main market.
+    _SHARED_PHONE_CODE = {"1": "US", "7": "RU", "44": "GB", "47": "NO", "61": "AU",
+                          "39": "IT", "212": "MA", "262": "RE", "358": "FI", "590": "GP", "599": "CW"}
+
+    @api.model
+    def _market_index(self, user_id=None, date_range=None):
+        """Locate every scoped lead and every sold contract in a country.
+
+        Lead country: the lead's own country, else its contact's country, else
+        the country code of the client's phone number (+/00 prefix, or a UAE
+        mobile 05xxxxxxxx). Contract country: the buyer's nationality, else the
+        country of the contract's lead. Shared by get_market_data (numbers)
+        and open_records (click-through), so both always describe the same
+        records. Returns (markets, meta): markets = {code: {name, lead_ids,
+        converted_ids, contract_ids, value}}."""
+        import re
+        _a, _t, base, _df, _dp, user_id = self._scope(user_id, date_range)
+        is_admin = self._is_admin()
+        # Same lead scope as the funnel SQL: every company of the group (leads
+        # are filed under sister companies, contracts under one), limited to a
+        # salesperson's own leads by `base`. Lists opened from here follow the
+        # company switcher, like every Odoo list.
+        Lead = self.env["crm.lead"].sudo().with_context(active_test=False)
+        leads = Lead.search(base + self._date_range_domain(date_range))
+
+        by_code = {}
+        for c in self.env["res.country"].sudo().search([("phone_code", ">", 0)]):
+            by_code.setdefault(str(c.phone_code), []).append(c)
+        uae = self.env.ref("base.ae", raise_if_not_found=False)
+
+        def phone_country(num):
+            d = re.sub(r"[^\d+]", "", num or "")
+            if d.startswith("00"):
+                d = "+" + d[2:]
+            if not d.startswith("+"):
+                return uae if (uae and d.startswith("05") and len(d) == 10) else None
+            d = d[1:]
+            for k in (4, 3, 2, 1):
+                cands = by_code.get(d[:k])
+                if cands:
+                    if len(cands) == 1:
+                        return cands[0]
+                    pref = self._SHARED_PHONE_CODE.get(d[:k])
+                    return next((c for c in cands if c.code == pref), cands[0])
+            return None
+
+        markets, how = {}, {"lead": 0, "contact": 0, "phone": 0, "unknown": 0}
+
+        def bucket(country):
+            return markets.setdefault(country.code, {"name": country.name, "lead_ids": [], "converted_ids": [],
+                                                     "contract_ids": [], "value": 0.0, "lead_month": {}})
+
+        lead_country = {}
+        has_mobile = "mobile" in Lead._fields
+        for lead in leads:
+            c, src = lead.country_id, "lead"
+            if not c:
+                c, src = lead.partner_id.country_id, "contact"
+            if not c:
+                mobile = lead.mobile if has_mobile else False  # crm.lead.mobile is gone in Odoo 19
+                c, src = phone_country(lead.phone or mobile or lead.partner_id.phone), "phone"
+            if not c:
+                how["unknown"] += 1
+                continue
+            how[src] += 1
+            lead_country[lead.id] = c
+            b = bucket(c)
+            b["lead_ids"].append(lead.id)
+            b["lead_month"][lead.id] = lead.create_date.strftime("%Y-%m")
+
+        if "sale.contract" in self.env:
+            Contract = self.env["sale.contract"].sudo()
+            today = fields.Date.context_today(self)
+            days = {"today": 0, "7d": 6, "30d": 29, "90d": 89, "6m": 179, "12m": 364}
+            dom = [("state", "in", ("spa_signed", "certificate_issued", "in_progress", "handover")),
+                   ("company_id", "in", self.env.companies.ids)]
+            if date_range in days:
+                dom.append(("contract_date", ">=", today - timedelta(days=days[date_range])))
+            elif date_range and "," in date_range:
+                try:
+                    d_from, d_to = (fields.Date.to_date(x.replace("custom", "").strip("_"))
+                                    for x in date_range.split(",", 1))
+                    dom += [("contract_date", ">=", d_from), ("contract_date", "<=", d_to)]
+                except Exception:
+                    pass
+            if user_id or not is_admin:
+                # A salesperson's buyers are the contracts of their own leads.
+                dom.append(("lead_id", "in", leads.ids))
+            nat = "buyer_nationality_id" in Contract._fields
+            for c in Contract.search(dom):
+                if c.lead_id.id in lead_country:
+                    bucket(lead_country[c.lead_id.id])["converted_ids"].append(c.lead_id.id)
+                country = (c.buyer_nationality_id if nat else False) or lead_country.get(c.lead_id.id)
+                if country:
+                    b = bucket(country)
+                    b["contract_ids"].append(c.id)
+                    b["value"] += c.sale_price or 0.0
+        for b in markets.values():
+            b["converted_ids"] = sorted(set(b["converted_ids"]))
+        return markets, {"leads": len(leads), "located": how}
+
+    @api.model
+    def get_market_data(self, user_id=None, date_range=None):
+        """Market table + KPIs for the marketing-investment section."""
+        user_id = self._effective_user_id(user_id)
+        markets, meta = self._market_index(user_id, date_range)
+        tot_leads = sum(len(b["lead_ids"]) for b in markets.values())
+        tot_value = sum(b["value"] for b in markets.values())
+        home = self.env.company.country_id.code or "AE"
+        rows = []
+        for code, b in markets.items():
+            leads, conv, buyers = len(b["lead_ids"]), len(b["converted_ids"]), len(b["contract_ids"])
+            ls = 100.0 * leads / tot_leads if tot_leads else 0.0
+            vs = 100.0 * b["value"] / tot_value if tot_value else 0.0
+            # Invest more: the market brings a bigger share of sales value than
+            # of leads. Review spend: many leads, little sales value.
+            if vs >= 3 and vs >= 1.5 * ls:
+                signal = "invest"
+            elif leads >= 10 and ls >= 2 * vs:
+                signal = "review"
+            else:
+                signal = "hold"
+            rows.append({"code": code, "name": b["name"], "leads": leads, "converted": conv,
+                         "conv_pct": round(100.0 * conv / leads, 1) if leads else None,
+                         "buyers": buyers, "value": round(b["value"], 2),
+                         "lead_share": round(ls, 1), "value_share": round(vs, 1), "signal": signal})
+        rows.sort(key=lambda r: (-r["value"], -r["leads"]))
+        with_buyers = [r for r in rows if r["buyers"]]
+        eligible = [r for r in rows if r["leads"] >= 10 and r["conv_pct"] is not None]
+        best = max(eligible, key=lambda r: (r["conv_pct"], r["leads"]), default=None)
+        intl = sum(r["value"] for r in rows if r["code"] != home)
+        located = meta["leads"] - meta["located"]["unknown"]
+        # Lead movement: leads created per month (last 12 months up to now) for
+        # the 5 markets with the most leads in that window. Same lead ids as
+        # the click-through (market_leads + month), so point = list count.
+        seen = sorted({m for b in markets.values() for m in b["lead_month"].values()})
+        months = []
+        if seen:
+            y, mo = map(int, seen[0].split("-"))
+            end = fields.Date.context_today(self).strftime("%Y-%m")
+            while True:
+                months.append("%04d-%02d" % (y, mo))
+                if months[-1] >= end:
+                    break
+                y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
+            months = months[-12:]
+        series = []
+        for code, b in markets.items():
+            per = Counter(m for m in b["lead_month"].values() if m in months)
+            if per:
+                series.append({"code": code, "name": b["name"], "total": sum(per.values()),
+                               "data": [per.get(m, 0) for m in months]})
+        series.sort(key=lambda r: -r["total"])
+        return {
+            "movement": {"months": months, "series": series[:5]},
+            "rows": rows[:15],
+            "kpi": {
+                "top_market": with_buyers[0] if with_buyers else None,
+                "buyer_markets": len(with_buyers),
+                "intl_value_pct": round(100.0 * intl / tot_value, 1) if tot_value else None,
+                "best_conv": best,
+                "located_pct": round(100.0 * located / meta["leads"], 1) if meta["leads"] else None,
+                "located": meta["located"], "leads": meta["leads"],
+                "converted": sum(len(b["converted_ids"]) for b in markets.values()),
+                "located_leads": tot_leads,
+            },
+        }
+
+    # Contract states that represent a real sale. Draft / EOI are not yet
+    # sales, and cancelled / refunded contracts are excluded from value.
+    _SOLD_CONTRACT_STATES = (
+        "booked", "confirmed", "spa_issued", "spa_signed",
+        "certificate_issued", "in_progress", "handover",
+    )
+
+    @api.model
+    def _external_broker_user_ids(self):
+        """User ids that represent external brokerages, not in-house staff.
+
+        Registered brokers carry the ``sgc_is_broker`` flag and are portal
+        users (``share=True``). Legacy brokerage logins created before the
+        registration flow (e.g. "DECA Brokerage") carry no flag at all, so
+        their partner name is also matched against the comma-separated
+        keyword list in the ``sgc_crm_dashboard.external_broker_keywords``
+        system parameter. Keeping the list in a parameter lets a tenant add
+        its own brokerages without a code change.
+        """
+        User = self.env["res.users"].sudo().with_context(active_test=False)
+        Partner = self.env["res.partner"].sudo()
+        domain = [("share", "=", True)]
+        for field in ("sgc_is_broker", "is_commission_agent"):
+            if field in User._fields:
+                domain = ["|"] + domain + [(field, "=", True)]
+        ids = set(User.search(domain).ids)
+        if "user_type" in Partner._fields:
+            ids.update(User.search([("partner_id.user_type", "=", "broker")]).ids)
+        raw = self.env["ir.config_parameter"].sudo().get_param(
+            "sgc_crm_dashboard.external_broker_keywords",
+            "brokerage,brokers,realty,real estate,estates,properties",
+        ) or ""
+        for term in (t.strip() for t in raw.split(",")):
+            if term:
+                ids.update(User.search([("partner_id.name", "ilike", term)]).ids)
+        # Explicit overrides for tenants whose accounts do not follow the
+        # naming convention: add known brokerage logins by id, and force any
+        # mis-detected staff member back into the internal list.
+        def _param_ids(key):
+            val = self.env["ir.config_parameter"].sudo().get_param(key, "") or ""
+            return {int(t) for t in val.replace(";", ",").split(",") if t.strip().isdigit()}
+        ids.update(_param_ids("sgc_crm_dashboard.external_broker_user_ids"))
+        ids.difference_update(_param_ids("sgc_crm_dashboard.internal_salesperson_user_ids"))
+        return ids
+
+    @api.model
     def _rankings(self, date_from=False, date_to=False, limit=10):
-        """Top brokers and RMs by contract value, from sale.contract and its
-        commission lines: broker = external commission recipient, RM = internal
-        'manager' recipient (generic roles such as Head of Sales are skipped).
-        Cancelled contracts excluded; each contract counts once per person."""
+        """Top external brokers and internal salespeople by real contract value.
+
+        Internal sales are attributed through the CRM lead that generated the
+        contract (``sale_contract.lead_id`` -> ``crm_lead.user_id``), i.e. the
+        salesperson who actually owned and closed the deal — not through the
+        sparse internal commission lines. Brokerage logins are excluded from
+        the internal bucket and ranked in the broker bucket instead.
+
+        Broker rankings combine external commission recipients with brokerage
+        contract owners, so a broker with no commission line (e.g. an imported
+        brokerage account such as DECA) still shows its real contracts.
+        Cancelled / refunded contracts are excluded and each contract counts
+        once per person.
+        """
         out = {"brokers": [], "rms": []}
-        if "property.commission.line" not in self.env:
+        if "sale.contract" not in self.env:
             return out
         cr = self.env.cr
         extra, params = "", []
@@ -1676,70 +2222,134 @@ class CRMDashboard(models.AbstractModel):
         if date_to:
             extra += " AND c.contract_date <= %s"
             params.append(date_to)
-        for bucket, cond in (("brokers", "l.category = 'external'"),
-                             ("rms", "l.category = 'internal' AND l.role = 'manager'")):
+        sold_sql = ",".join("'%s'" % s for s in self._SOLD_CONTRACT_STATES)
+        cancelled_sql = "'cancelled', 'refunded'"
+        company_ids = tuple(self.env.companies.ids)
+        broker_ids = tuple(self._external_broker_user_ids()) or (0,)
+
+        # External brokers: commission recipients UNION brokerage contract owners
+        if "property.commission.line" in self.env:
             cr.execute(f"""
-                WITH pc AS (
-                    SELECT DISTINCT l.partner_id, l.contract_id
-                    FROM property_commission_line l WHERE {cond} AND l.partner_id IS NOT NULL
+                WITH ext_pairs AS (
+                    SELECT l.partner_id, l.contract_id
+                    FROM property_commission_line l
+                    WHERE l.category = 'external' AND l.partner_id IS NOT NULL
+                    UNION
+                    SELECT u.partner_id, c.id
+                    FROM sale_contract c
+                    JOIN crm_lead l ON l.id = c.lead_id
+                    JOIN res_users u ON u.id = l.user_id
+                    WHERE u.id IN %s
                 )
                 SELECT p.id, p.name, COUNT(*),
-                       COUNT(*) FILTER (WHERE c.state IN ('signed', 'completed')),
+                       COUNT(*) FILTER (WHERE c.state IN ({sold_sql})),
                        COALESCE(SUM(c.sale_price), 0)
-                FROM pc JOIN sale_contract c ON c.id = pc.contract_id
-                JOIN res_partner p ON p.id = pc.partner_id
-                WHERE c.state <> 'cancelled' AND c.company_id IN %s {extra}
-                GROUP BY p.id, p.name ORDER BY 5 DESC, 3 DESC, 2 LIMIT %s
-            """, [tuple(self.env.companies.ids)] + params + [limit])
-            out[bucket] = [
-                {"id": r[0], "name": r[1], "deals": r[2], "confirmed": r[3], "value": round(r[4], 2), "rank": n}
+                FROM ext_pairs x
+                JOIN sale_contract c ON c.id = x.contract_id
+                JOIN res_partner p ON p.id = x.partner_id
+                WHERE c.state NOT IN ({cancelled_sql})
+                  AND c.company_id IN %s {extra}
+                GROUP BY p.id, p.name
+                ORDER BY 5 DESC, 3 DESC, 2
+                LIMIT %s
+            """, [broker_ids, company_ids] + params + [limit])
+            out["brokers"] = [
+                {"id": r[0], "name": r[1], "deals": r[2], "confirmed": r[3],
+                 "value": round(float(r[4] or 0), 2), "rank": n}
                 for n, r in enumerate(cr.fetchall(), 1)
             ]
+
+        # Internal salespeople: contract-owning CRM users, brokerages removed
+        cr.execute(f"""
+            SELECT u.id, COALESCE(p.name, u.login), COUNT(DISTINCT c.id),
+                   COUNT(DISTINCT c.id) FILTER (WHERE c.state IN ({sold_sql})),
+                   COALESCE(SUM(c.sale_price), 0)
+            FROM sale_contract c
+            JOIN crm_lead l ON l.id = c.lead_id
+            JOIN res_users u ON u.id = l.user_id
+            LEFT JOIN res_partner p ON p.id = u.partner_id
+            WHERE c.state NOT IN ({cancelled_sql})
+              AND c.company_id IN %s
+              AND u.id NOT IN %s {extra}
+            GROUP BY u.id, p.name, u.login
+            ORDER BY 5 DESC, 3 DESC, 2
+            LIMIT %s
+        """, [company_ids, broker_ids] + params + [limit])
+        out["rms"] = [
+            {"id": r[0], "name": r[1], "deals": r[2], "confirmed": r[3],
+             "value": round(float(r[4] or 0), 2), "rank": n}
+            for n, r in enumerate(cr.fetchall(), 1)
+        ]
         return out
 
     @api.model
-    def get_ticker(self):
+    def get_ticker(self, user_id=None):
         """Headlines for the screen-mode news ticker: [{kind, text}], kind in
         win | alert | info. Built from live data; no client names (it is shown
         on a shared screen). An optional free-text banner can be set in
-        ir.config_parameter ``sgc_crm_dashboard.ticker_message``."""
+        ir.config_parameter ``sgc_crm_dashboard.ticker_message``.
+
+        The same person scope as the dashboard applies: admins viewing all
+        users get the company feed, everyone else only sees their own wins,
+        new leads and overdue follow-ups.
+        """
+        user_id = self._effective_user_id(user_id)
         cr = self.env.cr
         items = []
         msg = self.env["ir.config_parameter"].sudo().get_param("sgc_crm_dashboard.ticker_message")
         if msg:
             items.append({"kind": "info", "text": msg})
 
+        lead_filter = ""
+        lead_params = []
+        activity_filter = ""
+        activity_params = []
+        if user_id:
+            lead_filter = " AND l.user_id = %s"
+            lead_params = [user_id]
+            activity_filter = " AND a.user_id = %s"
+            activity_params = [user_id]
+
         won_ids = self.env["crm.stage"].search([("is_won", "=", True)]).ids
         if won_ids:
-            cr.execute("""
+            cr.execute(f"""
                 SELECT COALESCE(p.name, u.login), COUNT(*)
                 FROM crm_lead l JOIN res_users u ON u.id = l.user_id
                 LEFT JOIN res_partner p ON p.id = u.partner_id
                 WHERE l.stage_id IN %s AND l.date_closed >= CURRENT_DATE
+                  {lead_filter}
                 GROUP BY 1 ORDER BY 2 DESC LIMIT 3
-            """, (tuple(won_ids),))
+            """, [tuple(won_ids)] + lead_params)
             for name, n in cr.fetchall():
                 items.append({"kind": "win", "text": f"{name} closed {n} deal{'s' if n > 1 else ''} today"})
 
-        cr.execute("SELECT COUNT(*) FROM crm_lead WHERE active AND create_date >= CURRENT_DATE")
+        cr.execute(
+            "SELECT COUNT(*) FROM crm_lead l "
+            "WHERE l.active AND l.create_date >= CURRENT_DATE" + lead_filter,
+            lead_params,
+        )
         n = cr.fetchone()[0]
         if n:
             items.append({"kind": "info", "text": f"{n} new lead{'s' if n > 1 else ''} received today"})
 
-        cr.execute("""
-            SELECT COUNT(*) FROM mail_activity
-            WHERE res_model = 'crm.lead' AND date_deadline < CURRENT_DATE
-        """)
+        cr.execute(
+            "SELECT COUNT(*) FROM mail_activity a "
+            "WHERE a.res_model = 'crm.lead' AND a.date_deadline < CURRENT_DATE"
+            + activity_filter,
+            activity_params,
+        )
         n = cr.fetchone()[0]
         if n:
             items.append({"kind": "alert", "text": f"{n} overdue follow-up{'s' if n > 1 else ''} need attention"})
 
-        if "sale.contract" in self.env:
+        # Contract value / broker rankings are company-wide and cannot be
+        # attributed to one CRM user, so only show them on the all-users view.
+        if not user_id and "sale.contract" in self.env:
             try:
-                for c in self.env["sale.contract"].sudo().search([("state", "in", ("signed", "completed"))], limit=5, order="id desc"):
+                for c in self.env["sale.contract"].sudo().search([("state", "in", ("spa_signed", "certificate_issued", "in_progress", "handover"))], limit=5, order="id desc"):
                     items.append({"kind": "win", "text": f"New sale: {c.property_id.name or c.name} · AED {self._abbrev(c.sale_price or 0)}"})
                 ranks = self._rankings(limit=1)
-                for label, rows in (("Top broker", ranks["brokers"]), ("Top RM", ranks["rms"])):
+                for label, rows in (("Top broker", ranks["brokers"]), ("Top salesperson", ranks["rms"])):
                     if rows:
                         items.append({"kind": "info", "text": f"{label}: {rows[0]['name']} · AED {self._abbrev(rows[0]['value'])}"})
             except Exception:

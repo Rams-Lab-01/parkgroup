@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 SGC TECH AI (https://sgctech.ai)
+    Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
+
+    Approval authorities for the sales compliance gates.
+
+    A gate that can be overridden but never actually blocked is a policy that
+    does not exist, and a gate that anyone can override is no gate at all. The
+    override is therefore limited to three named authorities: the Finance
+    Manager, the Group CFO and the CEO. Each role is its own group so that the
+    override record can say *which* authority released it.
+
+    Administrators (Settings) are given the parent group outright, so that the
+    system can always be administered without waiting for one of the three.
+
+    Odoo 19 note: ``res.groups`` no longer carries a ``category_id`` field. The
+    category is reached through ``res.groups.privilege_id`` ->
+    ``res.groups.privilege.category_id``, so a privilege record is the required
+    intermediate. Using the pre-19 ``category_id`` field here fails with
+    ``ValueError: Invalid field 'category_id' in 'res.groups'``.
+
+    Access model for the property management records
+    =================================================
+    The two groups above carry the access rules for the property management
+    records in ``security/ir.model.access.csv``:
+
+      * ``group_compliance_reader`` may read them, because the compliance
+        state of a contract or a commission is read from those records;
+      * ``group_commission_override`` may additionally write the
+        transactional ones, because approving a commission and grandfathering
+        a contract are both writes.
+
+    The rules are needed for every compliance officer, not only for the demo
+    user: ``ir.model.access`` is enforced even for the Administrator group, so
+    an officer without these rules is refused with "You are not allowed to
+    access 'Sale Contract' (sale.contract) records", and Odoo 19 hides any
+    menu whose action points at a model the user may not read.
+
+    The matching menus are widened in ``views/compliance_access_menus.xml``.
+-->
+<odoo>
+    <data noupdate="1">
+
+        <record id="module_sgc_compliance" model="ir.module.category">
+            <field name="name">Sales Compliance</field>
+            <field name="description">Access rights for the sales, SPA and commission compliance gates</field>
+        </record>
+
+        <record id="res_groups_privilege_sgc_compliance" model="res.groups.privilege">
+            <field name="name">Sales Compliance</field>
+            <field name="category_id" ref="module_sgc_compliance"/>
+        </record>
+
+        <!-- Reader: may read the compliance state and the decision trail. -->
+        <record id="group_compliance_reader" model="res.groups">
+            <field name="name">Compliance report reader</field>
+            <field name="privilege_id" ref="res_groups_privilege_sgc_compliance"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+            <field name="comment">May read the compliance state of parties, contracts and commissions, and the decision trail.</field>
+        </record>
+
+        <!-- Override approver: the permission the gate itself checks. -->
+        <record id="group_commission_override" model="res.groups">
+            <field name="name">Compliance override approver</field>
+            <field name="privilege_id" ref="res_groups_privilege_sgc_compliance"/>
+            <field name="implied_ids" eval="[(4, ref('group_compliance_reader'))]"/>
+            <field name="comment">May release a sale, an SPA or a commission that does not yet meet the compliance conditions. The decision is recorded with a mandatory reason.</field>
+        </record>
+
+        <!-- The three named authorities. -->
+        <record id="group_override_fm" model="res.groups">
+            <field name="name">Override approver - Finance Manager</field>
+            <field name="privilege_id" ref="res_groups_privilege_sgc_compliance"/>
+            <field name="implied_ids" eval="[(4, ref('group_commission_override'))]"/>
+        </record>
+
+        <record id="group_override_gcfo" model="res.groups">
+            <field name="name">Override approver - Group CFO</field>
+            <field name="privilege_id" ref="res_groups_privilege_sgc_compliance"/>
+            <field name="implied_ids" eval="[(4, ref('group_commission_override'))]"/>
+        </record>
+
+        <record id="group_override_ceo" model="res.groups">
+            <field name="name">Override approver - CEO</field>
+            <field name="privilege_id" ref="res_groups_privilege_sgc_compliance"/>
+            <field name="implied_ids" eval="[(4, ref('group_commission_override'))]"/>
+        </record>
+
+        <!-- Administrators can always administer the gates. -->
+        <record id="base.group_system" model="res.groups">
+            <field name="implied_ids"
+                   eval="[(4, ref('sgc_sales_compliance_gate.group_commission_override'))]"/>
+        </record>
+
+    </data>
+</odoo>

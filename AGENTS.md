@@ -3,6 +3,48 @@
 ## Project Overview
 This repository contains custom Odoo 19 addons for Parkgroup's real estate brokerage platform.
 
+## Workspace Layout
+The repository root doubles as the working directory (reorganised 2026-10-21).
+Only `addons/`, `recon_work/`, `odoo_mcp/`, `vps_mcp/`, `audit/` and `.github/` are version-controlled.
+
+```
+addons/            Odoo 19 addon source (tracked)
+recon_work/        reconciliation working data (tracked)
+odoo_mcp/ vps_mcp/ MCP tooling (tracked)
+audit/             dated audit/engagement workspaces: deliverables, evidence, scripts (tracked)
+scripts/           one-off dev scripts: odoo/ ops/ db/ assets/ migration/
+docs/              notes, plans, email templates        (not tracked)
+data/              source workbooks (.xlsx)             (not tracked)
+reports/           generated PDF / HTML deliverables    (not tracked)
+assets/images/     image and media assets               (not tracked)
+archive/           superseded artifacts, session logs, migration batches
+projects/          self-contained project workspaces (own git repos)
+backups/           database dumps
+```
+
+Anything added to the root outside these folders should be placed in the matching
+category folder, not left loose. `docs/RECOVERY_2026-10-21.md` records the
+reorganisation and the files that could not be recovered.
+
+### `audit/` convention
+
+Each engagement gets its own dated folder: `audit/<topic>-<YYYY-MM-DD>/`.
+
+```
+audit/<topic>-<date>/
+  README.md        index: which artefact answers which question, launch instructions
+  deliverables/    the numbered artefacts (01..11) + evidence/ for machine output
+  evidence/        raw discovery transcripts (SQL output, service logs)
+  scripts/         the SQL / shell used for discovery, kept so claims can be re-run
+  simulation/      interactive simulations (static, no build step, vendored deps)
+```
+
+Simulation convention: the decision engine is DOM-free so the browser and the
+headless harness (`simulation/tests/run-scenarios.mjs`) execute identical logic,
+and every rule must trace to the live implementation. Where the live system does
+**not** enforce a control, the simulation must reproduce that gap rather than
+invent an idealised one.
+
 ## Odoo Version
 **Target: Odoo 19**. The manifests declare version `19.0.x.x`. All code uses Odoo 17+ idioms
 (`from odoo.fields import Domain`, `models.Constraint`, `models.UniqueIndex`).

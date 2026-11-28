@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 SGC TECH AI
+     Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details. -->
+<odoo>
+
+    <!-- ======================================================
+         SALE CONTRACT — compliance state on the form
+    ====================================================== -->
+    <record id="sale_contract_form_view_compliance" model="ir.ui.view">
+        <field name="name">sale.contract.form.compliance</field>
+        <field name="model">sale.contract</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.sale_contract_form_view"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//header" position="inside">
+                <!-- Grandfather hidden 2026-10-24 at founder request: contracts kept in draft hit the
+                     stage dead-end and this button would offer a way out. To surface it back,
+                     restore invisible to the expression below.
+                     <button name="action_sgc_grandfather" type="object"
+                             string="Grandfather"
+                             groups="sgc_sales_compliance_gate.group_commission_override"
+                             invisible="sgc_compliance_grandfathered"
+                             help="Mark this contract as imported before the compliance gates were introduced. It is exempt from the gates, and the exemption is audited."/>
+                  -->
+                <button name="action_sgc_ungrandfather" type="object"
+                        string="Remove Exemption"
+                        groups="sgc_sales_compliance_gate.group_commission_override"
+                        invisible="not sgc_compliance_grandfathered"/>
+            </xpath>
+
+            <xpath expr="//sheet/div[@name='button_box']" position="after">
+                <div class="alert alert-danger" role="alert" invisible="sgc_compliance_clear or not sgc_compliance_blockers">
+                    <strong>Compliance — this contract is not yet clear:</strong>
+                    <field name="sgc_compliance_blockers" nolabel="1" readonly="1"/>
+                </div>
+                <group name="sgc_compliance" string="Compliance">
+                    <field name="sgc_compliance_clear"/>
+                    <field name="sgc_compliance_grandfathered"/>
+                </group>
+            </xpath>
+
+            <!-- Commission line columns -->
+            <xpath expr="//field[@name='commission_line_ids']/list/field[@name='state']" position="after">
+                <field name="sgc_is_eligible" readonly="1" optional="show"/>
+                <field name="sgc_vat_registration" readonly="1" optional="hide"/>
+                <field name="sgc_tax_mismatch" readonly="1" optional="hide"
+                       decoration-danger="sgc_tax_mismatch"/>
+            </xpath>
+
+        </field>
+    </record>
+
+    <!-- ======================================================
+         SALE CONTRACT — compliance column on the list
+    ====================================================== -->
+    <record id="sale_contract_list_view_compliance" model="ir.ui.view">
+        <field name="name">sale.contract.list.compliance</field>
+        <field name="model">sale.contract</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.sale_contract_list_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='overall_payment_state']" position="after">
+                <field name="sgc_compliance_clear" optional="hide"
+                       decoration-success="sgc_compliance_clear"
+                       decoration-danger="not sgc_compliance_clear"/>
+                <field name="sgc_compliance_grandfathered" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

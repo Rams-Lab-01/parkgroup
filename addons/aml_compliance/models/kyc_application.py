@@ -104,22 +104,34 @@ class KYCApplicationAML(models.Model):
                     message_type='notification',
                 )
 
-            screening_results = self.env['aml.screening.result'].screen_partner(
-                rec.partner_id,
-                screening_type='onboarding',
+            # The caller may have screened the partner already - a compliance
+            # gate screens *before* approving so that a sanctions match can
+            # refuse the approval. Screening twice would write a second,
+            # redundant audit record for the same event.
+            screening_results = self.env['aml.screening.result']
+            if not self.env.context.get('skip_aml_screening'):
+                screening_results = screening_results.screen_partner(
+                    rec.partner_id,
+                    screening_type='onboarding',
+                )
+
+            # screen_partner always writes a record, including a cleared one.
+            # Only a pending or confirmed match needs a human review.
+            flagged = screening_results.filtered(
+                lambda r: r.state in ('pending', 'match')
             )
 
-            if screening_results:
+            if flagged:
                 aml_group = self.env.ref('aml_compliance.group_aml_officer', raise_if_not_found=False)
                 aml_user = aml_group.users[:1] if aml_group else self.env.user
                 rec.activity_schedule(
-                    'mail.mail_activity_data_todo',
+                    'mail.mail.activity_data_todo',
                     user_id=aml_user.id,
                     summary=_('AML Screening Review Required — %s', rec.kyc_id),
                     note=_('Potential sanctions match(es) detected for %s. Review screening results before completing onboarding.', rec.partner_id.display_name),
                 )
                 rec.message_post(
-                    body=_('Sanctions screening produced %s potential match(es). AML review activity created.', len(screening_results)),
+                    body=_('Sanctions screening produced %s potential match(es). AML review activity created.', len(flagged)),
                     message_type='notification',
                     subtype_xmlid='mail.mt_note',
                 )

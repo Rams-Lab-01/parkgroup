@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_intercompany_user" model="res.groups">
+        <field name="name">Intercompany / User</field>
+    </record>
+
+    <record id="group_intercompany_receiving_approver" model="res.groups">
+        <field name="name">Intercompany / Receiving Approver</field>
+        <field name="implied_ids" eval="[(4, ref('group_intercompany_user'))]"/>
+    </record>
+
+    <record id="group_intercompany_group_accountant" model="res.groups">
+        <field name="name">Intercompany / Group Accountant</field>
+    </record>
+
+    <record id="group_intercompany_manager" model="res.groups">
+        <field name="name">Intercompany / Manager</field>
+        <field name="implied_ids" eval="[
+            (4, ref('group_intercompany_user')),
+            (4, ref('group_intercompany_receiving_approver')),
+        ]"/>
+    </record>
+
+    <record id="rule_intercompany_document_company" model="ir.rule">
+        <field name="name">Intercompany document: allowed companies</field>
+        <field name="model_id" ref="model_intercompany_document"/>
+        <field name="domain_force">['|', ('company_id', 'in', company_ids), ('counterpart_company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('group_intercompany_user'))]"/>
+    </record>
+
+    <record id="rule_intercompany_document_manager" model="ir.rule">
+        <field name="name">Intercompany document: manager sees all</field>
+        <field name="model_id" ref="model_intercompany_document"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_intercompany_manager'))]"/>
+    </record>
+
+    <record id="rule_intercompany_group_member" model="ir.rule">
+        <field name="name">Intercompany member: own company</field>
+        <field name="model_id" ref="model_intercompany_group_member"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('group_intercompany_user'))]"/>
+    </record>
+
+    <record id="rule_intercompany_tax_matrix" model="ir.rule">
+        <field name="name">Intercompany tax matrix: own company</field>
+        <field name="model_id" ref="model_intercompany_tax_matrix"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('group_intercompany_user'))]"/>
+    </record>
+
+    <record id="rule_intercompany_loan_company" model="ir.rule">
+        <field name="name">Intercompany loan: allowed companies</field>
+        <field name="model_id" ref="model_intercompany_loan_agreement"/>
+        <field name="domain_force">['|', ('lender_company_id', 'in', company_ids), ('borrower_company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('group_intercompany_user'))]"/>
+    </record>
+
+    <record id="rule_intercompany_cash_company" model="ir.rule">
+        <field name="name">Intercompany cash transfer: allowed companies</field>
+        <field name="model_id" ref="model_intercompany_cash_transfer"/>
+        <field name="domain_force">['|', ('sender_company_id', 'in', company_ids), ('receiver_company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('group_intercompany_user'))]"/>
+    </record>
+
+    <record id="rule_intercompany_close_run" model="ir.rule">
+        <field name="name">Intercompany close run: group companies</field>
+        <field name="model_id" ref="model_intercompany_close_run"/>
+        <field name="domain_force">[('group_id.parent_company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('group_intercompany_user'))]"/>
+    </record>
+
+    <record id="rule_intercompany_close_run_manager" model="ir.rule">
+        <field name="name">Intercompany close run: manager sees all</field>
+        <field name="model_id" ref="model_intercompany_close_run"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_intercompany_manager'))]"/>
+    </record>
+</odoo>

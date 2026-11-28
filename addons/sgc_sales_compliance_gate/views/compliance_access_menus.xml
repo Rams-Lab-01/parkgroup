@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 SGC TECH AI (https://sgctech.ai)
+    Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
+
+    Reachability of the property management records for the compliance roles.
+
+    A compliance officer who is not also a Property Management officer still has
+    to open the contract they are asked to clear, and the override wizard writes
+    back to it. The access rules in ``ir.model.access.csv`` give them that, but
+    access alone does not put a menu on the screen.
+
+    Odoo 19 decides which menus exist in two steps
+    (``ir.ui.menu._visible_menu_ids``):
+
+      1. a menu is kept only if ``group_ids`` is empty or intersects the groups
+         of the user;
+      2. a menu that carries an action is dropped unless the user may *read*
+         the model the action points at.
+
+    Step 1 is what hides ``Contracts`` and ``Tenancies`` from a compliance
+    officer: those entries are restricted to the Property Management roles.
+    Step 2 is why the same menu disappears for a user who has the access rules
+    but not the group.
+
+    The menus below are therefore widened with the compliance reader group, so
+    that the compliance roles reach the *same* records through the *same*
+    actions the business uses, instead of a second, parallel copy of the tree.
+
+    Two rules are observed while doing it:
+
+      * Only menus that already carry a group are touched. A menu with an empty
+        ``group_ids`` is visible to everyone who can read the model, and
+        adding a group to it would *remove* it from everybody else.
+
+      * A folder is widened together with the leaves under it. The visible
+        menu set only keeps an ancestor while that ancestor is itself in the
+        filtered set, so a leaf whose parent folder was not widened would be
+        orphaned from the navigation tree.
+
+    Odoo 19 note: the field is ``group_ids`` on ``ir.ui.menu``; it is no longer
+    ``groups_id``.
+-->
+<odoo>
+
+    <!-- ======================================================
+         FOLDERS
+         Widened together with the leaves below, otherwise the
+         leaves are orphaned from the navigation tree.
+    ====================================================== -->
+    <record id="sgc_offplan_rental_property_management.menu_property_project_root" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <record id="sgc_offplan_rental_property_management.menu_contracts_root" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <record id="sgc_offplan_rental_property_management.menu_property_vendor" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <record id="sgc_offplan_rental_property_management.menu_tenancy_details" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <!-- ======================================================
+         SELLING
+    ====================================================== -->
+    <record id="sgc_offplan_rental_property_management.menu_sale_contract" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <record id="sgc_offplan_rental_property_management.menu_sale_contract_payment_monitor" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <record id="sgc_offplan_rental_property_management.menu_sale_invoice" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <!-- ======================================================
+         PROJECTS
+    ====================================================== -->
+    <record id="sgc_offplan_rental_property_management.menu_property_project" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <record id="sgc_offplan_rental_property_management.menu_property_sub_project" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <!-- ======================================================
+         RENTING
+    ====================================================== -->
+    <record id="sgc_offplan_rental_property_management.menu_tenancy_details_list" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <record id="sgc_offplan_rental_property_management.menu_rent_contract" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <record id="sgc_offplan_rental_property_management.menu_rent_invoice_tenancy" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <record id="sgc_offplan_rental_property_management.menu_rent_bills_tenancy" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <!-- ======================================================
+         OTHER RECORDS THE COMPLIANCE ROLES ASSESS
+    ====================================================== -->
+    <record id="sgc_offplan_rental_property_management.menu_rera_forms" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+    <record id="sgc_offplan_rental_property_management.menu_customer_details" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('sgc_sales_compliance_gate.group_compliance_reader'))]"/>
+    </record>
+
+</odoo>

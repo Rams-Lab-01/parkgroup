@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Both reports are bound to the wizard, so a statement is always
+         generated from an explicit partner / period / company / unit scope. -->
+
+    <record id="action_soa_pdf" model="ir.actions.report">
+        <field name="name">Statement of Account (PDF)</field>
+        <field name="model">sgc.soa.statement.wizard</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">sgc_soa_report.soa_report_pdf</field>
+        <field name="paperformat_id" ref="paperformat_soa"/>
+        <field name="print_report_name">'Statement of Account - %s' % (object.partner_id.name or 'Partner')</field>
+        <field name="attachment_use" eval="False"/>
+    </record>
+
+    <record id="action_soa_xlsx" model="ir.actions.report">
+        <field name="name">Statement of Account (Excel)</field>
+        <field name="model">sgc.soa.statement.wizard</field>
+        <field name="report_type">xlsx</field>
+        <field name="report_name">sgc_soa_report.soa_report_xlsx</field>
+        <field name="print_report_name">'Statement of Account - %s' % (object.partner_id.name or 'Partner')</field>
+        <field name="attachment_use" eval="False"/>
+    </record>
+</odoo>

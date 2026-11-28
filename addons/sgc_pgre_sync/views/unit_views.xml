@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Legacy unit beside the local Unit on receipts, and a filter for the
+         receipts whose invoice sits on a different unit than the legacy one. -->
+    <record id="pgre_payment_list_unit" model="ir.ui.view">
+        <field name="name">pgre.payment.list.unit</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_tree"/>
+        <field name="priority" eval="14"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="inside">
+                <field name="pgre_property_id" string="Unit (legacy)" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="pgre_payment_form_unit" model="ir.ui.view">
+        <field name="name">pgre.payment.form.unit</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="priority" eval="14"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='group2']" position="inside">
+                <field name="pgre_property_id" string="Unit (legacy)" readonly="1"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="pgre_payment_search_unit" model="ir.ui.view">
+        <field name="name">pgre.payment.search.unit</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_search"/>
+        <field name="priority" eval="14"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='unmatched']" position="after">
+                <filter string="Unit differs from legacy" name="unit_differs"
+                        domain="[('pgre_unit_differs', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

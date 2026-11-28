@@ -897,7 +897,7 @@ class PropertyDetails(models.Model):
         # Balance due: all contracts minus collected (including over-collected credits)
         balance_due = 0.0
         for sc in sold_contracts:
-            balance_due += (sc.sale_price or 0.0) - (sc.total_paid or 0.0)
+            balance_due += (sc.sale_price or 0.0) - ((sc.total_paid or 0.0) - (sc.total_paid_fees or 0.0))
 
         # Collection % = collected_total / sold_total (if sold_total>0)
         collection_pct = (collected_total / sold_total * 100.0) if sold_total else 0.0
@@ -923,11 +923,11 @@ class PropertyDetails(models.Model):
         aged_overdue_amount = 0.0
         if sold_contracts:
             for sc in sold_contracts:
-                if (sc.sale_price or 0.0) - (sc.total_paid or 0.0) > 0.01:
+                if (sc.sale_price or 0.0) - ((sc.total_paid or 0.0) - (sc.total_paid_fees or 0.0)) > 0.01:
                     la = sc.last_activity_date or sc.contract_date or today
                     if la <= cutoff:
                         aged_overdue_units += 1
-                        aged_overdue_amount += (sc.sale_price or 0.0) - (sc.total_paid or 0.0)
+                        aged_overdue_amount += (sc.sale_price or 0.0) - ((sc.total_paid or 0.0) - (sc.total_paid_fees or 0.0))
 
         # Real receivables aging buckets, measured in days since the last recorded
         # activity (payment date, else contract date) for contracts that still carry
@@ -941,7 +941,7 @@ class PropertyDetails(models.Model):
         ]
         undated_balance = 0.0
         for sc in sold_contracts:
-            bal = (sc.sale_price or 0.0) - (sc.total_paid or 0.0)
+            bal = (sc.sale_price or 0.0) - ((sc.total_paid or 0.0) - (sc.total_paid_fees or 0.0))
             if bal <= 0.01:
                 continue
             la = sc.last_activity_date or sc.contract_date

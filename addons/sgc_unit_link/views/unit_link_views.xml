@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="unit_link_move_form" model="ir.ui.view">
+        <field name="name">account.move.form.unit.link</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@id='header_left_group']" position="inside">
+                <field name="manual_property_id" options="{'no_create': True}" groups="account.group_account_user"
+                       invisible="move_type not in ('out_invoice', 'out_refund')"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="unit_link_payment_form" model="ir.ui.view">
+        <field name="name">account.payment.form.unit.link</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='group2']" position="inside">
+                <field name="manual_property_id" options="{'no_create': True}" groups="account.group_account_user"
+                       invisible="payment_type != 'inbound'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="unit_link_move_search" model="ir.ui.view">
+        <field name="name">account.move.search.unit.link</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_account_invoice_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <filter string="Manually linked to a unit" name="manual_unit" domain="[('manual_property_id', '!=', False)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="unit_link_payment_search" model="ir.ui.view">
+        <field name="name">account.payment.search.unit.link</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <filter string="Manually linked to a unit" name="manual_unit" domain="[('manual_property_id', '!=', False)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="unit_link_property_form" model="ir.ui.view">
+        <field name="name">property.details.form.unit.link</field>
+        <field name="model">property.details</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.property_details_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="%(sgc_unit_link.action_unit_link_unit)d" type="action" class="oe_stat_button" icon="fa-link"
+                        string="Link Invoices / Payments" groups="account.group_account_user"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

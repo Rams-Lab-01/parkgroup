@@ -14,3 +14,6 @@ from . import test_audit_delete_workflow
 from . import test_totals_visibility
 from . import test_dashboard_filters
 from . import test_portal_smart_menu
+from . import test_installment_due_invoice_cron
+from . import test_installment_percentage
+from . import test_installment_twin_guard

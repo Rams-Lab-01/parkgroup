@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="type_ic_invoice" model="intercompany.transaction.type">
+        <field name="code">IC-INV</field>
+        <field name="name">Intercompany Invoice</field>
+        <field name="sequence">10</field>
+        <field name="document_type">out_invoice</field>
+        <field name="requires_counterpart" eval="True"/>
+    </record>
+
+    <record id="type_ic_recharge" model="intercompany.transaction.type">
+        <field name="code">IC-RECH</field>
+        <field name="name">Intercompany Cost Recharge</field>
+        <field name="sequence">20</field>
+        <field name="document_type">out_invoice</field>
+        <field name="requires_counterpart" eval="True"/>
+    </record>
+
+    <record id="type_ic_management_fee" model="intercompany.transaction.type">
+        <field name="code">IC-MGMT</field>
+        <field name="name">Intercompany Management Fee</field>
+        <field name="sequence">30</field>
+        <field name="document_type">out_invoice</field>
+        <field name="requires_counterpart" eval="True"/>
+    </record>
+
+    <record id="type_ic_loan" model="intercompany.transaction.type">
+        <field name="code">IC-LOAN</field>
+        <field name="name">Intercompany Loan</field>
+        <field name="sequence">40</field>
+        <field name="document_type">entry</field>
+        <field name="requires_counterpart" eval="True"/>
+    </record>
+
+    <record id="type_ic_cash" model="intercompany.transaction.type">
+        <field name="code">IC-CASH</field>
+        <field name="name">Intercompany Cash Transfer</field>
+        <field name="sequence">50</field>
+        <field name="document_type">entry</field>
+        <field name="requires_counterpart" eval="True"/>
+    </record>
+</odoo>

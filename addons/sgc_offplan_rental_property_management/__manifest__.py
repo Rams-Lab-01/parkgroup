@@ -201,5 +201,5 @@
     "auto_install": False,
     "price": 399,
     "currency": "USD",
-    "post_init_hook": "sgc_offplan_rental_property_management.post_init_hook",
+    "post_init_hook": "post_init_hook",
 }

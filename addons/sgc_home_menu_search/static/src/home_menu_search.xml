@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="sgc_home_menu_search.HomeMenu"
+       t-inherit="community_enterprise_theme_lite_pr.HomeMenu"
+       t-inherit-mode="extension">
+
+        <!-- Remove the "Upgrade to PRO" footer strip. -->
+        <xpath expr="//div[hasclass('o_lite_upgrade_banner')]" position="replace"/>
+
+        <!-- Replace the Lite dummy focus input with a working fuzzy search. -->
+        <xpath expr="//input[hasclass('o_search_hidden')]" position="replace">
+            <div class="o_home_menu_search">
+                <i class="fa fa-search o_home_menu_search_icon" aria-hidden="true"/>
+
+                <input type="text"
+                       class="o_home_menu_search_input"
+                       placeholder="Search apps and menus..."
+                       aria-label="Search apps and menus"
+                       autocomplete="off"
+                       spellcheck="false"
+                       data-allow-hotkeys="true"
+                       t-ref="searchInput"
+                       t-model="searchState.query"
+                       t-on-input="onSearchInput"
+                       t-on-keydown="onSearchKeydown"
+                       t-on-blur="onSearchBlur"
+                       role="combobox"
+                       aria-haspopup="listbox"/>
+
+                <button t-if="searchQuery"
+                        type="button"
+                        class="o_home_menu_search_clear"
+                        title="Clear search"
+                        aria-label="Clear search"
+                        t-on-click="clearSearch">
+                    <i class="fa fa-times" aria-hidden="true"/>
+                </button>
+
+                <div t-if="searchQuery and (searchMenuItems.length or !displayedApps.length)"
+                     class="o_home_menu_search_results"
+                     role="listbox">
+                    <a t-foreach="searchMenuItems" t-as="item" t-key="item.id"
+                       t-attf-class="o_home_menu_search_result{{ item_index === searchState.activeIndex ? ' o_home_menu_search_result_active' : '' }}"
+                       t-att-href="item.href"
+                       t-on-click.prevent="() => this.openMenuItem(item)">
+                        <i class="fa fa-level-down o_home_menu_search_result_icon" aria-hidden="true"/>
+                        <span class="o_home_menu_search_result_label" t-esc="item.label"/>
+                        <span t-if="item.parents"
+                              class="o_home_menu_search_result_path"
+                              t-esc="item.parents"/>
+                    </a>
+                    <div t-if="!searchMenuItems.length and !displayedApps.length"
+                         class="o_home_menu_search_empty">
+                        No apps or menus found for "<t t-esc="searchQuery"/>"
+                    </div>
+                </div>
+            </div>
+        </xpath>
+
+    </t>
+
+</templates>

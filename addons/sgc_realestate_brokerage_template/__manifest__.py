@@ -31,8 +31,15 @@
         # Audit-quarantined modules (see 30_QUARANTINE/README.md).
         # Reference these only via --addons-hold-path, never via the normal
         # prod addon path. The template composes no held module in `depends`.
+        #
+        # NOTE: sgc_crm_dashboard is deliberately NOT excluded. This tenant
+        # uses the CRM dashboard, and the deployed template (19.0.1.2.0) had
+        # already lifted that exclusion. Leaving it here re-adds the
+        # exclusion row on every Odoo start (Odoo refreshes exclusions for
+        # every module in the addons path, whatever the version), and because
+        # Odoo 19 checks exclusions across *all installed* modules, that then
+        # blocks installing or upgrading any module at all.
         "ks_dynamic_financial_report",
-        "sgc_crm_dashboard",
         "sgc_lead_scoring",
         "sgc_rental_management",
         "sgc_construction_management",

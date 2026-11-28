@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_intercompany_backfill_wizard_form" model="ir.ui.view">
+        <field name="name">intercompany.backfill.wizard.form</field>
+        <field name="model">intercompany.backfill.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_preview" type="object"
+                            string="Preview" class="btn-primary"
+                            invisible="state == 'previewed'"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="group_id"/>
+                            <field name="origin_company_id"/>
+                            <field name="counterpart_company_id"/>
+                        </group>
+                        <group>
+                            <field name="date_from"/>
+                            <field name="date_to"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="origin_count"/>
+                        <field name="counterpart_count"/>
+                        <field name="matched_count"/>
+                        <field name="missing_count"/>
+                        <field name="ambiguous_count"/>
+                    </group>
+                    <group>
+                        <field name="origin_total"/>
+                        <field name="counterpart_total"/>
+                    </group>
+                    <group string="Preview">
+                        <field name="preview" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_intercompany_backfill_wizard" model="ir.actions.act_window">
+        <field name="name">Intercompany Backfill Preview</field>
+        <field name="res_model">intercompany.backfill.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

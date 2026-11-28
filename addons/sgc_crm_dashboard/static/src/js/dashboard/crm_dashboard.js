@@ -36,42 +36,70 @@ export class CrmDashboard extends Component {
             allUsers: [],
             selectedUserId: null,
             currentUserId: null,
-            selectedDateRange: "30d",
+            selectedDateRange: "all",
             tv: false,
             rev: 0,
+            entered: false,
+            refreshInterval: 60,
             ticker: [],
             property: { kpi: {}, projects: [], brokers: [], rms: [] },
+            market: { kpi: {}, rows: [], movement: { months: [], series: [] } },
+            funnelBox: { w: 440, h: 560 },
         });
+        this.funnelBox = useRef("funnelBox");
         this.chartRefs = {
             projectChart: useRef("projectChart"),
             projectSalesChart: useRef("projectSalesChart"),
-            monthlyChart: useRef("monthlyChart"),
+            movementLineChart: useRef("movementLineChart"),
+            wonLostChart: useRef("wonLostChart"),
             funnelChart: useRef("funnelChart"),
             agingChart: useRef("agingChart"),
-            ownerChart: useRef("ownerChart"),
             sourceChart: useRef("sourceChart"),
             sourceConversionChart: useRef("sourceConversionChart"),
+            marketChart: useRef("marketChart"),
+            marketMoveChart: useRef("marketMoveChart"),
         };
         this.root = useRef("root");
         this.charts = {};
+        this._chartCanvas = {};
         this._chartsReady = false;
         this._timers = [];
+        this._tickerKey = null;
+        // The count-up is an entrance effect. Re-running it on every refresh
+        // makes the wallboard restart its numbers every minute, which reads
+        // as a flicker, so it only ever runs for the first paint.
+        this._animateNext = true;
 
         // Charts and count-up must run after OWL has put the final data in the DOM,
         // never on a timer (timers fire before the render in throttled tabs).
         onPatched(() => {
+            this._observeFunnel();
             if (!this._afterPatch) return;
             this._afterPatch = false;
+            this._cancelCountAnimations();
             this.renderCharts();
-            this.animateCounts();
+            if (this._animateNext) {
+                this._animateNext = false;
+                this.animateCounts();
+            }
+            if (!this._entered) {
+                this._entered = true;
+                // Let the entrance animation play once, then freeze it so that
+                // no later refresh can replay it.
+                setTimeout(() => {
+                    this.state.entered = true;
+                }, 1200);
+            }
         });
 
         onWillUnmount(() => {
+            this._funnelRo?.disconnect();
             this.stopTv();
             this.destroyCharts();
         });
 
         onMounted(async () => {
+            this._observeFunnel();
             await this.loadDashboard();
             if (this.constructor.autoTv) {
                 await this.toggleTv();
@@ -80,7 +108,6 @@ export class CrmDashboard extends Component {
     }
 
     async loadDashboard(userId, dateRange = this.state.selectedDateRange, silent = false) {
-        this.destroyCharts();
         if (!silent) {
             this.state.loading = true;
         }
@@ -102,8 +129,18 @@ export class CrmDashboard extends Component {
             this.state.currentUserId = data.current_user_id;
             this.state.selectedSalesperson = null;
             this.state.salespersonDetail = null;
+            if (data.refresh_interval) {
+                this.state.refreshInterval = data.refresh_interval;
+            }
         } catch (e) {
-            this.notification.add("Failed to load dashboard data", { type: "danger" });
+            // A background refresh must never flash an error over a working
+            // wallboard. The numbers already on screen are the last known good
+            // ones, so keep them and only log the failure.
+            if (silent) {
+                console.warn("[crm_dashboard] refresh failed, keeping last data:", e);
+            } else {
+                this.notification.add("Failed to load dashboard data", { type: "danger" });
+            }
         } finally {
             this.state.loading = false;
         }
@@ -115,16 +152,29 @@ export class CrmDashboard extends Component {
         } catch (e) {
             this.state.property = { kpi: {}, projects: [], brokers: [], rms: [] };
         }
+        try {
+            const m = await this.orm.call("crm.dashboard", "get_market_data", [this.state.selectedUserId], { date_range: dateRange });
+            this.state.market = { kpi: {}, rows: [], movement: { months: [], series: [] }, ...m };
+        } catch (e) {
+            this.state.market = { kpi: {}, rows: [], movement: { months: [], series: [] } };
+        }
 
         let ticker = [];
         try {
-            ticker = await this.orm.call("crm.dashboard", "get_ticker", []);
+            ticker = await this.orm.call("crm.dashboard", "get_ticker", [this.state.selectedUserId]);
         } catch (e) { /* ticker is optional */ }
 
         await this._ensureChartJs();
+        // Only touch the ticker when its content actually changed. Re-assigning
+        // it restarts the CSS scroll animation, so the ticker would jump back
+        // to the left on every refresh.
+        const tickerKey = ticker.map(t => `${t.kind}:${t.text}`).join("|");
+        if (tickerKey !== this._tickerKey) {
+            this._tickerKey = tickerKey;
+            this.state.ticker = ticker;
+        }
         // Last state write. `rev` is always read by the template, so this forces a patch
         // (state.ticker alone is only read in screen mode) and triggers onPatched above.
-        this.state.ticker = ticker;
         this._afterPatch = true;
         this.state.rev++;
     }
@@ -142,7 +192,11 @@ export class CrmDashboard extends Component {
         try {
             await this.root.el.requestFullscreen();
         } catch (e) { /* kiosk browsers may refuse; screen mode still works */ }
-        this._timers.push(setInterval(() => this.loadDashboard(this.state.selectedUserId, this.state.selectedDateRange, true), 60000));
+        // Refresh cadence comes from the server (ir.config_parameter
+        // sgc_crm_dashboard.refresh_interval) so a wallboard can be slowed
+        // down without a redeploy.
+        const refreshMs = Math.max(15, Number(this.state.refreshInterval) || 60) * 1000;
+        this._timers.push(setInterval(() => this.loadDashboard(this.state.selectedUserId, this.state.selectedDateRange, true), refreshMs));
         let dir = 1, pausedUntil = 0;
         const pause = () => { pausedUntil = Date.now() + 15000; };
         this.root.el.addEventListener("wheel", pause);
@@ -177,22 +231,55 @@ export class CrmDashboard extends Component {
 
     /** Count KPI numbers up from zero ("1,234", "12.5%", "3.2M" keep their affixes). */
     animateCounts() {
+        this._cancelCountAnimations();
+        this._countAnims = [];
         this.root.el?.querySelectorAll(".o_kpi_value").forEach((el) => {
-            const m = /^([^\d-]*)(-?[\d,]*\.?\d+)(.*)$/.exec(el.textContent.trim());
+            const original = el.textContent.trim();
+            const m = /^([^\d-]*)(-?[\d,]*\.?\d+)(.*)$/.exec(original);
             if (!m) return;
             const target = parseFloat(m[2].replace(/,/g, ""));
             const decimals = (m[2].split(".")[1] || "").length;
             const node = el.firstChild; // mutate OWL's own text node; replacing it would orphan OWL's reference
             if (!node) return;
             const start = performance.now();
+            const anim = { node, raf: 0, original, last: null };
             const tick = (now) => {
                 const t = Math.min((now - start) / 900, 1);
                 const v = target * (1 - Math.pow(1 - t, 3));
-                node.nodeValue = m[1] + v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + m[3];
-                if (t < 1) requestAnimationFrame(tick);
+                const text = m[1] + v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + m[3];
+                anim.last = text;
+                node.nodeValue = text;
+                if (t < 1) {
+                    anim.raf = requestAnimationFrame(tick);
+                } else {
+                    anim.raf = 0;
+                    this._countAnims = (this._countAnims || []).filter(a => a !== anim);
+                }
             };
-            requestAnimationFrame(tick);
+            anim.raf = requestAnimationFrame(tick);
+            this._countAnims.push(anim);
         });
+    }
+
+    /**
+     * Stop a running count-up.
+     *
+     * The animation writes straight into OWL's text node, so it has to be
+     * stopped before the next render, and the real number has to go back on
+     * screen. The node is only rewritten when it still holds the value the
+     * animation put there: if OWL has already written a fresh value, that one
+     * is the correct one and must be kept.
+     */
+    _cancelCountAnimations() {
+        (this._countAnims || []).forEach(a => {
+            if (a.raf) {
+                cancelAnimationFrame(a.raf);
+            }
+            if (a.node && a.node.nodeValue === a.last) {
+                a.node.nodeValue = a.original;
+            }
+        });
+        this._countAnims = [];
     }
 
     async _ensureChartJs() {
@@ -251,6 +338,113 @@ export class CrmDashboard extends Component {
         ];
     }
 
+    /**
+     * Funnel layers for the sticky SVG sales funnel (technique ported from
+     * pg_crm_dashboard). Counts are cumulative ("reached this stage or
+     * beyond"), so conversion is measured against the previous stage's
+     * cumulative total — matches the header copy "leads that reached
+     * each stage".
+     */
+    get funnelLayers() {
+        // Leads currently in each stage (same number as Odoo's pipeline), only
+        // stages the pipeline has actually used. Share = % of all funnel leads.
+        const f = (this.state.funnel || []).filter((s) => s.used !== false);
+        const n = f.length;
+        if (!n) return [];
+        const total = f.reduce((a, s) => a + (s.count || 0), 0);
+        // Fill the measured box edge to edge: layer height and type scale with
+        // the space the column gives the funnel.
+        const { w: W, h: Hb } = this.state.funnelBox;
+        const G = 6, padTop = 10, padBottom = 2;
+        const H = Math.max(40, (Hb - padTop - padBottom - G * (n - 1)) / n);
+        const cx = W / 2, top = W / 2 - 2, bottom = Math.max(70, W * 0.18);
+        const RAMP = ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#104281", "#0d366b"];
+        const half = (i) => top - ((top - bottom) * i) / n;
+        const fsNum = Math.round(Math.min(44, Math.max(18, H * 0.34)));
+        const fsName = Math.round(Math.min(17, Math.max(11, H * 0.17)));
+        const fsConv = Math.round(Math.min(15, Math.max(10, H * 0.15)));
+        const three = H >= 62;
+        const cap = fsNum * 0.72;
+        const block = fsName + 4 + cap + (three ? 6 + fsConv : 0);
+        return f.map((s, i) => {
+            const y0 = padTop + i * (H + G), y1 = y0 + H, a = half(i), b = half(i + 1), y = y0 + H / 2;
+            const color = RAMP[n <= 1 ? RAMP.length - 1 : Math.round((i * (RAMP.length - 1)) / (n - 1))];
+            const yTop = y - block / 2 + 2;
+            const yNum = yTop + fsName + 4 + cap;
+            return {
+                ...s, id: s.id != null ? s.id : i, count: s.count || 0, color,
+                ids: s.id != null ? [s.id] : [],
+                ink: RAMP.indexOf(color) >= 2 ? "#ffffff" : "#0b0b0b",
+                points: `${cx - a},${y0} ${cx + a},${y0} ${cx + b},${y1} ${cx - b},${y1}`,
+                rim: { cx, cy: y0, rx: a, ry: Math.min(9, H * 0.12) },
+                fsNum, fsName, fsConv,
+                yName: yTop + fsName * 0.8, yNum, yConv: three ? yNum + 6 + fsConv * 0.85 : null,
+                share: total ? (100 * (s.count || 0)) / total : 0,
+            };
+        });
+    }
+
+    /** Keep state.funnelBox equal to the funnel area's size (column height, card width). */
+    _observeFunnel() {
+        const el = this.funnelBox.el;
+        if (!el || el === this._funnelEl || typeof ResizeObserver === "undefined") return;
+        this._funnelRo?.disconnect();
+        this._funnelEl = el;
+        this._funnelRo = new ResizeObserver(([entry]) => {
+            const w = Math.round(entry.contentRect.width), h = Math.round(entry.contentRect.height);
+            const cur = this.state.funnelBox;
+            if (w > 0 && h > 0 && (w !== cur.w || h !== cur.h)) this.state.funnelBox = { w, h };
+        });
+        this._funnelRo.observe(el);
+    }
+
+    /** Market KPIs: where buyers and convertible leads come from (real CRM + contract data). */
+    get marketTiles() {
+        const k = this.state.market.kpi || {};
+        const top = k.top_market, best = k.best_conv, loc = k.located || {};
+        const pct = (v) => (v === null || v === undefined ? "N/A" : v + "%");
+        return [
+            { label: "Top Buyer Market", value: top ? top.name : "N/A", text: true, icon: "fa-globe", color: "#1EC198",
+              sub: top ? `AED ${this.formatAbbrev(top.value)} · ${top.value_share}% of sales` : "no buyer nationality yet",
+              kind: top ? "market_contracts" : null, params: top ? { code: top.code } : {} },
+            { label: "Best-Converting Market", value: best ? best.name : "N/A", text: true, icon: "fa-line-chart", color: "#4DA3FF",
+              sub: best ? `${best.conv_pct}% of ${best.leads} leads bought` : "needs 10+ leads in one market",
+              kind: best ? "market_leads" : null, params: best ? { code: best.code } : {} },
+            { label: "International Sales", value: pct(k.intl_value_pct), icon: "fa-plane", color: "#C7A23A",
+              sub: "of sales from non-UAE buyers" },
+            { label: "Buyer Nationalities", value: k.buyer_markets != null ? k.buyer_markets : "N/A", icon: "fa-flag", color: "#BD85BA",
+              sub: "markets with sold contracts" },
+            { label: "Lead → Sale", value: pct(k.located_leads ? Math.round((1000 * (k.converted || 0)) / k.located_leads) / 10 : null),
+              icon: "fa-exchange", color: "#1EC198", sub: `${k.converted || 0} of ${k.located_leads || 0} located leads bought` },
+            { label: "Lead Location Known", value: pct(k.located_pct), icon: "fa-map-marker", color: "#4DA3FF",
+              sub: `${loc.lead || 0} lead · ${loc.contact || 0} contact · ${loc.phone || 0} phone code` },
+        ];
+    }
+
+    /** Trimmed scorecard: exactly six KPIs, no overlap with the old three rows. */
+    get scoreCards() {
+        const k = this.state.kpi || {}, pk = this.state.property?.kpi || {};
+        const hasP = pk.total_units != null;
+        const who = this.state.selectedUserId || !this.state.isAdmin ? "salesperson" : "company";
+        const pct = (v) => (v === null || v === undefined ? "N/A" : v + "%");
+        return [
+            { label: "Win Rate", value: pct(k.conversion_rate), sub: "won ÷ all leads", icon: "fa-bullseye", color: "#C7A23A", kind: "kpi_won" },
+            { label: "Avg Days to Close", value: k.avg_dom != null ? k.avg_dom + "d" : "N/A", sub: "created → won", icon: "fa-clock-o", color: "#BD85BA" },
+            { label: "Activities / Lead", value: k.activities_per_lead != null ? k.activities_per_lead : "N/A", sub: "calls, visits, follow-ups", icon: "fa-tasks", color: "#4DA3FF" },
+            { label: "Revenue Closed", value: this.formatAbbrev(hasP ? pk.sales_value : k.revenue_converted), sub: hasP ? `AED · sold contracts · ${who}, all-time` : "AED · confirmed orders", icon: "fa-check-circle", color: "#1EC198", kind: hasP ? "kpi_contract_value" : "kpi_revenue" },
+            { label: "Collection Rate", value: pct(pk.collection_pct != null ? Math.round(pk.collection_pct * 10) / 10 : null), sub: `collected ÷ sales value · ${who}`, icon: "fa-credit-card", color: "#C7A23A" },
+            { label: "Balance Due", value: hasP ? this.formatAbbrev(pk.balance_due) : "N/A", sub: `AED · left to collect · ${who}`, icon: "fa-hourglass-half", color: "#4DA3FF" },
+        ];
+    }
+
+    /** Salesperson ranking table: top 10 by deals won, ties broken by volume. */
+    get salespersonRanking() {
+        return [...(this.state.salesperson || [])]
+            .sort((a, b) => (b.won || 0) - (a.won || 0) || (b.leads || 0) - (a.leads || 0))
+            .slice(0, 10)
+            .map((p, i) => ({ ...p, rank: i + 1, rate: p.leads ? (100 * p.won) / p.leads : 0 }));
+    }
+
     /** Playbook qualification tiles (only shown when sgc_sales_playbook is installed). */
     get qualTiles() {
         const q = this.state.qualification;
@@ -267,16 +461,22 @@ export class CrmDashboard extends Component {
     get detailCards() {
         const l = this.state.salespersonDetail.leads;
         const a = this.state.salespersonDetail.activities;
+        const s = this.state.salespersonDetail.sales || {};
         const n = (v) => this.formatNumber(v);
         return [
             { label: "Total Leads", value: n(l.total) }, { label: "Won", value: n(l.won) },
             { label: "Lost", value: n(l.lost) }, { label: "Avg Days to Close", value: l.avg_days_to_close + "d" },
             { label: "Last 7 Days", value: n(l.last_7d) }, { label: "Last 30 Days", value: n(l.last_30d) },
+            { label: "Contracts", value: n(s.contracts || 0) },
+            { label: "Confirmed Sales", value: n(s.confirmed || 0) },
+            { label: "Sales Value (AED)", value: this.formatAbbrev(s.value || 0) },
             { label: "Activities Done", value: n(a.done) }, { label: "Overdue", value: n(a.overdue) },
         ];
     }
 
     async onFilterChange(ev) {
+        // The selector is admin-only; keep the client honest as well.
+        if (!this.state.isAdmin) return;
         const val = ev.target.value;
         const userId = val ? parseInt(val) : null;
         await this.loadDashboard(userId, this.state.selectedDateRange);
@@ -325,6 +525,9 @@ export class CrmDashboard extends Component {
     async selectSalesperson(ev) {
         const userId = parseInt(ev.currentTarget.dataset.userId);
         if (!userId) return;
+        // A salesperson's table only ever contains their own row; this guard
+        // keeps a manually-crafted click from requesting another rep's card.
+        if (!this.state.isAdmin && userId !== this.state.currentUserId) return;
         this.state.selectedSalesperson = userId;
         this.state.detailLoading = true;
         this.state.salespersonDetail = null;
@@ -376,6 +579,37 @@ export class CrmDashboard extends Component {
     destroyCharts() {
         Object.values(this.charts).forEach(c => c?.destroy());
         this.charts = {};
+        this._chartCanvas = {};
+    }
+
+    /**
+     * Create a chart, or update the live one in place.
+     *
+     * The wallboard refreshes itself every minute. Destroying the chart and
+     * building a new one empties the canvas for a second and re-animates
+     * every bar from zero, which reads as a flicker. Updating the live
+     * instance keeps the picture on screen and only the numbers move.
+     */
+    _applyChart(key, canvas, config, meta) {
+        const existing = this.charts[key];
+        if (existing && this._chartCanvas[key] === canvas) {
+            existing.data = config.data;
+            existing.update("none");
+            if (meta) {
+                existing.$meta = meta;
+            }
+            return existing;
+        }
+        if (existing) {
+            existing.destroy();
+            delete this.charts[key];
+        }
+        this._chartCanvas[key] = canvas;
+        this.charts[key] = new Chart(canvas, config);
+        if (meta) {
+            this.charts[key].$meta = meta;
+        }
+        return this.charts[key];
     }
 
     /** Chart.js v4 onHover: swap the cursor to a pointer over a clickable segment. */
@@ -388,8 +622,8 @@ export class CrmDashboard extends Component {
     renderCharts() {
         // Isolated: one failing chart must not blank the others.
         for (const fn of [
-            this.renderProjectCharts, this.renderMonthlyChart, this.renderFunnelChart, this.renderAgingChart,
-            this.renderOwnerChart, this.renderSourceChart, this.renderSourceConversionChart,
+            this.renderProjectCharts, this.renderMovementLineChart, this.renderWonLostChart, this.renderFunnelChart,
+            this.renderAgingChart, this.renderSourceChart, this.renderSourceConversionChart, this.renderMarketChart, this.renderMarketMoveChart,
         ]) {
             try {
                 fn.call(this);
@@ -408,8 +642,7 @@ export class CrmDashboard extends Component {
         const make = (key, ref, datasets, scales, fmt) => {
             const canvas = this.chartRefs[ref]?.el;
             if (!canvas) return;
-            if (this.charts[key]) this.charts[key].destroy();
-            this.charts[key] = new Chart(canvas, {
+            this._applyChart(key, canvas, {
                 type: "bar",
                 data: { labels, datasets },
                 options: {
@@ -436,36 +669,167 @@ export class CrmDashboard extends Component {
         }, (v) => "AED " + this.formatAbbrev(v));
     }
 
-    renderMonthlyChart() {
-        const canvas = this.chartRefs.monthlyChart?.el;
+    // Monthly leads movement: intake vs closure. Two flows of leads in the
+    // same unit, so one axis is honest and the gap between the lines is the
+    // number that matters - leads created that have not converted yet.
+    renderMovementLineChart() {
+        const canvas = this.chartRefs.movementLineChart?.el;
         if (!canvas || !this.state.monthly.length) return;
-        if (this.charts.monthly) this.charts.monthly.destroy();
-        const labels = this.state.monthly.map(m => m.month);
-        this.charts.monthly = new Chart(canvas, {
-            type: "bar",
+        const labels = this.state.monthly.map(m => this.monthLabel(m.month));
+        this._applyChart("movementLine", canvas, {
+            type: "line",
             data: {
                 labels,
                 datasets: [
-                    { label: "Created", data: this.state.monthly.map(m => m.created), backgroundColor: "#7D7EAF", borderRadius: 4 },
-                    { label: "Won",     data: this.state.monthly.map(m => m.won),     backgroundColor: "#1EC198", borderRadius: 4 },
-                    { label: "Lost",    data: this.state.monthly.map(m => m.lost),    backgroundColor: "#FF5A5F", borderRadius: 4 },
+                    { label: "Leads created", data: this.state.monthly.map(m => m.created),
+                      borderColor: "#7D7EAF", backgroundColor: "rgba(125,126,175,0.15)",
+                      borderWidth: 2, pointRadius: 3, pointHoverRadius: 5, tension: 0.3, fill: true },
+                    { label: "Deals won", data: this.state.monthly.map(m => m.won),
+                      borderColor: "#1EC198", backgroundColor: "rgba(30,193,152,0.15)",
+                      borderWidth: 2, pointRadius: 3, pointHoverRadius: 5, tension: 0.3, fill: true },
                 ],
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: { mode: "index", intersect: false },
                 scales: {
-                    y: { beginAtZero: true, grid: {} },
+                    y: { beginAtZero: true, grid: {}, ticks: { callback: v => v.toLocaleString() } },
                     x: { grid: { display: false } },
                 },
-                plugins: { legend: { labels: { usePointStyle: true, padding: 16 } } },
+                plugins: {
+                    legend: { labels: { usePointStyle: true, padding: 14 } },
+                    tooltip: { callbacks: { label: c => `${c.dataset.label}: ${Number(c.raw).toLocaleString()}` } },
+                },
                 onHover: (evt, elements) => this._chartCursorHover(evt, elements),
                 onClick: (evt, elements) => {
                     if (!elements.length) return;
-                    const { datasetIndex, index } = elements[0];
-                    const series = ["created", "won", "lost"][datasetIndex];
-                    const month = this.state.monthly[index];
+                    const idx = elements[0].index;
+                    const month = this.state.monthly[idx];
+                    const series = ["created", "won"][elements[0].datasetIndex];
                     if (series && month) this.openRecords("chart_monthly", { month: month.month, series });
+                },
+            },
+        });
+    }
+
+    // Monthly won vs lost: the balance of closed deals. Same unit, same axis,
+    // so the crossing point of the two lines is the month the team turned.
+    renderWonLostChart() {
+        const canvas = this.chartRefs.wonLostChart?.el;
+        if (!canvas || !this.state.monthly.length) return;
+        const labels = this.state.monthly.map(m => this.monthLabel(m.month));
+        this._applyChart("wonLost", canvas, {
+            type: "line",
+            data: {
+                labels,
+                datasets: [
+                    { label: "Won", data: this.state.monthly.map(m => m.won),
+                      borderColor: "#1EC198", backgroundColor: "rgba(30,193,152,0.15)",
+                      borderWidth: 2, pointRadius: 3, pointHoverRadius: 5, tension: 0.3, fill: true },
+                    { label: "Lost", data: this.state.monthly.map(m => m.lost),
+                      borderColor: "#FF5A5F", backgroundColor: "rgba(255,90,95,0.12)",
+                      borderWidth: 2, pointRadius: 3, pointHoverRadius: 5, tension: 0.3, fill: true },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: "index", intersect: false },
+                scales: {
+                    y: { beginAtZero: true, grid: {}, ticks: { callback: v => v.toLocaleString() } },
+                    x: { grid: { display: false } },
+                },
+                plugins: {
+                    legend: { labels: { usePointStyle: true, padding: 14 } },
+                    tooltip: { callbacks: { label: c => `${c.dataset.label}: ${Number(c.raw).toLocaleString()}` } },
+                },
+                onHover: (evt, elements) => this._chartCursorHover(evt, elements),
+                onClick: (evt, elements) => {
+                    if (!elements.length) return;
+                    const idx = elements[0].index;
+                    const month = this.state.monthly[idx];
+                    const series = ["won", "lost"][elements[0].datasetIndex];
+                    if (series && month) this.openRecords("chart_monthly", { month: month.month, series });
+                },
+            },
+        });
+    }
+
+    // Markets — share of sales value against share of leads (both %), top 8.
+    renderMarketChart() {
+        const canvas = this.chartRefs.marketChart?.el;
+        const rows = (this.state.market.rows || []).slice(0, 8);
+        if (!canvas || !rows.length) return;
+        this._applyChart("market", canvas, {
+            type: "bar",
+            data: {
+                labels: rows.map((r) => r.name),
+                datasets: [
+                    { label: "Share of sales value %", data: rows.map((r) => r.value_share), backgroundColor: "#1EC198", borderRadius: 4 },
+                    { label: "Share of leads %", data: rows.map((r) => r.lead_share), backgroundColor: "#7D7EAF", borderRadius: 4 },
+                ],
+            },
+            options: {
+                indexAxis: "y",
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { x: { beginAtZero: true, ticks: { callback: (v) => v + "%" } }, y: { grid: { display: false } } },
+                plugins: {
+                    tooltip: { callbacks: {
+                        label: (c) => `${c.dataset.label.replace(" %", "")}: ${c.raw}%`,
+                        afterBody: (items) => {
+                            const r = rows[items[0].dataIndex];
+                            const sig = { invest: "Invest more", review: "Review spend", hold: "Hold" }[r.signal];
+                            return [`${r.leads} leads · ${r.buyers} buyers · ${this.formatAbbrev(r.value)} AED`,
+                                    `Lead → sale: ${r.conv_pct === null ? "—" : r.conv_pct + "%"}`, `Signal: ${sig}`];
+                        },
+                    } },
+                },
+                onHover: (evt, elements) => this._chartCursorHover(evt, elements),
+                onClick: (evt, elements) => {
+                    if (!elements.length) return;
+                    const r = (this.state.market.rows || [])[elements[0].index];
+                    if (r) this.openRecords(elements[0].datasetIndex ? "market_leads" : "market_contracts", { code: r.code });
+                },
+            },
+        });
+    }
+
+    // Markets — leads created per month for the 5 busiest markets. Click a
+    // point to open that market's leads of that month.
+    renderMarketMoveChart() {
+        const canvas = this.chartRefs.marketMoveChart?.el;
+        const mv = this.state.market.movement || { months: [], series: [] };
+        if (!canvas || !mv.series.length) return;
+        const colors = ["#38BDF8", "#1EC198", "#F4B740", "#BD85BA", "#FF5A5F"];
+        this._applyChart("marketMove", canvas, {
+            type: "line",
+            data: {
+                labels: mv.months.map((m) => this.monthLabel(m)),
+                datasets: mv.series.map((s, i) => ({
+                    label: s.name, data: s.data, borderColor: colors[i], backgroundColor: colors[i],
+                    borderWidth: 2, pointRadius: 3, pointHoverRadius: 5, tension: 0.3, fill: false,
+                })),
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: "nearest", intersect: false },
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 } },
+                    x: { grid: { display: false } },
+                },
+                plugins: {
+                    legend: { labels: { usePointStyle: true, padding: 14 } },
+                    tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.raw} leads` } },
+                },
+                onHover: (evt, elements) => this._chartCursorHover(evt, elements),
+                onClick: (evt, elements) => {
+                    if (!elements.length) return;
+                    const s = mv.series[elements[0].datasetIndex];
+                    const month = mv.months[elements[0].index];
+                    if (s && month && s.data[elements[0].index]) this.openRecords("market_leads", { code: s.code, month });
                 },
             },
         });
@@ -476,7 +840,6 @@ export class CrmDashboard extends Component {
     renderAgingChart() {
         const canvas = this.chartRefs.agingChart?.el;
         if (!canvas || !this.state.pipeline_aging.length) return;
-        if (this.charts.aging) this.charts.aging.destroy();
         const labels = this.state.pipeline_aging.map(b => b.bucket);
         const counts = this.state.pipeline_aging.map(b => b.count);
         const colors = counts.map((v, i) => {
@@ -486,8 +849,7 @@ export class CrmDashboard extends Component {
             if (i === 1) return "#FFCA71";
             return "#1EC198";
         });
-        const total = counts.reduce((a, b) => a + b, 0) || 1;
-        this.charts.aging = new Chart(canvas, {
+        this._applyChart("aging", canvas, {
             type: "bar",
             data: {
                 labels,
@@ -511,6 +873,10 @@ export class CrmDashboard extends Component {
                         callbacks: {
                             label: (ctx) => {
                                 const v = ctx.raw;
+                                // Read the live dataset so the share stays
+                                // correct after an in-place refresh.
+                                const live = ctx.chart.data.datasets[0].data;
+                                const total = live.reduce((a, b) => a + b, 0) || 1;
                                 const pct = ((v / total) * 100).toFixed(1);
                                 return `${v.toLocaleString()} leads (${pct}% of open pipeline)`;
                             },
@@ -527,68 +893,13 @@ export class CrmDashboard extends Component {
         });
     }
 
-    // Pipeline by Owner — horizontal bar. Surfaces concentration risk.
-    renderOwnerChart() {
-        const canvas = this.chartRefs.ownerChart?.el;
-        if (!canvas || !this.state.owner_pipeline.length) return;
-        if (this.charts.owner) this.charts.owner.destroy();
-        const labels = this.state.owner_pipeline.map(o => o.name);
-        const counts = this.state.owner_pipeline.map(o => o.count);
-        const total = counts.reduce((a, b) => a + b, 0) || 1;
-        const colors = counts.map((_, i) => {
-            const pct = counts[i] / total;
-            return pct > 0.6 ? "#FF5A5F" : pct > 0.3 ? "#FFA48E" : "#7D7EAF";
-        });
-        this.charts.owner = new Chart(canvas, {
-            type: "bar",
-            data: {
-                labels,
-                datasets: [{
-                    label: "Active Pipeline",
-                    data: counts,
-                    backgroundColor: colors,
-                    borderRadius: 4,
-                    barThickness: 22,
-                }],
-            },
-            options: {
-                indexAxis: "y",
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    x: { beginAtZero: true, grid: {}, ticks: { callback: v => v.toLocaleString() } },
-                    y: { grid: { display: false } },
-                },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => {
-                                const v = ctx.raw;
-                                const pct = ((v / total) * 100).toFixed(1);
-                                return `${v.toLocaleString()} leads (${pct}%)`;
-                            },
-                        },
-                    },
-                },
-                onHover: (evt, elements) => this._chartCursorHover(evt, elements),
-                onClick: (evt, elements) => {
-                    if (!elements.length) return;
-                    const owner = this.state.owner_pipeline[elements[0].index];
-                    if (owner) this.openRecords("chart_owner", { owner_id: owner.id });
-                },
-            },
-        });
-    }
-
     // Pipeline by Source — donut. Empty data → empty state, no chart.
     renderSourceChart() {
         const canvas = this.chartRefs.sourceChart?.el;
         if (!canvas || !this.state.pipeline_by_source.length) return;
-        if (this.charts.source) this.charts.source.destroy();
         const labels = this.state.pipeline_by_source.map(s => s.name);
         const counts = this.state.pipeline_by_source.map(s => s.count);
-        this.charts.source = new Chart(canvas, {
+        this._applyChart("source", canvas, {
             type: "doughnut",
             data: {
                 labels,
@@ -617,7 +928,6 @@ export class CrmDashboard extends Component {
         const canvas = this.chartRefs.sourceConversionChart?.el;
         const data = this.state.kpi?.source_conversion;
         if (!canvas || !data || !data.length) return;
-        if (this.charts.sourceConversion) this.charts.sourceConversion.destroy();
         const labels = data.map(d => d.source);
         const rates = data.map(d => d.rate);
         const totals = data.map(d => d.total);
@@ -627,7 +937,7 @@ export class CrmDashboard extends Component {
             if (r >= 10) return "#FFCA71";
             return "#FF5A5F";
         });
-        this.charts.sourceConversion = new Chart(canvas, {
+        this._applyChart("sourceConversion", canvas, {
             type: "bar",
             data: {
                 labels,
@@ -653,7 +963,12 @@ export class CrmDashboard extends Component {
                         callbacks: {
                             label: (ctx) => {
                                 const i = ctx.dataIndex;
-                                return `${rates[i]}% conversion (${totals[i]} leads, ${data[i].won} won)`;
+                                // Live values, so a refresh cannot leave a
+                                // stale percentage or lead count behind.
+                                const liveRates = ctx.chart.data.datasets[0].data;
+                                const liveTotals = (ctx.chart.$meta || {}).totals || [];
+                                const source = (ctx.chart.$meta || {}).rows || [];
+                                return `${liveRates[i]}% conversion (${liveTotals[i] || 0} leads, ${(source[i] || {}).won || 0} won)`;
                             },
                         },
                     },
@@ -661,17 +976,16 @@ export class CrmDashboard extends Component {
                 onHover: (evt, elements) => this._chartCursorHover(evt, elements),
                 onClick: (evt, elements) => {
                     if (!elements.length) return;
-                    const source = data[elements[0].index];
+                    const source = this.state.kpi?.source_conversion?.[elements[0].index];
                     if (source) this.openRecords("chart_source", { source_name: source.source });
                 },
             },
-        });
+        }, { totals, rows: data });
     }
 
     renderFunnelChart() {
         const canvas = this.chartRefs.funnelChart?.el;
         if (!canvas || !this.state.funnel.length) return;
-        if (this.charts.funnel) this.charts.funnel.destroy();
         const labels = this.state.funnel.map(s => s.name);
         const data = this.state.funnel.map(s => s.count);
         const maxVal = Math.max(...data, 1);
@@ -682,7 +996,7 @@ export class CrmDashboard extends Component {
             if (ratio > 0.05) return "#F78EAD";
             return "#FFA48E";
         });
-        this.charts.funnel = new Chart(canvas, {
+        this._applyChart("funnel", canvas, {
             type: "bar",
             data: {
                 labels,
@@ -702,7 +1016,11 @@ export class CrmDashboard extends Component {
                         callbacks: {
                             label: (ctx) => {
                                 const v = ctx.raw;
-                                const pct = data[0] > 0 ? ((v / data[0]) * 100).toFixed(1) : 0;
+                                // Live dataset: the share must follow the
+                                // refreshed numbers, not the first render.
+                                const live = ctx.chart.data.datasets[0].data;
+                                const first = live[0] || 0;
+                                const pct = first > 0 ? ((v / first) * 100).toFixed(1) : 0;
                                 return `${v.toLocaleString()} leads (${pct}% of total)`;
                             },
                         },
@@ -734,6 +1052,13 @@ export class CrmDashboard extends Component {
         if (abs >= 1e6) return (n / 1e6).toFixed(abs >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M";
         if (abs >= 1e3) return (n / 1e3).toFixed(abs >= 1e4 ? 0 : 1).replace(/\.0$/, "") + "K";
         return String(Math.round(n));
+    }
+
+    /** "2026-08" -> "Aug 26" so the month axis is readable on a wallboard. */
+    monthLabel(key) {
+        const [y, m] = (key || "").split("-");
+        const d = new Date(`${y}-${m}-01`);
+        return isNaN(d.getTime()) ? key : d.toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
     }
 
     daysColor(days) {

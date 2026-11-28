@@ -2,7 +2,7 @@
 # Copyright 2025 SGC TECH AI
 # Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details.
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 
@@ -211,6 +211,15 @@ class SaleContract(models.Model):
         compute='_compute_total_paid',
         store=True,
     )
+    total_paid_fees = fields.Monetary(
+        string='of which Fees',
+        currency_field='currency_id',
+        compute='_compute_total_paid_fees',
+        store=True,
+        help='DLD, admin, registration, Oqood and RAK charges settled on top of '
+             'the sale price. Part of Total Paid, shown apart so a unit that is '
+             'fully paid does not read as over-paid.',
+    )
 
     # --------------------------------------------------------------------------
     # Collection metrics for the executive dashboard. Stored so the dashboard
@@ -239,11 +248,14 @@ class SaleContract(models.Model):
              'contract date. Used by the dashboard aging buckets.',
     )
 
-    @api.depends('sale_price', 'total_paid')
+    @api.depends('sale_price', 'total_paid', 'total_paid_fees')
     def _compute_collection_metrics(self):
         for contract in self:
             sale = contract.sale_price or 0.0
-            paid = contract.total_paid or 0.0
+            # Fees are cash the buyer owes on top of the price: they are part of
+            # Total Paid but they are not price, so they never make a unit look
+            # over-paid or under-collected.
+            paid = (contract.total_paid or 0.0) - (contract.total_paid_fees or 0.0)
             contract.balance_due = sale - paid
             contract.collection_pct = (paid / sale * 100.0) if sale else 0.0
 
@@ -274,10 +286,79 @@ class SaleContract(models.Model):
     @api.depends('installment_ids.amount', 'installment_ids.state')
     def _compute_total_paid(self):
         for contract in self:
-            contract.total_paid = sum(
-                line.amount for line in contract.installment_ids
-                if line.state == 'paid'
-            )
+            contract.total_paid = contract._sgc_settled_amount()
+
+    # Invoices that are fees charged on top of the sale price, not the price.
+    FEE_REF_KEYWORDS = (
+        'admin fee', 'dld', 'oqood', 'rak fee', 'registration fee',
+        'transfer fee', 'title deed', 'stamp duty', 'reservation fee',
+    )
+
+    def _sgc_unit_invoices(self):
+        """The posted customer invoices raised against this contract's unit.
+
+        Both links count: the invoice's own unit, and the invoices carried by
+        the unit's contracts (a legacy invoice can carry the contract but not
+        the unit).
+        """
+        self.ensure_one()
+        Move = self.env['account.move'].sudo()
+        unit = self.property_id
+        if not unit:
+            return Move.browse()
+        contracts = self.sudo().search([('property_id', '=', unit.id)])
+        return Move.search([
+            ('move_type', '=', 'out_invoice'),
+            ('state', '=', 'posted'),
+            '|',
+            ('property_id', '=', unit.id),
+            ('sold_id', 'in', contracts.ids),
+        ])
+
+    @api.model
+    def _sgc_is_fee_move(self, move):
+        """A fee invoice: DLD, admin, registration, Oqood, RAK - not the price."""
+        ref = (move.ref or '').lower()
+        return any(keyword in ref for keyword in self.FEE_REF_KEYWORDS)
+
+    def _sgc_settled_amount(self):
+        """The money actually settled against this unit's invoices.
+
+        Receipts count by what they settled, not by their face value: a receipt
+        that never reached this unit's invoices, or that only partly reached
+        them, is not money against this sale. A unit with no invoice yet (an
+        EOI-stage sale) falls back to the receipts registered against it.
+        """
+        self.ensure_one()
+        invoices = self._sgc_unit_invoices()
+        settled = sum(invoices.mapped('amount_total')) - sum(invoices.mapped('amount_residual'))
+        if settled:
+            return settled
+        received = self.env.get('sgc.eoi.receipt.helper')
+        if received is not None and self.property_id:
+            return received._received_for_unit(self.property_id)
+        return sum(
+            line.amount for line in self.installment_ids
+            if line.state == 'paid'
+        )
+
+    def _compute_total_paid_fees(self):
+        for contract in self:
+            fees = contract._sgc_unit_invoices().filtered(
+                lambda move: contract._sgc_is_fee_move(move))
+            contract.total_paid_fees = (
+                sum(fees.mapped('amount_total')) - sum(fees.mapped('amount_residual')))
+
+    @api.model
+    def _cron_refresh_totals(self):
+        """Total Paid follows the money, and money moves without touching an
+        installment: a receipt posted against the unit, or a reconciliation
+        between two invoices, leaves the stored total where it was.
+        """
+        contracts = self.search([])
+        contracts._compute_total_paid()
+        contracts._compute_total_paid_fees()
+        return True
 
     def _report_payment_plan_lines(self):
         """Return the payment-plan rows for printable Sale reports.
@@ -369,6 +450,21 @@ class SaleContract(models.Model):
     # Installment generation
     # -------------------------------------------------------------------------
 
+    @api.constrains('sale_price')
+    def _check_sale_price_covers_plan(self):
+        self._check_installments_within_price()
+
+    def _check_installments_within_price(self):
+        """The installments of a contract may never add up to more than its sale price."""
+        for contract in self:
+            total = sum(contract.installment_ids.filtered(lambda l: l.state != 'cancelled').mapped('amount'))
+            if total > (contract.sale_price or 0.0) + 1.0:   # ponytail: AED 1 absorbs template rounding (0.19 seen on an 87-line plan)
+                raise ValidationError(_(
+                    'The installments of %(contract)s add up to %(total)s, more than the sale price %(price)s. '
+                    'Remove or reduce installments first (invoiced installments stay; generating a payment schedule '
+                    'adds the full plan on top of them).',
+                    contract=contract.display_name, total='{:,.2f}'.format(total), price='{:,.2f}'.format(contract.sale_price or 0.0)))
+
     def action_generate_installments(self):
         """Generate installment lines from the linked payment schedule template."""
         self.ensure_one()
@@ -377,8 +473,9 @@ class SaleContract(models.Model):
         if not self.contract_date:
             raise UserError(_('Please set a Contract Date before generating installments.'))
 
-        # Remove existing draft installments only
-        draft_lines = self.installment_ids.filtered(lambda l: l.state == 'pending')
+        # Replace every installment that has no live invoice. Was: only state 'pending', so an
+        # uninvoiced line already past due ('overdue') survived and the plan was doubled.
+        draft_lines = self.installment_ids.filtered(lambda l: not l.invoice_id or l.invoice_id.state == 'cancel')
         draft_lines.unlink()
 
         sequence = 1

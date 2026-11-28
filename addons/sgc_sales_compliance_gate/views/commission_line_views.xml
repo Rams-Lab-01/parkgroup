@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 SGC TECH AI
+     Part of SGC Odoo Suite. See LICENSE file for full copyright and licensing details. -->
+<odoo>
+
+    <!-- ======================================================
+         COMMISSION LINE — its own form, with the approval action
+    ====================================================== -->
+    <record id="view_commission_line_form" model="ir.ui.view">
+        <field name="name">property.commission.line.form</field>
+        <field name="model">property.commission.line</field>
+        <field name="arch" type="xml">
+            <form string="Commission Line">
+                <header>
+                    <button name="action_approve" type="object" string="Approve"
+                            class="btn-primary" invisible="state == 'approved'"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,approved,paid,cancelled"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-danger" role="alert" invisible="sgc_is_eligible or not sgc_eligibility_blockers">
+                        <strong>Not yet eligible to bill:</strong>
+                        <field name="sgc_eligibility_blockers" nolabel="1" readonly="1"/>
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="not sgc_tax_mismatch">
+                        <strong>The tax on this line does not match the beneficiary's registration.</strong>
+                        <field name="sgc_vat_registration" nolabel="1" readonly="1"/>
+                        <button name="action_apply_vat" type="object" string="Apply the correct tax"
+                                class="btn-secondary"/>
+                    </div>
+                    <group>
+                        <group name="sgc_commission_main">
+                            <field name="contract_id"/>
+                            <field name="partner_id"/>
+                            <field name="category"/>
+                            <field name="role"/>
+                            <field name="custom_role_name" invisible="role != 'custom'"/>
+                            <field name="computation_type"/>
+                            <field name="base_line_id" invisible="computation_type != 'commission_received'"/>
+                            <field name="commission_percentage" invisible="computation_type == 'fixed_amount'"/>
+                            <field name="commission_fixed_amount" invisible="computation_type != 'fixed_amount'"
+                                   widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                        </group>
+                        <group name="sgc_commission_amounts">
+                            <field name="tax_ids" widget="many2many_tags"/>
+                            <field name="sgc_expected_tax_ids" widget="many2many_tags" readonly="1"/>
+                            <field name="sgc_tax_mismatch"/>
+                            <field name="commission_amount" widget="monetary" readonly="1"
+                                   options="{'currency_field': 'currency_id'}"/>
+                            <field name="amount_tax" widget="monetary" readonly="1"
+                                   options="{'currency_field': 'currency_id'}"/>
+                            <field name="amount_total" widget="monetary" readonly="1"
+                                   options="{'currency_field': 'currency_id'}"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="bill_id" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_commission_line_list" model="ir.ui.view">
+        <field name="name">property.commission.line.list</field>
+        <field name="model">property.commission.line</field>
+        <field name="arch" type="xml">
+            <list string="Commission Lines">
+                <field name="contract_id"/>
+                <field name="partner_id"/>
+                <field name="category"/>
+                <field name="role"/>
+                <field name="commission_percentage"/>
+                <field name="tax_ids" widget="many2many_tags" optional="show"/>
+                <field name="sgc_vat_registration" optional="hide"/>
+                <field name="sgc_tax_mismatch" optional="hide" decoration-danger="sgc_tax_mismatch"/>
+                <field name="amount_total" widget="monetary" sum="Total"
+                       options="{'currency_field': 'currency_id'}"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="state" widget="badge"/>
+                <field name="sgc_is_eligible" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_commission_line" model="ir.actions.act_window">
+        <field name="name">Commission Lines</field>
+        <field name="res_model">property.commission.line</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{}</field>
+    </record>
+
+</odoo>

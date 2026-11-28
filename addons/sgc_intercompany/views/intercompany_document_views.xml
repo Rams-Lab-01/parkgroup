@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_intercompany_document_form" model="ir.ui.view">
+        <field name="name">intercompany.document.form</field>
+        <field name="model">intercompany.document</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_request_approval" type="object" string="Request Approval"
+                            invisible="approval_state != 'not_required'"/>
+                    <button name="action_approve" type="object" string="Approve"
+                            class="btn-primary" invisible="approval_state != 'pending'"/>
+                    <button name="action_reject" type="object" string="Reject"
+                            invisible="approval_state != 'pending'"/>
+                    <button name="action_post_origin" type="object" string="Post Origin"
+                            class="btn-primary" invisible="origin_move_id"/>
+                    <button name="action_post_counterpart" type="object" string="Post Counterpart"
+                            invisible="counterpart_move_id == False or agreement_state == 'both_posted'"/>
+                    <button name="action_confirm" type="object" string="Confirm Agreement"
+                            invisible="agreement_state != 'both_posted'"/>
+                    <button name="action_dispute" type="object" string="Dispute"/>
+                    <field name="agreement_state" widget="statusbar"
+                           statusbar_visible="awaiting_counterpart,counterpart_draft,both_posted,confirmed,disputed"/>
+                    <field name="approval_state" widget="statusbar"
+                           statusbar_visible="not_required,pending,approved,rejected"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="group_id"/>
+                            <field name="company_id"/>
+                            <field name="counterpart_company_id"/>
+                            <field name="transaction_type_id"/>
+                            <field name="date"/>
+                        </group>
+                        <group>
+                            <field name="origin_partner_id"/>
+                            <field name="counterpart_partner_id"/>
+                            <field name="amount_total"/>
+                            <field name="amount_untaxed"/>
+                            <field name="amount_tax"/>
+                            <field name="ic_uid"/>
+                        </group>
+                    </group>
+                    <group string="Approval">
+                        <group>
+                            <field name="approval_state"/>
+                            <field name="approval_required"/>
+                            <field name="approval_limit"/>
+                        </group>
+                        <group>
+                            <field name="requested_by"/>
+                            <field name="requested_at"/>
+                            <field name="approved_by"/>
+                            <field name="approved_at"/>
+                        </group>
+                        <field name="approval_note"/>
+                    </group>
+                    <group string="Documents">
+                        <group>
+                            <field name="origin_move_id"/>
+                            <field name="origin_reference"/>
+                            <field name="origin_settlement_state"/>
+                        </group>
+                        <group>
+                            <field name="counterpart_move_id"/>
+                            <field name="counterpart_reference"/>
+                            <field name="counterpart_settlement_state"/>
+                        </group>
+                    </group>
+                    <group string="Agreement">
+                        <group>
+                            <field name="agreement_difference"/>
+                            <field name="difference_reason"/>
+                        </group>
+                        <group>
+                            <field name="group_close_state"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Matches">
+                            <field name="match_ids">
+                                <list editable="bottom">
+                                    <field name="counterpart_document_id"/>
+                                    <field name="match_method"/>
+                                    <field name="matched_amount"/>
+                                    <field name="difference_amount"/>
+                                    <field name="state"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Settlements">
+                            <field name="settlement_ids">
+                                <list>
+                                    <field name="company_id"/>
+                                    <field name="side"/>
+                                    <field name="settled_amount"/>
+                                    <field name="residual_amount"/>
+                                    <field name="state"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Exceptions">
+                            <field name="exception_ids">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="type"/>
+                                    <field name="severity"/>
+                                    <field name="state"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                    <field name="activity_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_intercompany_document_tree" model="ir.ui.view">
+        <field name="name">intercompany.document.tree</field>
+        <field name="model">intercompany.document</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="date"/>
+                <field name="company_id"/>
+                <field name="counterpart_company_id"/>
+                <field name="transaction_type_id"/>
+                <field name="amount_total"/>
+                <field name="agreement_state"/>
+                <field name="origin_settlement_state"/>
+                <field name="counterpart_settlement_state"/>
+                <field name="group_close_state"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_intercompany_match_tree" model="ir.ui.view">
+        <field name="name">intercompany.match.tree</field>
+        <field name="model">intercompany.match</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="document_id"/>
+                <field name="counterpart_document_id"/>
+                <field name="match_method"/>
+                <field name="matched_amount"/>
+                <field name="difference_amount"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_intercompany_exception_tree" model="ir.ui.view">
+        <field name="name">intercompany.exception.tree</field>
+        <field name="model">intercompany.exception</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="document_id"/>
+                <field name="type"/>
+                <field name="severity"/>
+                <field name="state"/>
+                <field name="assigned_to"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_intercompany_exception_form" model="ir.ui.view">
+        <field name="name">intercompany.exception.form</field>
+        <field name="model">intercompany.exception</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_assign" type="object" string="Assign to Me"/>
+                    <button name="action_resolve" type="object" string="Resolve" class="btn-primary"/>
+                    <button name="action_ignore" type="object" string="Ignore"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="document_id"/>
+                            <field name="type"/>
+                            <field name="severity"/>
+                        </group>
+                        <group>
+                            <field name="assigned_to"/>
+                            <field name="resolved_by"/>
+                            <field name="resolved_at"/>
+                        </group>
+                    </group>
+                    <group string="Resolution">
+                        <field name="resolution_note"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_intercompany_document" model="ir.actions.act_window">
+        <field name="name">Intercompany Documents</field>
+        <field name="res_model">intercompany.document</field>
+        <field name="view_mode">list,form,pivot,graph</field>
+    </record>
+
+    <record id="action_intercompany_exception" model="ir.actions.act_window">
+        <field name="name">Intercompany Exceptions</field>
+        <field name="res_model">intercompany.exception</field>
+        <field name="view_mode">list,form,kanban,pivot,graph</field>
+    </record>
+</odoo>
