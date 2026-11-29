@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'SGC - EOI & Reservation Management',
-    'version': '19.0.1.0.10',
+    'version': '19.0.1.0.11',
     'category': 'Real Estate',
     'summary': 'Expression of Interest (EOI), refundable reservation workflow, contract stage pipeline and luxury QWeb agreements',
     'description': """SGC Tech AI - EOI & Booking Extension

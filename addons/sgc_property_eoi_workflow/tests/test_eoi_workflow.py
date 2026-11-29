@@ -109,6 +109,24 @@ class TestEoiWorkflow(TransactionCase):
         self.assertEqual(self.property.state, 'eoi')
         self.assertAlmostEqual(self.property.eoi_received_amount, 50000.0, places=2)
 
+    def test_00b_spa_email_reaches_the_buyer_rendered(self):
+        contract = self.env['sale.contract'].create({
+            'property_id': self.property.id,
+            'buyer_id': self.buyer_partner.id,
+            'seller_id': self.developer_partner.id,
+            'sale_price': 1850000.0,
+            'currency_id': self.currency_aed.id,
+            'state': 'spa_issued',
+        })
+        contract._ensure_spa_access_token()
+        template = self.env.ref('sgc_property_eoi_workflow.spa_signature_email')
+        values = template._generate_template(contract.ids, ['partner_to', 'body_html'])[contract.id]
+        self.assertEqual(values.get('partner_ids'), [self.buyer_partner.id])
+        body = str(values['body_html'])
+        self.assertNotIn('{{', body)
+        self.assertIn(self.buyer_partner.name, body)
+        self.assertIn(contract._spa_sign_url(), body)
+
     def test_00c_confirm_sale_needs_a_posted_receipt(self):
         contract = self.env['sale.contract'].create({
             'property_id': self.property.id,

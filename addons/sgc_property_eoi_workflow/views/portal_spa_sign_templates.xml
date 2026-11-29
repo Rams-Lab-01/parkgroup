@@ -2,18 +2,18 @@
 <odoo>
     <template id="portal_spa_sign" name="SPA Digital Signature">
         <t t-call="website.layout">
-            <t t-set="title">Sales Purchase Agreement - {{ contract.name }}</t>
+            <t t-set="title" t-value="'Sales Purchase Agreement - %s' % contract.name"/>
             <div id="wrap" class="container my-5">
                 <div class="row justify-content-center">
                     <div class="col-lg-8">
                         <div class="card shadow-sm">
                             <div class="card-body p-5">
-                                <h3 class="mb-1">{{ contract.name }}</h3>
+                                <h3 class="mb-1"><t t-out="contract.name"/></h3>
                                 <div class="text-muted mb-3">Sales Purchase Agreement</div>
                                 <table class="table table-sm">
-                                    <tr><th class="w-25">Unit</th><td>{{ contract.property_id.name }}</td></tr>
-                                    <tr><th>Buyer</th><td>{{ contract.buyer_name or contract.buyer_id.name }}</td></tr>
-                                    <tr><th>Unit Type</th><td>{{ contract.unit_type_code }}</td></tr>
+                                    <tr><th class="w-25">Unit</th><td><t t-out="contract.property_id.name"/></td></tr>
+                                    <tr><th>Buyer</th><td><t t-out="contract.buyer_name or contract.buyer_id.name"/></td></tr>
+                                    <tr><th>Unit Type</th><td><t t-out="contract.unit_type_code"/></td></tr>
                                     <tr><th>Status</th><td>
                                         <t t-if="contract.state == 'spa_issued'"><span class="badge text-bg-warning">Awaiting Signature</span></t>
                                         <t t-else=""><span class="badge text-bg-success">Signed</span></t>
@@ -47,8 +47,8 @@
                                     </t>
                                     <div class="alert alert-success mt-3">
                                         <i class="fa fa-check-circle"/> This agreement was <strong>digitally signed</strong>
-                                        <t t-if="contract.signed_by">by <strong>{{ contract.signed_by }}</strong></t>
-                                        <t t-if="contract.signed_on">on {{ contract.signed_on }}</t>.
+                                        <t t-if="contract.signed_by">by <strong><t t-out="contract.signed_by"/></strong></t>
+                                        <t t-if="contract.signed_on">on <t t-out="contract.signed_on"/></t>.
                                     </div>
                                     <t t-if="contract.signature">
                                         <img class="border rounded bg-white" style="max-height: 8rem; max-width: 100%;"

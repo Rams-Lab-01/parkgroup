@@ -6,18 +6,22 @@
         <field name="subject">{{ object.company_id.name or user.company_id.name }} - {{ object.name }} - Sales Purchase Agreement for signature</field>
         <field name="report_template_ids" eval="[(6, 0, [ref('sgc_offplan_rental_property_management.action_report_sales_purchase_agreement_contract')])]"/>
         <field name="email_from">{{ (object.company_id.partner_id.email or '') if object.company_id else '' }}</field>
-        <field name="partner_to">buyer_id</field>
-        <field name="body_html">
-            <![CDATA[
-<p>Dear {{ object.buyer_id.name or 'Customer' }},</p>
-<p>Please find attached the <strong>Sales Purchase Agreement (SPA)</strong> for {{ object.property_id.name or object.name }} ({{ object.name }}) for your review.</p>
+        <!-- Odoo 19 defaults use_default_to to True, which ignores partner_to; the buyer is the recipient. -->
+        <field name="use_default_to" eval="False"/>
+        <!-- partner_to is an inline template: it must render to partner ids, not a field name. -->
+        <field name="partner_to">{{ object.buyer_id.id }}</field>
+        <!-- body_html renders as QWeb: t-out / t-attf, never {{ }} (which would reach the buyer verbatim). -->
+        <field name="body_html" type="html">
+<div>
+<p>Dear <t t-out="object.buyer_id.name or 'Customer'"/>,</p>
+<p>Please find attached the <strong>Sales Purchase Agreement (SPA)</strong> for <t t-out="object.property_id.name or object.name"/> (<t t-out="object.name"/>) for your review.</p>
 <p>To sign the agreement digitally, open the secure link below and enter your full name as your signature:</p>
-<p><a href="{{ object.get_base_url() }}{{ object._spa_sign_url() }}"><strong>Sign the SPA now</strong></a></p>
+<p><a t-attf-href="{{ object.get_base_url() }}{{ object._spa_sign_url() }}"><strong>Sign the SPA now</strong></a></p>
 <p>The signed agreement and your signature will be recorded automatically on the contract.</p>
 <p>Should you have any questions, our team is happy to assist.</p>
 <br/>
-<p>Best regards,<br/>{{ object.company_id.name or user.company_id.name }}</p>
-            ]]>
+<p>Best regards,<br/><t t-out="object.company_id.name or user.company_id.name"/></p>
+</div>
         </field>
     </record>
 </odoo>
