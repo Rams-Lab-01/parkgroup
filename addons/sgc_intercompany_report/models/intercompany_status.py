@@ -50,7 +50,7 @@ class IntercompanyStatusHandler(models.AbstractModel):
         'presentation_currency_id', 'comparative', 'show_zero',
     })
 
-    VALUE_COLUMNS = ('status', 'documents', 'origin', 'counterpart',
+    VALUE_COLUMNS = ('status', 'documents', 'doc_amount', 'origin', 'counterpart',
                      'difference', 'origin_open', 'counterpart_open')
 
     @api.model
@@ -93,6 +93,7 @@ class IntercompanyStatusHandler(models.AbstractModel):
             {'expression_label': 'label', 'name': _("Description"), 'figure_type': 'string'},
             {'expression_label': 'status', 'name': _("Status"), 'figure_type': 'string'},
             {'expression_label': 'documents', 'name': _("Docs"), 'figure_type': 'integer'},
+            {'expression_label': 'doc_amount', 'name': _("Doc Amount"), 'figure_type': 'monetary'},
             {'expression_label': 'origin', 'name': _("Origin"), 'figure_type': 'monetary'},
             {'expression_label': 'counterpart', 'name': _("Counterpart"), 'figure_type': 'monetary'},
             {'expression_label': 'difference', 'name': _("Difference"), 'figure_type': 'monetary'},
@@ -120,7 +121,7 @@ class IntercompanyStatusHandler(models.AbstractModel):
 
     @staticmethod
     def _sum(rows):
-        keys = ('documents', 'origin', 'counterpart', 'difference', 'origin_open', 'counterpart_open')
+        keys = ('documents', 'doc_amount', 'origin', 'counterpart', 'difference', 'origin_open', 'counterpart_open')
         return {k: sum(r[k] for r in rows) for k in keys}
 
     def _label(self, record, field):
@@ -181,6 +182,7 @@ class IntercompanyStatusHandler(models.AbstractModel):
         c_posted = counterpart.state == 'posted'
         row = {
             'documents': 1,
+            'doc_amount': doc.amount_total,
             'origin': abs(origin.amount_total_signed) if o_posted else 0.0,
             'counterpart': abs(counterpart.amount_total_signed) if c_posted else 0.0,
             'origin_open': self._ic_open(origin, doc.origin_partner_id) if o_posted else 0.0,
@@ -188,15 +190,24 @@ class IntercompanyStatusHandler(models.AbstractModel):
         }
         # An unselected side reads as zero, which is not a disagreement.
         row['difference'] = 0.0 if hidden else row['origin'] - row['counterpart']
-        status = ' · '.join([
-            self._label(doc, 'agreement_state'),
-            _("origin %s", self._label(doc, 'origin_settlement_state').lower()),
-            _("counterpart %s", self._label(doc, 'counterpart_settlement_state').lower()),
-            _("close %s", self._label(doc, 'group_close_state').lower()),
-        ] + [_("%s not selected", name) for name in hidden])
+        label = '%s · %s' % (doc.name, doc.date)
+        if doc.origin_move_id or doc.counterpart_move_id:
+            states = [
+                _("origin %s", self._label(doc, 'origin_settlement_state').lower()),
+                _("counterpart %s", self._label(doc, 'counterpart_settlement_state').lower()),
+                _("close %s", self._label(doc, 'group_close_state').lower()),
+            ]
+        else:
+            # Registered from the source references only: nothing booked in Odoo on either side.
+            states = [_("No journal entry linked")]
+            refs = ' → '.join(r for r in (doc.origin_reference, doc.counterpart_reference) if r)
+            if refs:
+                label += ' · ' + refs
+        status = ' · '.join([self._label(doc, 'agreement_state')] + states
+                            + [_("%s not selected", name) for name in hidden])
         doc_id = 'doc-%s' % doc.id
         has_moves = bool(origin or counterpart)
-        lines.append(self._line(doc_id, '%s · %s' % (doc.name, doc.date), 3, parent_id=parent_id,
+        lines.append(self._line(doc_id, label, 3, parent_id=parent_id,
                                 unfoldable=has_moves, kind='document', status=status, **row))
         for side, move in (('origin', origin), ('counterpart', counterpart)):
             for aml in move.line_ids.sorted(lambda l: (l.account_id.code or '', l.id)):

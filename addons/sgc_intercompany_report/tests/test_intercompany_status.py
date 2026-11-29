@@ -60,6 +60,9 @@ class TestIntercompanyStatus(TransactionCase):
         self.assertEqual(len(lines), len(result['lines']), "line ids must be unique for folding")
         doc_line = lines['doc-%s' % self.doc.id]
         self.assertIn('Awaiting Counterpart', self._value(doc_line, 'status'))
+        # No journal entry on either side: the document's own amount shows, not a row of zeros.
+        self.assertIn('No journal entry linked', self._value(doc_line, 'status'))
+        self.assertEqual(self._value(doc_line, 'doc_amount'), 500.0)
         self.assertEqual(doc_line['parent_id'], 'state-68-1-awaiting_counterpart')
         self.assertIn('pair-68-1', lines)
         self.assertIn('exc-%s' % self.exception.id, lines)
