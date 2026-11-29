@@ -173,6 +173,14 @@ class TestIntercompanyPhase0(TransactionCase):
         doc.action_post_origin()
         doc.action_post_counterpart()
 
+    def test_00_document_keyed_in_from_the_form(self):
+        """The form shows the untaxed amount, not price_unit: both sides must still carry it."""
+        doc = self._create_document()
+        doc.write({'price_unit': 0.0, 'amount_untaxed': 50000.0, 'amount_total': 52500.0})
+        self._post_mirror(doc)
+        self.assertEqual(doc.origin_move_id.amount_untaxed, 50000.0)
+        self.assertEqual(doc.counterpart_move_id.amount_untaxed, 50000.0)
+
     def test_01_unpaid_mirror_and_partial_settlement(self):
         """A confirmed unpaid mirror stays open; a partial payment clears only locally."""
         doc = self._create_document()

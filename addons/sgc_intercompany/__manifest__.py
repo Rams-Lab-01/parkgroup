@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Park Group Intercompany',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.0.1',
     'category': 'Accounting',
     'summary': 'Automated intercompany documents, local settlement, and group elimination',
     'author': 'SGC TECH AI',

@@ -42,3 +42,10 @@ access_ic_matchrun_user,ic.matchrun.user,model_intercompany_match_run,group_inte
 access_ic_matchrun_manager,ic.matchrun.manager,model_intercompany_match_run,group_intercompany_manager,1,1,1,1
 access_ic_matchrunline_user,ic.matchrunline.user,model_intercompany_match_run_line,group_intercompany_user,1,1,1,0
 access_ic_matchrunline_manager,ic.matchrunline.manager,model_intercompany_match_run_line,group_intercompany_manager,1,1,1,1
+access_ic_settlement_wizard_user,ic.settlement.wizard.user,model_intercompany_settlement_wizard,group_intercompany_user,1,1,1,1
+access_ic_match_wizard_user,ic.match.wizard.user,model_intercompany_match_wizard,group_intercompany_user,1,1,1,1
+access_ic_loan_repayment_wizard_user,ic.loan.repayment.wizard.user,model_intercompany_loan_repayment_wizard,group_intercompany_user,1,1,1,1
+access_ic_config_wizard_manager,ic.config.wizard.manager,model_intercompany_config_wizard,group_intercompany_manager,1,1,1,1
+access_ic_config_member_manager,ic.config.member.manager,model_intercompany_config_member,group_intercompany_manager,1,1,1,1
+access_ic_config_tax_manager,ic.config.tax.manager,model_intercompany_config_tax,group_intercompany_manager,1,1,1,1
+access_ic_backfill_wizard_manager,ic.backfill.wizard.manager,model_intercompany_backfill_wizard,group_intercompany_manager,1,1,1,1

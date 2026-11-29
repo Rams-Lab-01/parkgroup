@@ -404,6 +404,12 @@ class IntercompanyDocument(models.Model):
             or self.transaction_type_id.counterpart_journal_id
         )
 
+    def _line_price_unit(self):
+        """Unit price of the invoice/bill line. Automated documents set price_unit; the form only
+        shows the untaxed amount, so a document keyed in by hand would otherwise post at 0."""
+        self.ensure_one()
+        return self.price_unit or self.amount_untaxed / (self.quantity or 1.0)
+
     def action_create_origin_move(self):
         """Create a draft origin move in the origin company."""
         self.ensure_one()
@@ -422,7 +428,7 @@ class IntercompanyDocument(models.Model):
             'product_id': self.product_id.id or False,
             'name': self.name,
             'quantity': self.quantity,
-            'price_unit': self.price_unit,
+            'price_unit': self._line_price_unit(),
         }
         if tax:
             line_vals['tax_ids'] = [(6, 0, tax.ids)]
@@ -511,7 +517,7 @@ class IntercompanyDocument(models.Model):
             'product_id': self.product_id.id or False,
             'name': self.name,
             'quantity': self.quantity,
-            'price_unit': self.price_unit,
+            'price_unit': self._line_price_unit(),
         }
         if tax:
             line_vals['tax_ids'] = [(6, 0, tax.ids)]
