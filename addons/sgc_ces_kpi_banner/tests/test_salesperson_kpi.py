@@ -39,6 +39,12 @@ class TestSalespersonKpi(TransactionCase):
         self.assertEqual(set(card.target_ids.mapped("metric_code")), set(DEFAULT_TARGETS))
         self.assertEqual(len(card.gate_ids), len(DEFAULT_GATES))
 
+    def test_scorecard_from_the_form_gets_the_defaults(self):
+        # The web client sends empty x2many lists for an untouched one2many.
+        card = self.Card.create({"user_id": self.rm.id, "target_ids": [], "gate_ids": []})
+        self.assertEqual(len(card.target_ids), len(DEFAULT_TARGETS))
+        self.assertEqual(len(card.gate_ids), len(DEFAULT_GATES))
+
     def test_done_activity_counts_for_the_lead_salesperson(self):
         # Keyed by someone else (the manager), credited to the RM on the lead.
         activity = self.lead.with_user(self.manager).activity_schedule(

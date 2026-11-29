@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "SGC - Salesperson KPI & Gates",
-    "version": "19.0.2.0.0",
+    "version": "19.0.2.0.1",
     "category": "CRM",
     "summary": "Monthly KPI targets and gates per salesperson (RM), with a floating KPI banner",
     "description": """

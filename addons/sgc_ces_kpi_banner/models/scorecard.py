@@ -97,11 +97,12 @@ class SalespersonScorecard(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
-            if "target_ids" not in vals:
+            # The form sends an empty list for an untouched x2many, so test the value, not the key.
+            if not vals.get("target_ids"):
                 vals["target_ids"] = [
                     (0, 0, {"metric_code": code, "target": target, "sequence": index})
                     for index, (code, target) in enumerate(DEFAULT_TARGETS.items())]
-            if "gate_ids" not in vals:
+            if not vals.get("gate_ids"):
                 vals["gate_ids"] = [
                     (0, 0, {"name": name, "months_required": months, "sequence": index})
                     for index, (name, months) in enumerate(DEFAULT_GATES)]
