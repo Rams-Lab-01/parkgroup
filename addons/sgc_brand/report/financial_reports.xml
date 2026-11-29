@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Park Group letterhead on the financial reports that did not carry it.
+
+         Database-only views made on 13 Nov 2026 (sgc_brand.rep_dynamic_report, rep_bank_statement,
+         rep_original_bills) swapped web.html_container for sgc_brand.layout. That drops <html>/<main>,
+         and Odoo 19 then fails the PDF with "list index out of range" in _prepare_html. Each template
+         below puts the document shell back (the xpath matches whether or not those views exist; priority
+         99 applies after them) and calls sgc_brand.layout per document instead. -->
+
+    <!-- Heritage dynamic reports: Trial Balance, P&L, Balance Sheet, General Ledger, Aged, Cash Flow,
+         statements, tax, intercompany status, ... -->
+    <template id="heritage_dynamic_report_letterhead" priority="99"
+              inherit_id="eh_account_dynamic_reports.report_dynamic_pdf_template">
+        <xpath expr="//t[@t-call='sgc_brand.layout' or @t-call='web.html_container']" position="attributes">
+            <attribute name="t-call">web.html_container</attribute>
+        </xpath>
+        <xpath expr="//t[@t-call='eh_account_base.eh_clean_layout']" position="before">
+            <t t-set="eh_meta" t-value="r.get('payload', {}).get('meta', {})"/>
+            <t t-set="layout_document_title" t-value="r.get('doc').name"/>
+            <t t-set="report_ref" t-value="('%s to %s' % (eh_meta.get('date_from'), eh_meta.get('date_to')))
+                if eh_meta.get('date_from') and eh_meta.get('date_to')
+                else ('As at %s' % eh_meta.get('date_to') if eh_meta.get('date_to') else '')"/>
+        </xpath>
+        <xpath expr="//t[@t-call='eh_account_base.eh_clean_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+        <!-- The letterhead carries the title and company; this band only said "ERP Heritage Accounting Suite". -->
+        <xpath expr="//t[@t-call='eh_account_base.eh_report_header']" position="replace"/>
+    </template>
+
+    <template id="bank_statement_letterhead" priority="99" inherit_id="account.report_statement">
+        <xpath expr="//t[@t-call='sgc_brand.layout' or @t-call='web.html_container']" position="attributes">
+            <attribute name="t-call">web.html_container</attribute>
+        </xpath>
+        <xpath expr="//t[@t-call='account.report_statement_internal_layout']" position="before">
+            <t t-set="layout_document_title">Bank Statement</t>
+        </xpath>
+        <xpath expr="//t[@t-call='account.report_statement_internal_layout']" position="attributes">
+            <attribute name="t-call">sgc_brand.layout</attribute>
+        </xpath>
+    </template>
+
+    <!-- The original vendor bill prints the vendor's own PDF: shell only, no Park Group letterhead. -->
+    <template id="original_vendor_bill_shell" priority="99" inherit_id="account.report_original_vendor_bill">
+        <xpath expr="//t[@t-call='sgc_brand.layout' or @t-call='web.html_container']" position="attributes">
+            <attribute name="t-call">web.html_container</attribute>
+        </xpath>
+    </template>
+
+    <!-- The house statement standard (sgc_report_standard's "A4 - Accounting Report": 46/8/18/10/10)
+         for the other financial formats: room for the ~38 mm letterhead (margin_top - header_spacing),
+         the navy footer band, even side margins. A function, not records: several of these formats are
+         noupdate, so a record would be skipped on upgrade. -->
+    <function model="report.paperformat" name="write">
+        <value model="report.paperformat" eval="[
+            ref('account.paperformat_euro_bank_statement'),
+            ref('om_account_reconcile.paperformat_bank_reconciliation'),
+            ref('om_account_cash_forecast.paperformat_cash_forecast'),
+            ref('eh_account_base.paperformat_eh_portrait'),
+            ref('eh_account_base.paperformat_eh_landscape'),
+            ref('eh_account_dynamic_reports.paperformat_eh_dynamic_report'),
+        ]"/>
+        <value eval="{'margin_top': 46, 'header_spacing': 8, 'margin_bottom': 18,
+                      'margin_left': 10, 'margin_right': 10, 'header_line': False, 'dpi': 90}"/>
+    </function>
+</odoo>
