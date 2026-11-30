@@ -7,6 +7,39 @@
         <xpath expr="//div[hasclass('article')]/t[@t-out='0']" position="before">
             <t t-call="sgc_finance_approval.company_ref_line"/>
         </xpath>
+        <!-- invoices and bills that went through review and approval close with the sign-off -->
+        <xpath expr="//div[hasclass('article')]/t[@t-out='0']" position="after">
+            <t t-if="o and o._name == 'account.move' and o.sgc_approval_state in ('to_review', 'to_approve', 'approved')">
+                <t t-call="sgc_finance_approval.signoff_boxes"/>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- Prepared / Reviewed / Approved: signature (or the name), name, date and time.
+         extra_label: one more box signed by hand (payee, customer). -->
+    <template id="signoff_boxes">
+        <t t-set="sgc_rows" t-value="o._sgc_signoff()"/>
+        <table style="width: 100%; margin-top: 16px; page-break-inside: avoid; border-collapse: collapse;">
+            <tr>
+                <td t-foreach="sgc_rows" t-as="s" style="width: 25%; height: 50px; vertical-align: bottom; padding: 0 8px 2px 0;">
+                    <img t-if="s['user'] and s['user'].sgc_signature" t-att-src="image_data_uri(s['user'].sgc_signature)"
+                         style="max-height: 46px; max-width: 100%;"/>
+                    <div t-elif="s['user']" style="font-family: 'Brush Script MT', 'Segoe Script', cursive; font-style: italic; font-size: 15px; color: #0D2A48;"
+                         t-out="s['user'].name"/>
+                </td>
+                <td t-if="extra_label" style="width: 25%;"/>
+            </tr>
+            <tr>
+                <td t-foreach="sgc_rows" t-as="s" style="vertical-align: top; padding: 0 8px 0 0;">
+                    <div style="border-top: 1px solid #1B2B3F; padding-top: 3px; font-size: 9px; color: #7E8895;" t-out="s['label']"/>
+                    <div t-if="s['user']" style="font-size: 10px; font-weight: 600; color: #1B2B3F;" t-out="s['user'].name"/>
+                    <div t-if="s['date']" style="font-size: 9px; color: #7E8895;" t-out="s['date']"/>
+                </td>
+                <td t-if="extra_label" style="vertical-align: top; padding: 0;">
+                    <div style="border-top: 1px solid #1B2B3F; padding-top: 3px; font-size: 9px; color: #7E8895;" t-out="extra_label"/>
+                </td>
+            </tr>
+        </table>
     </template>
 
     <template id="company_ref_line">
@@ -20,6 +53,20 @@
     <template id="rcpt_letterhead_company_ref" inherit_id="sgc_payment_receipt.rcpt_letterhead">
         <xpath expr="//td[@t-out=&quot;o.name or 'Draft'&quot;]" position="attributes">
             <attribute name="t-out">('sgc_company_ref' in o._fields and o.sgc_company_ref) or o.name or 'Draft'</attribute>
+        </xpath>
+    </template>
+
+    <!-- Vouchers and receipts: the sign-off replaces the hand-signed boxes -->
+    <template id="rcpt_voucher_signoff" inherit_id="sgc_payment_receipt.rcpt_voucher">
+        <xpath expr="//table[.//div[hasclass('sig')]]" position="replace">
+            <t t-set="extra_label" t-value="'Payer acknowledgement' if is_in else 'Received by (payee)'"/>
+            <t t-call="sgc_finance_approval.signoff_boxes"/>
+        </xpath>
+    </template>
+    <template id="rcpt_unit_signoff" inherit_id="sgc_payment_receipt.rcpt_unit">
+        <xpath expr="//table[.//div[hasclass('sig')]]" position="replace">
+            <t t-set="extra_label" t-value="'Customer acknowledgement'"/>
+            <t t-call="sgc_finance_approval.signoff_boxes"/>
         </xpath>
     </template>
 </odoo>

@@ -34,6 +34,22 @@ class ResCompany(models.Model):
              "so a printout or voucher shows which company it comes from.")
 
 
+class ResUsers(models.Model):
+    _inherit = 'res.users'
+
+    sgc_signature = fields.Image('Signature', max_width=600, max_height=200, copy=False,
+                                 help="Printed on the invoices, bills and vouchers this user prepares, "
+                                      "reviews or approves. Without one, the name is printed.")
+
+    @property
+    def SELF_READABLE_FIELDS(self):
+        return super().SELF_READABLE_FIELDS + ['sgc_signature']
+
+    @property
+    def SELF_WRITEABLE_FIELDS(self):
+        return super().SELF_WRITEABLE_FIELDS + ['sgc_signature']
+
+
 def company_ref(record, number):
     code = record.company_id.sgc_short_code
     return '%s-%s' % (code, number) if code and number and number != '/' else (number or '')
@@ -46,6 +62,7 @@ class FinanceApprovalMixin(models.AbstractModel):
     sgc_approval_state = fields.Selection(STATES, string='Approval', default='draft', copy=False,
                                           tracking=True, index=True)
     sgc_submitted_by_id = fields.Many2one('res.users', 'Submitted by', copy=False, readonly=True)
+    sgc_submitted_on = fields.Datetime('Submitted on', copy=False, readonly=True)
     sgc_reviewed_by_id = fields.Many2one('res.users', 'Reviewed by', copy=False, readonly=True)
     sgc_reviewed_on = fields.Datetime('Reviewed on', copy=False, readonly=True)
     sgc_approved_by_id = fields.Many2one('res.users', 'Approved by', copy=False, readonly=True)
@@ -96,6 +113,7 @@ class FinanceApprovalMixin(models.AbstractModel):
         self.filtered(lambda r: r.sgc_approval_state == 'draft').sudo().write({
             'sgc_approval_state': 'to_review',
             'sgc_submitted_by_id': self.env.uid,
+            'sgc_submitted_on': fields.Datetime.now(),
         })
 
     def _sgc_people(self):
@@ -104,10 +122,26 @@ class FinanceApprovalMixin(models.AbstractModel):
 
     def _sgc_reset(self):
         self.sudo().write({
-            'sgc_approval_state': 'draft', 'sgc_submitted_by_id': False,
+            'sgc_approval_state': 'draft', 'sgc_submitted_by_id': False, 'sgc_submitted_on': False,
             'sgc_reviewed_by_id': False, 'sgc_reviewed_on': False,
             'sgc_approved_by_id': False, 'sgc_approved_on': False,
         })
+
+    def _sgc_signoff(self):
+        """ Prepared / reviewed / approved, for the printouts: the user (sudo,
+        to read their signature) and the time in the printing user's zone. """
+        self.ensure_one()
+        rec = self.sudo()
+        tz_env = self.with_context(tz=self.env.user.tz or 'Asia/Dubai')
+
+        def stamp(dt):
+            return fields.Datetime.context_timestamp(tz_env, dt).strftime('%d %b %Y %H:%M') if dt else ''
+        return [
+            {'label': _('Prepared by'), 'user': rec.sgc_submitted_by_id or rec.create_uid,
+             'date': stamp(rec.sgc_submitted_on or rec.create_date)},
+            {'label': _('Reviewed by'), 'user': rec.sgc_reviewed_by_id, 'date': stamp(rec.sgc_reviewed_on)},
+            {'label': _('Approved by'), 'user': rec.sgc_approved_by_id, 'date': stamp(rec.sgc_approved_on)},
+        ]
 
     # -- buttons --------------------------------------------------------------
     def action_sgc_review(self):
@@ -131,14 +165,16 @@ class FinanceApprovalMixin(models.AbstractModel):
                 raise UserError(_("%s is not waiting for an approval.", record.display_name))
             group = 'sgc_finance_approval.group_cfo' if record.sgc_needs_cfo else 'sgc_finance_approval.group_approver'
             if not user.has_group(group):
-                raise UserError(_("%s is above the CFO threshold: only the CFO can approve it.", record.display_name)
+                raise UserError(_("%s is above the CFO threshold: only the CFO, Management or an administrator can approve it.", record.display_name)
                                 if record.sgc_needs_cfo else _("Only a finance approver can approve."))
             if user in record._sgc_people() | record.sgc_reviewed_by_id:
                 raise UserError(_("%s was registered, submitted or reviewed by you: another approver must approve it.",
                                   record.display_name))
         self.sudo().write({'sgc_approval_state': 'approved', 'sgc_approved_by_id': user.id,
                            'sgc_approved_on': fields.Datetime.now()})
-        self._sgc_post_approved()
+        # the approval is the authority: Management and administrators approve
+        # without needing accounting rights (sudo keeps the approver as the user)
+        self.sudo()._sgc_post_approved()
         return True
 
     def action_sgc_return(self):

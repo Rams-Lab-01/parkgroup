@@ -121,3 +121,43 @@ class TestFinanceApproval(TransactionCase):
         payment.with_user(self.approver).action_sgc_approve()
         self.assertNotEqual(payment.state, 'draft')
         self.assertIn(invoice.payment_state, ('paid', 'in_payment'))
+
+    def test_admin_approves_above_threshold(self):
+        admin = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'fa_admin', 'login': 'fa_admin', 'company_id': self.company.id,
+            'company_ids': [(6, 0, self.company.ids)],
+            'group_ids': [(6, 0, [self.env.ref('base.group_system').id])]})
+        move = self._invoice(150000)
+        move.action_post()
+        move.with_user(self.reviewer).action_sgc_review()
+        move.with_user(admin).action_sgc_approve()
+        self.assertEqual((move.state, move.sgc_approved_by_id), ('posted', admin))
+
+    def test_signoff_printed(self):
+        self.reviewer.sgc_signature = (
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+        move = self._invoice(5000)
+        move.with_user(self.clerk).action_post()
+        self.assertTrue(move.sgc_submitted_on)
+        move.with_user(self.reviewer).action_sgc_review()
+        move.with_user(self.approver).action_sgc_approve()
+        rows = move._sgc_signoff()
+        self.assertEqual([r['user'] for r in rows], [self.clerk, self.reviewer, self.approver])
+        self.assertTrue(all(r['date'] for r in rows))
+        html = self.env['ir.actions.report']._render_qweb_html('account.report_invoice', move.ids)[0].decode().lower()
+        for text in ('Prepared by', 'Reviewed by', 'Approved by', 'fa_clerk', 'fa_reviewer', 'fa_approver',
+                     'data:image/png;base64', rows[2]['date']):
+            self.assertIn(text.lower(), html)
+
+    def test_voucher_signoff(self):
+        journal = self.env['account.journal'].search(
+            [('type', '=', 'bank'), ('company_id', '=', self.company.id)], limit=1)
+        payment = self.env['account.payment'].with_user(self.clerk).create({
+            'payment_type': 'outbound', 'partner_type': 'supplier', 'partner_id': self.partner.id,
+            'amount': 500, 'journal_id': journal.id})
+        payment.action_post()
+        payment.with_user(self.reviewer).action_sgc_review()
+        payment.with_user(self.approver).action_sgc_approve()
+        html = self.env['ir.actions.report']._render_qweb_html('account.action_report_payment_receipt', payment.ids)[0].decode().lower()
+        for text in ('Reviewed by', 'fa_reviewer', 'fa_approver', 'Received by (payee)'):
+            self.assertIn(text.lower(), html)
