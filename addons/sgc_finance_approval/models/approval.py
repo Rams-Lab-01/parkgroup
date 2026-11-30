@@ -215,8 +215,35 @@ class AccountMove(models.Model):
             if lines:
                 lines._apply_open_advances()
 
+    def _sgc_check_postable(self):
+        """ The completeness checks Odoo's _post runs (same messages), done at Confirm so an
+        incomplete invoice or bill is refused at entry instead of reaching the reviewer.
+        ponytail: mirrors account.move._post of Odoo 19; re-check it when Odoo is upgraded. """
+        msgs = set()
+        for move in self:
+            if not move.line_ids.filtered(lambda l: l.display_type not in ('line_section', 'line_subsection', 'line_note')):
+                msgs.add(_("Even magicians can't post nothing!"))
+            if not move.partner_id:
+                msgs.add(_("The 'Customer' field is required to validate the invoice.") if move.is_sale_document()
+                         else _("The field 'Vendor' is required, please complete it to validate the Vendor Bill."))
+            if not move.invoice_date and move.is_purchase_document(include_receipts=True):
+                msgs.add(_("The Bill/Refund date is required to validate this document."))
+            if move.currency_id.compare_amounts(move.amount_total, 0.0) < 0:
+                msgs.add(_("You cannot validate an invoice with a negative total amount. "
+                           "You should create a credit note instead."))
+            if not move.journal_id.active:
+                msgs.add(_("You cannot post an entry in an archived journal (%(journal)s)", journal=move.journal_id.display_name))
+            if move.display_inactive_currency_warning:
+                msgs.add(_("You cannot validate a document with an inactive currency: %s", move.currency_id.name))
+            if move.line_ids.account_id.filtered(lambda a: not a.active):
+                msgs.add(_("A line of this move is using a archived account, you cannot post it."))
+            move.line_ids._check_constrains_account_id_journal_id()
+        if msgs:
+            raise UserError("\n".join(sorted(msgs)))
+
     def _post(self, soft=True):
         held = self.filtered(lambda m: m.state == 'draft')._sgc_held()
+        held._sgc_check_postable()
         held._sgc_hold()
         rest = self - held
         return super(AccountMove, rest)._post(soft=soft) if rest else rest

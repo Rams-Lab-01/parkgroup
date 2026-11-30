@@ -161,3 +161,20 @@ class TestFinanceApproval(TransactionCase):
         html = self.env['ir.actions.report']._render_qweb_html('account.action_report_payment_receipt', payment.ids)[0].decode().lower()
         for text in ('Reviewed by', 'fa_reviewer', 'fa_approver', 'Received by (payee)'):
             self.assertIn(text.lower(), html)
+
+    def test_incomplete_refused_at_confirm(self):
+        """ Odoo's completeness checks run at Confirm: nothing incomplete reaches the reviewer. """
+        empty = self.env['account.move'].with_user(self.clerk).create({
+            'move_type': 'out_invoice', 'partner_id': self.partner.id, 'company_id': self.company.id})
+        with self.assertRaises(UserError):
+            empty.action_post()
+        self.assertEqual(empty.sgc_approval_state, 'draft')
+        bill = self.env['account.move'].with_user(self.clerk).create({
+            'move_type': 'in_invoice', 'partner_id': self.partner.id, 'company_id': self.company.id,
+            'invoice_line_ids': [(0, 0, {'name': 'Fee', 'quantity': 1, 'price_unit': 500, 'tax_ids': [(6, 0, [])]})]})
+        with self.assertRaises(UserError):  # no bill date
+            bill.action_post()
+        self.assertEqual(bill.sgc_approval_state, 'draft')
+        bill.invoice_date = fields.Date.today()
+        bill.action_post()
+        self.assertEqual(bill.sgc_approval_state, 'to_review')

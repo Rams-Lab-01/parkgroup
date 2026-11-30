@@ -1,6 +1,6 @@
 {
     'name': 'SGC Finance Approval',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.2.0',
     'category': 'Accounting',
     'summary': 'Review and approval before posting invoices, bills and payments; '
                'a company reference on every accounting record and printout',
