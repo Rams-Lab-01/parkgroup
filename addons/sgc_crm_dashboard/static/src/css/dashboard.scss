@@ -480,6 +480,12 @@ $_radius-sm: 10px;
         }
     }
     .o_dash_filter .btn { white-space: nowrap; }
+    // The board is always dark; in Odoo dark mode btn-outline-light turns dark-on-dark.
+    .o_dash_filter .btn-outline-light {
+        --btn-color: #{$_text-primary};
+        --btn-border-color: #{$_border-soft};
+        --btn-hover-color: #{$_bg-primary};
+    }
     .o_live { display: inline-flex; align-items: center; font-size: 0.7rem; letter-spacing: 1px; color: $_text-muted; }
     .o_live_dot { width: 8px; height: 8px; border-radius: 50%; background: $_emerald; margin-right: 6px; animation: o_pulse 2s ease infinite; }
 

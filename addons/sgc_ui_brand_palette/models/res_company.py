@@ -155,4 +155,9 @@ class ResCompany(models.Model):
             css_blocks.append(":root {" + "".join(root_lines) + "}")
         if navbar_lines:
             css_blocks.append(".o_main_navbar {" + "".join(navbar_lines) + "}")
+        if navbar_text:
+            # Systray link-buttons (e.g. "Ask AI") use the body text colour,
+            # which is dark-on-navy in light mode; follow the navbar text.
+            css_blocks.append(
+                f".o_main_navbar .btn-link {{color: {navbar_text};}}")
         return "".join(css_blocks)

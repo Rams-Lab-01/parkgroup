@@ -1,0 +1,19 @@
+// Dark mode only (web.assets_web_dark, used when a user turns on Dark Mode).
+// Odoo CE and this palette keep their light-mode purple / teal / red text,
+// which reads at ~3:1 on the dark background. Lifted to >= 4.5:1 (WCAG AA)
+// on every dark surface (#181818 .. #333333).
+$sgc-dark-primary-text: #a89ee0;
+$sgc-dark-info-text: #4fc3e8;
+$sgc-dark-danger-text: #ff7a70;
+$sgc-dark-success-text: #5fcf80;
+$sgc-dark-warning-text: #f2c04d;
+
+// Also covers list row decorations (decoration-danger/success/... -> text-*).
+.text-primary { color: $sgc-dark-primary-text !important; }
+.text-info { color: $sgc-dark-info-text !important; }
+.text-danger { color: $sgc-dark-danger-text !important; }
+.text-success { color: $sgc-dark-success-text !important; }
+.text-warning { color: $sgc-dark-warning-text !important; }
+
+// Smart-button counts read var(--o-stat-text-color, $o-brand-primary).
+.o-form-buttonbox { --o-stat-text-color: #{$sgc-dark-primary-text}; }

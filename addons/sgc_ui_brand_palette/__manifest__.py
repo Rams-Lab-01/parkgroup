@@ -4,7 +4,7 @@
 # License OPL-1
 {
     "name": "SGC TECH AI - UI Brand Palette",
-    "version": "19.0.2.0.1",
+    "version": "19.0.2.1.0",
     "category": "Theme/Brand",
     "summary": (
         "Standalone, tenant-configurable UI colour palette + uniform "
@@ -47,6 +47,11 @@ purchase, survey, ...). See CHANGES.md for the full upgrade note.
         "templates/web_layout.xml",
         "templates/web_brand.xml",
     ],
+    "assets": {
+        "web.assets_web_dark": [
+            "sgc_ui_brand_palette/static/src/scss/dark_contrast.dark.scss",
+        ],
+    },
     "installable": True,
     "application": False,
     "auto_install": False,

@@ -35,7 +35,7 @@
                     </div>
                     <div class="col-sm-6 col-lg-2">
                         <div class="card shadow-sm h-100 border-0 cursor-pointer"
-                             style="background: linear-gradient(135deg, #94a3b8, #cbd5e1); color: #fff;"
+                             style="background: linear-gradient(135deg, #475569, #64748b); color: #fff;"
                              t-on-click="() => this.openApplications('draft')">
                             <div class="card-body text-center">
                                 <h3 class="mb-1" t-esc="state.draft"/>
