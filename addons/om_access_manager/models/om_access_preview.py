@@ -106,6 +106,10 @@ class IrHttp(models.AbstractModel):
         super()._authenticate_explicit(routing)
         if not request.env.uid or request.env.uid != request.session.uid:
             return
+        # asset bundles are the same for every user and are stored on first
+        # request: served read-only they fail (422) and the page stays white
+        if request.httprequest.path.startswith('/web/assets/'):
+            return
         data = valid_preview(request.env)
         if not data:
             return
