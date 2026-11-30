@@ -99,7 +99,7 @@ access_landlord_tenancy_sold_xls,landlord.tenancy.sold.xls,model_landlord_tenanc
 access_property_sale_tenancy_xls_report,property.sale.tenancy.xls.report,model_property_sale_tenancy_xls_report,base.group_user,1,0,0,0
 access_property_vendor_wizard,property.vendor.wizard,model_property_vendor_wizard,base.group_user,1,0,0,0
 access_subproject_creation,subproject.creation,model_subproject_creation,base.group_user,1,0,0,0
-access_unit_creation,unit.creation,model_unit_creation,base.group_user,1,0,0,0
+access_unit_creation,unit.creation,model_unit_creation,base.group_user,1,1,1,1
 access_unit_creation_mix,unit.creation.mix,model_unit_creation_mix,base.group_user,1,1,1,0
 access_commission_line_manager,commission.line.manager,model_property_commission_line,property_rental_manager,1,1,1,1
 access_commission_line_officer,commission.line.officer,model_property_commission_line,property_rental_officer,1,1,1,0
