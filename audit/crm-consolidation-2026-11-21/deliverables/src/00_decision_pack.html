@@ -1,0 +1,127 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>One Sales System, One Source of Truth</title><link rel="stylesheet" href="style.css"><style>.dense{font-size:7.6pt;line-height:1.25}.dense table{font-size:7.2pt;margin:2px 0 3px}.dense td,.dense th{padding:1.8px 3px}.dense h2{margin:4px 0 2px;font-size:9.4pt}.dense p{margin:1px 0 3px}</style></head><body>
+
+<h1>Park Group — One Sales System, One Source of Truth</h1>
+<div class="sub">Management Decision Pack · 21 Nov 2026 · Confidential · Supersedes the 21 Nov papers "Sales &amp; Operations Systems Assessment" and "What PGRE Is Missing"</div>
+
+<div class="box"><b>Decision required.</b> Add the Sales CRM's features to <b>PGRE (pgre.odoo.com)</b>, the group's production system, and <b>retire the Sales CRM (crm.parkgroup.ae)</b> once PGRE passes a signed parity check in April 2027. Sales, brokers and finance then work in one system with one source of truth.
+<b>One-time cost AED 118,000</b> over 13 weeks (4 Jan – 2 Apr 2027). <b>Running cost AED 61,000–80,000 a year</b>, mostly PGRE licences for the added sales users. <b>ROI: 2.4× to 7.4× over 3 years</b> against keeping and integrating the CRM, with payback from day one.</div>
+
+<h2>1. Ground truth (read-only checks, 21 Nov 2026)</h2>
+<table>
+<tr><th style="width:17%">System</th><th style="width:17%">Role today</th><th style="width:34%">Key facts</th><th>Issue</th></tr>
+<tr><td><b>PGRE</b><br>Odoo 18 Enterprise</td><td>Production system: finance and contracts</td><td>7 companies; 5,833 customer invoices; 354 reservations; 231 confirmed contracts; 431 leads; 15 users</td><td>Sales run through reservations and contracts, but there is no sales workspace, dashboard or broker layer.</td></tr>
+<tr><td><b>Sales CRM</b><br>crm.parkgroup.ae</td><td>Sales floor and brokers</td><td>117 units in 2 projects; 1,000 leads (999 in "New"); 145 brokers, 1,105 agencies; fed by CSV upload</td><td>Not a system of record. Built by one person through AI prompts, with no code review, tests, escrow or penetration test.</td></tr>
+</table>
+<p><b>Result:</b> two sales ledgers give three different sold counts. The CRM shows 57 sold in one screen and 52 in another, and PGRE shows 48 at Park Residency where the CRM shows 51. Staff re-key data, and every sales report needs reconciling first.</p>
+
+<h2>2. Why the CRM retires and its features move into PGRE</h2>
+<table>
+<tr><th style="width:19%">Test</th><th>What one system (PGRE) gives</th></tr>
+<tr><td><b>Logic</b></td><td>One record per unit from lead to reservation, SPA, invoice, receipt and commission. No CSV uploads and no second sales ledger to reconcile.</td></tr>
+<tr><td><b>Safety and compliance</b></td><td>Enterprise audit trail, per-company access rules, two-factor login and Odoo.sh backups. Buyer KYC and contract documents sit in the system auditors already use.</td></tr>
+<tr><td><b>Business continuity</b></td><td>PGRE runs on Odoo's supported Enterprise platform, and any UAE Odoo partner can maintain it. The group no longer depends on a single-person platform.</td></tr>
+<tr><td><b>Scalability</b></td><td>Already runs 7 companies on one database. A new project is set up in configuration, with no new code.</td></tr>
+</table>
+<p><b>The strategy to deliver is already built.</b> The group's in-house Odoo modules for the broker portal, CRM dashboard, lead journey, EOI, sales offer and commission already exist and are tested. They are adapted into PGRE, alongside Enterprise apps PGRE already licenses (Frontdesk, spreadsheet dashboards). This cuts the earlier estimate from 1,075 hours to 508.</p>
+<p><b>Credit to the Sales CRM.</b> It showed what the sales floor needs: daily adoption, broker onboarding over WhatsApp (27 registrations), demand and low-stock alerts, and RM scoring. Its screens become the build specification, and its data is migrated, not lost.</p>
+
+<h2>3. Options compared</h2>
+<table>
+<tr><th style="width:19%"></th><th style="width:22%">1. Status quo</th><th style="width:27%">2. Keep the CRM, integrate it with PGRE</th><th>3. Add the features to PGRE, retire the CRM (recommended)</th></tr>
+<tr><td>Sales ledgers</td><td>2, CSV-fed</td><td>2, plus an integration</td><td><b>1 (PGRE)</b></td></tr>
+<tr><td>One-time (AED)</td><td>0</td><td>225k–375k, plus an IP settlement</td><td><b>118k</b></td></tr>
+<tr><td>Yearly (AED)</td><td>Not costed: CRM upkeep and reconciliation work</td><td>140k–265k</td><td><b>61k–80k</b></td></tr>
+<tr><td>3-year total (AED)</td><td>Not costed</td><td>645k–1.17M</td><td><b>301k–358k</b></td></tr>
+<tr><td>Sold-number gap</td><td>Remains</td><td>Managed nightly</td><td><b>Removed</b></td></tr>
+<tr><td>Key-person risk</td><td>Remains</td><td>Remains; needs escrow</td><td><b>Removed</b></td></tr>
+</table>
+
+<h2>4. Cost of the decision</h2>
+<table>
+<tr><th>Item</th><th class="r">Basis</th><th class="r">AED</th></tr>
+<tr><td>Lead Odoo developer, AI-assisted (23 features, adapting in-house modules, migration, tests, training; includes 44 h contingency)</td><td class="r">484 h × 180</td><td class="r">87,120</td></tr>
+<tr><td>Independent code review and security hardening (second senior Odoo developer)</td><td class="r">24 h × 350</td><td class="r">8,400</td></tr>
+<tr><td>Broker-portal penetration test, UAE firm, with retest</td><td class="r">fixed</td><td class="r">20,000</td></tr>
+<tr><td>AI development tools and usage</td><td class="r">3 months</td><td class="r">2,500</td></tr>
+<tr class="tot"><td>Total one-time</td><td></td><td class="r">118,020</td></tr>
+<tr><td>Yearly: PGRE licences for up to 15 added sales users 21,000–40,000 · support of the new features 15,000 · broker-portal security retest 20,000 · AI assistant usage 5,000</td><td class="r">per year</td><td class="r">61,000–80,000</td></tr>
+</table>
+<p class="note">Brokers use the portal at no licence cost. Licence range: Odoo Custom plan US$32–61 per user per month (first-year discount to list price; confirm against the PGRE contract). Excluded: staff time for testing and training; CRM running costs until April 2027; any settlement with the CRM builder. Rates are planning estimates, to be confirmed by quotes.</p>
+
+
+
+<h2>5. ROI forecast (3 years, AED)</h2>
+<table>
+<tr><th style="width:40%">Against keeping the CRM and integrating it (Option 2)</th><th class="r">Conservative</th><th class="r">Expected</th><th class="r">Optimistic</th></tr>
+<tr><td>Option 2 cost avoided (one-time + 3 years running)</td><td class="r">645,000</td><td class="r">907,500</td><td class="r">1,170,000</td></tr>
+<tr><td>Option 3 cost (AED 118,020 + 3 years running)</td><td class="r">358,000</td><td class="r">329,500</td><td class="r">301,000</td></tr>
+<tr class="tot"><td>Net saving</td><td class="r">287,000</td><td class="r">578,000</td><td class="r">869,000</td></tr>
+<tr class="tot"><td>Return on the AED 118,000 investment</td><td class="r">2.4×</td><td class="r">4.9×</td><td class="r">7.4×</td></tr>
+<tr><td>Payback</td><td colspan="3">Immediate: Option 3 also costs less up front (AED 118k against AED 225k–375k)</td></tr>
+</table>
+<table>
+<tr><th style="width:40%">Against the status quo (cash only, per year)</th><th class="r">Low</th><th class="r">High</th><th>Basis</th></tr>
+<tr><td>Staff time released</td><td class="r">46,000</td><td class="r">69,000</td><td>16 h a week of re-keying and reconciliation, at AED 60–90/h loaded</td></tr>
+<tr><td>CRM running costs ended</td><td class="r">24,000</td><td class="r">48,000</td><td>Assumed AED 2,000–4,000 a month; to be confirmed</td></tr>
+<tr class="tot"><td>Yearly benefit vs running cost (AED 61k–80k)</td><td class="r">−10,000</td><td class="r">+56,000</td><td>Break-even to modest gain on cash alone</td></tr>
+</table>
+<p><b>Upside not counted:</b> 999 of the CRM's 1,000 leads have never been worked. One extra unit sold a year is worth about AED 1.17M in sales (average value of the 60 unsold units). At an assumed 20% margin that is about AED 233,000, around twice the investment. One sales ledger also ends commission paid on unrecorded sales (5 sold units have no sale record today). It also lowers exposure to UAE AML penalties (up to AED 5M per violation) by keeping buyer KYC in the system of record.</p>
+<h2>6. Roadmap and gate</h2>
+<table>
+<tr><th style="width:15%">Step</th><th style="width:13%">When</th><th style="width:40%">Outcome</th><th>Gate to pass</th></tr>
+<tr><td><b>0 · Prepare</b></td><td>Dec 2026</td><td>CRM code, domain, hosting and data move to group ownership. MFA is enforced and credentials rotated. The Finance Director signs one sold number. Dual entry stops; PGRE is the only place a sale is recorded.</td><td>Management approval (this paper)</td></tr>
+<tr><td><b>1 · Build in PGRE</b></td><td>4 Jan – 2 Apr 2027</td><td>All 23 features live in PGRE, built and tested on the Odoo.sh staging branch first. Data migrated. Penetration test passed. 30-day parallel run.</td><td><b>G1:</b> Head of Sales signs all 23 features; sold count matches for 30 days; brokers on the portal; no critical or high findings open</td></tr>
+<tr><td><b>2 · Retire the CRM</b></td><td>Apr – Jul 2027</td><td>The CRM goes read-only in April and is switched off in July 2027. Its data is archived for at least 5 years.</td><td>Head of Sales and Finance Director confirm no open dependency</td></tr>
+</table>
+
+<h2>7. Main risks and controls</h2>
+<table>
+<tr><th style="width:36%">Risk</th><th>Control</th></tr>
+<tr><td>A change disrupts finance in the production system</td><td>Every change built and tested on the Odoo.sh staging branch; released outside closing periods; rollback plan</td></tr>
+<tr><td>AI-assisted code repeats the CRM's weaknesses</td><td>Every change in the group repository, with automated tests, independent review and a penetration test</td></tr>
+<tr><td>Dependence on the lead developer</td><td>Standard Odoo modules, independent reviewer, handover notes; any Odoo partner can take over</td></tr>
+<tr><td>Custom modules break on the next Odoo upgrade</td><td>Modules kept small and documented; upgrade testing in the yearly support</td></tr>
+<tr><td>Sales team finds PGRE heavier than the CRM</td><td>CRM screens used as the specification, mobile views, 30-day parallel run</td></tr>
+</table>
+
+<h2>8. Decisions requested</h2>
+<ol>
+<li>Approve adding the Sales CRM's features to PGRE and retiring the Sales CRM after gate G1.</li>
+<li>Approve AED 118,000, starting 4 Jan 2027, and the added PGRE user licences.</li>
+<li>Order the transfer of the CRM's code, domain, hosting and data to group ownership now, and stop dual entry from 1 Dec 2026.</li>
+<li>Name the owners: the Finance Director for the sold number; the Head of Sales for G1.</li>
+</ol>
+
+<div style="page-break-before: always"></div><div class="dense">
+<h2>Annex A — CRM features: in PGRE today and how each gap is closed</h2>
+<table>
+<tr><th>#</th><th style="width:20%">CRM feature</th><th>In PGRE</th><th>How it is closed</th><th class="r">h</th>
+<th>#</th><th style="width:20%">CRM feature</th><th>In PGRE</th><th>How it is closed</th><th class="r">h</th></tr>
+<tr><td>1</td><td>Management dashboard</td><td><span class="tag p">Partial</span></td><td>In-house CRM dashboard + spreadsheet dashboards</td><td class="r">20</td><td>13</td><td>Broker self-service portal</td><td><span class="tag m">Missing</span></td><td>In-house broker portal adapted; units view, lead submission</td><td class="r">56</td></tr>
+<tr><td>2</td><td>Unit list</td><td><span class="tag p">Partial</span></td><td>Property module views and filters</td><td class="r">8</td><td>14</td><td>WhatsApp sharing</td><td><span class="tag m">Missing</span></td><td>One-click share button</td><td class="r">4</td></tr>
+<tr><td>3</td><td>Broker release control</td><td><span class="tag m">Missing</span></td><td>Release flag and portal rule</td><td class="r">16</td><td>15</td><td>Management alerts</td><td><span class="tag m">Missing</span></td><td>Automation rules; in-house SLA monitor</td><td class="r">16</td></tr>
+<tr><td>4</td><td>Demand score, low-stock alerts</td><td><span class="tag m">Missing</span></td><td>Velocity and daily alert</td><td class="r">20</td><td>16</td><td>AI assistant</td><td><span class="tag m">Missing</span></td><td>In-house assistant, read-only and role-scoped</td><td class="r">32</td></tr>
+<tr><td>5</td><td>Sales pipeline</td><td><span class="tag p">Partial</span></td><td>"Won" stage, stage mapping, in-house lead journey</td><td class="r">12</td><td>17</td><td>Finance view of sales</td><td><span class="tag p">Partial</span></td><td>Sales-vs-collected sheet</td><td class="r">8</td></tr>
+<tr><td>6</td><td>Sales offers tracking</td><td><span class="tag p">Partial</span></td><td>In-house sales offer + offer register</td><td class="r">20</td><td>18</td><td>Bulk upload</td><td><span class="tag p">Partial</span></td><td>Standard import + history</td><td class="r">4</td></tr>
+<tr><td>7</td><td>Reservations</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">0</td><td>19</td><td>Sales matching tool</td><td><span class="tag m">Missing</span></td><td>Sold-without-contract check</td><td class="r">8</td></tr>
+<tr><td>8</td><td>SPA approval</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">0</td><td>20</td><td>Mobile screens</td><td><span class="tag p">Partial</span></td><td>Simplified agent views</td><td class="r">12</td></tr>
+<tr><td>9</td><td>Office visitor log</td><td><span class="tag m">Missing</span></td><td>Frontdesk app (Enterprise) linked to lead</td><td class="r">8</td><td>21</td><td>Secure login</td><td><span class="tag b">Built</span></td><td>Enforce 2FA</td><td class="r">2</td></tr>
+<tr><td>10</td><td>Sales agent scoring</td><td><span class="tag m">Missing</span></td><td>Gamification + in-house leaderboard</td><td class="r">24</td><td>22</td><td>Enquiry capture</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">2</td></tr>
+<tr><td>11</td><td>Team structure</td><td><span class="tag p">Partial</span></td><td>Sales teams set-up</td><td class="r">4</td><td>23</td><td>Contract and ID documents</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">0</td></tr>
+<tr><td>12</td><td>Broker and agency records</td><td><span class="tag p">Partial</span></td><td>Extend broker registration; agency hierarchy</td><td class="r">8</td><td></td><td colspan="3"><b>Features: 5 built · 9 partial · 9 missing</b></td><td class="r"><b>284</b></td></tr>
+</table>
+<p><b>Lead developer hours:</b> features 284 · Odoo.sh staging and releases 16 · data migration 40 · automated tests and QA 40 · project management 20 · training and 30-day parallel run 40 · contingency 44 = <b>484 h</b>, plus 24 h independent review = <b>508 h</b>.</p>
+
+<h2>Annex B — Who builds it: freelancer vs UAE Odoo partner (508 h)</h2>
+<table>
+<tr><th style="width:38%">Route</th><th class="r">Rate (AED/h)</th><th class="r">Labour (AED)</th><th>Time</th><th>Continuity</th></tr>
+<tr><td>Offshore freelancer</td><td class="r">55–150</td><td class="r">28k–76k</td><td>4–5 months</td><td>High risk: one person, weak on UAE rules</td></tr>
+<tr><td>UAE-based freelancer</td><td class="r">120–220</td><td class="r">61k–112k</td><td>3–4 months</td><td>High risk: one person, no warranty</td></tr>
+<tr class="rec"><td>Planned: AI-assisted Odoo developer + independent reviewer</td><td class="r">180 / 350</td><td class="r">96k</td><td>13 weeks</td><td>Medium-low: repository, tests, review</td></tr>
+<tr><td>UAE Odoo partner with offshore delivery</td><td class="r">160–220</td><td class="r">81k–112k</td><td>3–4 months</td><td>Low: team and warranty</td></tr>
+<tr><td>UAE Odoo partner, onshore team</td><td class="r">250–400</td><td class="r">127k–203k</td><td>3 months</td><td>Low; highest cost</td></tr>
+</table>
+<p><b>Rate sensitivity, total one-time:</b> AED 103,500 at AED 150/h · AED 118,020 at AED 180/h · AED 127,700 at AED 200/h. The AED 118,000 budget holds at a developer rate of AED 180/h or less.</p>
+<p class="note">Sources: the 21 Nov 2026 read-only inspection of PGRE and the Sales CRM; odoo.com/pricing (Custom plan); Kolonell Dubai 2026 penetration-test guide (USD 5,000–7,500, multi-role). Hourly rates are approximate UAE market ranges, not quotes. The strongest ROI case is against Option 2; against doing nothing the cash return is small and the case rests on risk removed and sales upside. Benefit figures are planning estimates, to be confirmed with Finance.</p>
+</div></body></html>

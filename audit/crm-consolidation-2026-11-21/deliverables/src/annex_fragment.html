@@ -1,0 +1,33 @@
+
+<div style="page-break-before: always"></div>
+<h2>Annex A — CRM features against sgc_mt_parkgroup (read-only check, 21 Nov 2026)</h2>
+<table>
+<tr><th>#</th><th style="width:22%">CRM feature</th><th>Status</th><th>Gap to close in sgc_mt_parkgroup</th><th class="r">h</th>
+<th>#</th><th style="width:22%">CRM feature</th><th>Status</th><th>Gap to close</th><th class="r">h</th></tr>
+<tr><td>1</td><td>Management dashboard</td><td><span class="tag b">Built</span></td><td>Stock and team tiles</td><td class="r">12</td><td>13</td><td>Broker self-service portal</td><td><span class="tag p">Partial</span></td><td>Logged-in units view, lead submission</td><td class="r">40</td></tr>
+<tr><td>2</td><td>Unit list</td><td><span class="tag b">Built</span></td><td>Type and size filters</td><td class="r">4</td><td>14</td><td>WhatsApp sharing</td><td><span class="tag m">Missing</span></td><td>One-click share button</td><td class="r">4</td></tr>
+<tr><td>3</td><td>Broker release control</td><td><span class="tag m">Missing</span></td><td>Release flag and portal rule</td><td class="r">16</td><td>15</td><td>Management alerts</td><td><span class="tag p">Partial</span></td><td>No-offer and stale-lead alerts</td><td class="r">12</td></tr>
+<tr><td>4</td><td>Demand score, low-stock alerts</td><td><span class="tag m">Missing</span></td><td>Velocity and daily alert</td><td class="r">20</td><td>16</td><td>AI assistant</td><td><span class="tag p">Partial</span></td><td>Staff assistant, role-scoped</td><td class="r">40</td></tr>
+<tr><td>5</td><td>Sales pipeline</td><td><span class="tag b">Built</span></td><td>Align stage names</td><td class="r">4</td><td>17</td><td>Finance view of sales</td><td><span class="tag b">Built</span></td><td>Sales-vs-collected sheet</td><td class="r">6</td></tr>
+<tr><td>6</td><td>Sales offers tracking</td><td><span class="tag p">Partial</span></td><td>Offer register with outcome</td><td class="r">16</td><td>18</td><td>Bulk upload</td><td><span class="tag b">Built</span></td><td>Upload history log</td><td class="r">4</td></tr>
+<tr><td>7</td><td>Reservations</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">0</td><td>19</td><td>Sales matching tool</td><td><span class="tag b">Built</span></td><td>Sold-without-contract check</td><td class="r">4</td></tr>
+<tr><td>8</td><td>SPA approval</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">0</td><td>20</td><td>Mobile screens</td><td><span class="tag p">Partial</span></td><td>Simplified agent views</td><td class="r">16</td></tr>
+<tr><td>9</td><td>Office visitor log</td><td><span class="tag m">Missing</span></td><td>Visit register linked to lead</td><td class="r">16</td><td>21</td><td>Secure login</td><td><span class="tag b">Built</span></td><td>Enforce 2FA</td><td class="r">2</td></tr>
+<tr><td>10</td><td>Sales agent scoring</td><td><span class="tag p">Partial</span></td><td>Combined score</td><td class="r">20</td><td>22</td><td>Enquiry capture</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">2</td></tr>
+<tr><td>11</td><td>Team structure</td><td><span class="tag p">Partial</span></td><td>Heads and agents</td><td class="r">4</td><td>23</td><td>Contract and ID documents</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">0</td></tr>
+<tr><td>12</td><td>Broker and agency records</td><td><span class="tag p">Partial</span></td><td>Agency hierarchy</td><td class="r">4</td><td></td><td colspan="3"><b>11 built · 8 partial · 4 missing</b></td><td class="r"><b>246</b></td></tr>
+</table>
+
+<h2>Annex B — Who builds Phase 1: freelancer vs UAE Odoo partner (474 h)</h2>
+<table>
+<tr><th style="width:38%">Route</th><th class="r">Rate (AED/h)</th><th class="r">Labour (AED)</th><th>Time</th><th>Continuity</th></tr>
+<tr><td>Offshore freelancer</td><td class="r">55–150</td><td class="r">26k–71k</td><td>4–5 months</td><td>High risk: one person, weak on UAE rules</td></tr>
+<tr><td>UAE-based freelancer</td><td class="r">120–220</td><td class="r">57k–104k</td><td>3–4 months</td><td>High risk: one person, no warranty</td></tr>
+<tr class="rec"><td>Planned: AI-assisted Odoo developer + independent reviewer</td><td class="r">180 / 350</td><td class="r">89k</td><td>13 weeks</td><td>Medium-low: repository, tests, review</td></tr>
+<tr><td>UAE Odoo partner with offshore delivery</td><td class="r">160–220</td><td class="r">76k–104k</td><td>3–4 months</td><td>Low: team and warranty</td></tr>
+<tr><td>UAE Odoo partner, onshore team</td><td class="r">250–400</td><td class="r">119k–190k</td><td>3 months</td><td>Low; highest cost</td></tr>
+</table>
+<p><b>Rate sensitivity, Phase 1 total:</b> AED 100,400 at AED 150/h · AED 113,900 at AED 180/h · AED 122,900 at AED 200/h. The AED 118,000 budget holds up to AED 189/h.</p>
+<p class="note">Sources: read-only survey of sgc_mt_parkgroup (evidence/ and scripts/ folders); the 21 Nov 2026 inspection papers for the CRM and PGRE; odoo.com/pricing (Custom plan US$32–40 per user per month); Kolonell Dubai 2026 penetration-test guide (USD 5,000–7,500, multi-role). Hourly rates are approximate UAE market ranges, not quotes. Open item: the PGRE renewal date.</p>
+</body></html>
+

@@ -1,0 +1,90 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Feature Gap and Build Plan</title><link rel="stylesheet" href="style.css"></head><body>
+
+<h1>Sales CRM → sgc_mt_parkgroup: Feature Gap and Build Plan</h1>
+<div class="sub">Deliverable 02 · supports the Management Decision Paper (Deliverable 01) · 21 Nov 2026 · Confidential</div>
+
+<p>All 23 Sales CRM features are compared below with what is live in sgc_mt_parkgroup on 21 Nov 2026. In total, <b>11 are built, 8 are partly built and 4 are missing</b>. Closing every gap takes <b>474 hours over 13 weeks</b>, and Phase 1 costs <b>AED 118,000</b>. The evidence and the SQL used are in the <i>evidence/</i> and <i>scripts/</i> folders.</p>
+
+<h2>1. Feature-by-feature comparison</h2>
+<table>
+<tr><th>#</th><th style="width:19%">CRM feature</th><th style="width:9%">Status</th><th>What exists in sgc_mt_parkgroup and how the gap is closed</th><th class="r">Hours</th></tr>
+<tr><td>1</td><td>Management dashboard</td><td><span class="tag b">Built</span></td><td>CRM dashboard with a wall screen and 11 spreadsheet dashboards. Add stock and team-score tiles.</td><td class="r">12</td></tr>
+<tr><td>2</td><td>Unit list (inventory)</td><td><span class="tag b">Built</span></td><td>298 units with price, project and state (sold, available, EOI, booked). Add unit-type and size filters.</td><td class="r">4</td></tr>
+<tr><td>3</td><td>Broker release control</td><td><span class="tag m">Missing</span></td><td>Add a "released to brokers" flag per unit and a portal access rule so brokers see only released units.</td><td class="r">16</td></tr>
+<tr><td>4</td><td>Demand score and low-stock alerts</td><td><span class="tag m">Missing</span></td><td>Compute sales velocity by unit type; a daily job warns when stock falls below a set number of days.</td><td class="r">20</td></tr>
+<tr><td>5</td><td>Sales pipeline</td><td><span class="tag b">Built</span></td><td>582 leads, stages New Lead → Won ("Won" flagged); lead journey linked to EOI, booking and SPA; daily SLA monitor. Align stage names.</td><td class="r">4</td></tr>
+<tr><td>6</td><td>Sales offers tracking</td><td><span class="tag p">Partial</span></td><td>The Sales Offer document exists. Add an offer register (unit, buyer, price, outcome) on the lead.</td><td class="r">16</td></tr>
+<tr><td>7</td><td>Reservations</td><td><span class="tag b">Built</span></td><td>EOI workflow, booking wizard and money gate (receipt required).</td><td class="r">0</td></tr>
+<tr><td>8</td><td>SPA approval</td><td><span class="tag b">Built</span></td><td>Sales compliance gate; 225 contracts with SPA signed.</td><td class="r">0</td></tr>
+<tr><td>9</td><td>Office visitor log</td><td><span class="tag m">Missing</span></td><td>Add a visit register with a quick-entry form, linked to the lead and agent (web visitors only today).</td><td class="r">16</td></tr>
+<tr><td>10</td><td>Sales agent scoring</td><td><span class="tag p">Partial</span></td><td>14 gamification goals; sales challenges in draft. Add a combined score from visits, offers and sales.</td><td class="r">20</td></tr>
+<tr><td>11</td><td>Team structure</td><td><span class="tag p">Partial</span></td><td>3 sales teams with 1 member. Set up heads of sales and agents; team scores roll up.</td><td class="r">4</td></tr>
+<tr><td>12</td><td>Broker and agency records</td><td><span class="tag p">Partial</span></td><td>Broker registration with documents and expiry tracking (14 applications); 256 commission lines. Add the agency → agent hierarchy.</td><td class="r">4</td></tr>
+<tr><td>13</td><td>Broker self-service portal</td><td><span class="tag p">Partial</span></td><td>Public registration, approval, agreement and NOC exist. Add the logged-in broker view of released units and lead submission.</td><td class="r">40</td></tr>
+<tr><td>14</td><td>WhatsApp sharing</td><td><span class="tag m">Missing</span></td><td>A one-click WhatsApp share button for the registration link and unit sheets.</td><td class="r">4</td></tr>
+<tr><td>15</td><td>Automatic management alerts</td><td><span class="tag p">Partial</span></td><td>SLA, broker-expiry and gate-review alerts run daily. Add "agent with no offers this month" and stale-lead alerts.</td><td class="r">12</td></tr>
+<tr><td>16</td><td>AI assistant ("Ask Sam")</td><td><span class="tag p">Partial</span></td><td>A website chatbot (n8n) is live. Add a staff assistant with read-only, role-scoped answers from Odoo data.</td><td class="r">40</td></tr>
+<tr><td>17</td><td>Finance view of sales</td><td><span class="tag b">Built</span></td><td>Full accounting, receipts, partner unit ledger, commission and statements. Add one sales-vs-collected sheet.</td><td class="r">6</td></tr>
+<tr><td>18</td><td>Bulk upload of units</td><td><span class="tag b">Built</span></td><td>Standard import. Add an upload history log.</td><td class="r">4</td></tr>
+<tr><td>19</td><td>Sales matching tool</td><td><span class="tag b">Built</span></td><td>No longer needed with one ledger. Add a check report: sold units without a contract.</td><td class="r">4</td></tr>
+<tr><td>20</td><td>Mobile-friendly screens</td><td><span class="tag p">Partial</span></td><td>Odoo 19 works on phones. Add simplified agent views.</td><td class="r">16</td></tr>
+<tr><td>21</td><td>Secure login</td><td><span class="tag b">Built</span></td><td>Two-factor login for staff and portal users. Enforce it by policy.</td><td class="r">2</td></tr>
+<tr><td>22</td><td>Customer enquiry capture</td><td><span class="tag b">Built</span></td><td>CRM leads and website forms.</td><td class="r">2</td></tr>
+<tr><td>23</td><td>Contract and ID documents</td><td><span class="tag b">Built</span></td><td>KYC management and AML compliance modules; attachments on contracts.</td><td class="r">0</td></tr>
+<tr class="tot"><td></td><td>Features</td><td>11 / 8 / 4</td><td>Built / Partial / Missing</td><td class="r">246</td></tr>
+</table>
+
+<h2>2. Hours</h2>
+<table>
+<tr><th style="width:50%">Phase 1 — Sales (CRM retired)</th><th class="r">Hours</th><th style="width:30%">Phase 2 — Finance, HR, all staff (PGRE retired)</th><th class="r">Hours</th></tr>
+<tr><td>Features (section 1)</td><td class="r">246</td><td>Staff onboarding and access rights</td><td class="r">24</td></tr>
+<tr><td>Data migration (1,000 leads, 145 brokers, 1,105 agencies, 366 offers, 116 visits)</td><td class="r">40</td><td>HR and payroll set-up, incl. WPS salary file</td><td class="r">72</td></tr>
+<tr><td>Automated tests and QA</td><td class="r">40</td><td>Finance cut-over and balance tie-out, 12 companies</td><td class="r">72</td></tr>
+<tr><td>PGRE sync alignment (sales records originate in sgc_mt_parkgroup)</td><td class="r">20</td><td>VAT, corporate tax and management reporting parity</td><td class="r">40</td></tr>
+<tr><td>Project management and analysis</td><td class="r">20</td><td>Sync shutdown and PGRE archive</td><td class="r">16</td></tr>
+<tr><td>Training and 30-day parallel-run support</td><td class="r">40</td><td>Back-office training</td><td class="r">24</td></tr>
+<tr><td>Contingency (about 10%)</td><td class="r">44</td><td>Parallel close support</td><td class="r">40</td></tr>
+<tr><td><b>Lead developer subtotal</b></td><td class="r"><b>450</b></td><td>Testing</td><td class="r">30</td></tr>
+<tr><td>Independent code review and security hardening</td><td class="r">24</td><td>Contingency (about 10%) → lead developer 352; review 16</td><td class="r">34 + 16</td></tr>
+<tr class="tot"><td>Phase 1 total</td><td class="r">474</td><td>Phase 2 total</td><td class="r">368</td></tr>
+</table>
+
+<h2>3. Who builds Phase 1: freelancer vs UAE Odoo partner (474 h)</h2>
+<table>
+<tr><th style="width:34%">Route</th><th class="r">Rate (AED/h)</th><th class="r">Labour cost (AED)</th><th>Time</th><th>Continuity</th></tr>
+<tr><td>Offshore freelancer</td><td class="r">55–150</td><td class="r">26k–71k</td><td>4–5 months</td><td>High risk: one person, weak on UAE rules</td></tr>
+<tr><td>UAE-based freelancer</td><td class="r">120–220</td><td class="r">57k–104k</td><td>3–4 months</td><td>High risk: one person, no warranty</td></tr>
+<tr class="rec"><td>Planned: dedicated AI-assisted Odoo developer (AED 180) + independent senior reviewer (AED 350)</td><td class="r">180 / 350</td><td class="r">89k</td><td>13 weeks</td><td>Medium-low: group repository, tests, review</td></tr>
+<tr><td>UAE Odoo partner with offshore delivery</td><td class="r">160–220</td><td class="r">76k–104k</td><td>3–4 months</td><td>Low: team and warranty</td></tr>
+<tr><td>UAE Odoo partner, onshore team</td><td class="r">250–400</td><td class="r">119k–190k</td><td>3 months</td><td>Low; highest cost</td></tr>
+</table>
+<p><b>Rate sensitivity, Phase 1 total</b> (labour plus review AED 8,400, penetration test AED 22,000 and tools AED 2,500): at AED 150/h → AED 100,400; at AED 180/h → AED 113,900; at AED 200/h → AED 122,900. <b>The AED 118,000 budget holds up to a developer rate of AED 189/h.</b> Rates are approximate market ranges, not quotes. The penetration-test price follows the Kolonell Dubai 2026 guide (multi-role app, USD 5,000–7,500).</p>
+
+<h2>4. Phase 1 plan — 13 weeks (4 Jan – 2 Apr 2027)</h2>
+<table>
+<tr><th style="width:13%">Weeks</th><th>Work</th><th style="width:22%">Features</th></tr>
+<tr><td>1–2</td><td>Configuration and quick fixes. Sales are recorded in sgc_mt_parkgroup only, and the PGRE sync guard is in place.</td><td>1, 2, 5, 11, 12, 17–19, 21, 22</td></tr>
+<tr><td>3–6</td><td>Broker portal and release control, WhatsApp sharing, offer register, visitor log</td><td>3, 6, 9, 13, 14</td></tr>
+<tr><td>7–9</td><td>Demand score and alerts, agent scoring, staff AI assistant, mobile views</td><td>4, 10, 15, 16, 20</td></tr>
+<tr><td>10</td><td>Data migration from the CRM, independent code review, penetration test</td><td>all</td></tr>
+<tr><td>10–13</td><td>Fixes, user acceptance, training and the 30-day parallel run. Gate G1 on 2 Apr 2027.</td><td>all 23</td></tr>
+</table>
+
+<h2>5. Controls on AI-assisted delivery</h2>
+<p>AI speeds up the coding. It does not replace engineering controls, and these controls separate this build from the way the CRM was built:</p>
+<ul>
+<li>All code sits in the group's git repository, built on the standard Odoo framework with its access rights and record rules.</li>
+<li>Every feature ships with automated Odoo tests and is checked on the staging copy before it reaches production.</li>
+<li>An independent senior Odoo developer reviews the code (24 h), and a UAE firm runs a penetration test of the broker portal before go-live.</li>
+<li>Daily restore-tested backups are already running. The CRM stays read-only for 90 days after G1 as a fallback.</li>
+</ul>
+
+<h2>6. Conditions and open items</h2>
+<ul>
+<li>Management confirms that sgc_mt_parkgroup becomes the origin of records. Today it is run as a mirror of PGRE (owner instruction, 13 Nov 2026).</li>
+<li>The CRM builder co-operates on a full data export and hands over the accounts (Phase 0).</li>
+<li>Lead users from sales and finance give about 2 hours a week to testing during the build.</li>
+<li>Open: the PGRE subscription renewal date, which sets when the licence saving begins.</li>
+</ul>
+</body></html>

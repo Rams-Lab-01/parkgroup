@@ -1,0 +1,77 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>One Sales System, One Source of Truth</title><link rel="stylesheet" href="style.css"></head><body>
+
+<h1>Park Group — One Sales System, One Source of Truth</h1>
+<div class="sub">Management Decision Paper · 21 Nov 2026 · Confidential · Supersedes the 21 Nov papers "Sales &amp; Operations Systems Assessment" and "What PGRE Is Missing"</div>
+
+<div class="box"><b>Decision required.</b> Add the Sales CRM's features to <b>PGRE (pgre.odoo.com)</b>, the group's production system, and <b>retire the Sales CRM (crm.parkgroup.ae)</b> once PGRE passes a signed parity check in April 2027. Sales, brokers and finance then work in one system with one source of truth.
+<b>One-time cost AED 118,000</b> over 13 weeks (4 Jan – 2 Apr 2027). <b>Running cost AED 61,000–80,000 a year</b>, mostly PGRE licences for the added sales users. <b>ROI: 2.4× to 7.4× over 3 years</b> against keeping and integrating the CRM, with payback from day one.</div>
+
+<h2>1. Ground truth (read-only checks, 21 Nov 2026)</h2>
+<table>
+<tr><th style="width:17%">System</th><th style="width:17%">Role today</th><th style="width:34%">Key facts</th><th>Issue</th></tr>
+<tr><td><b>PGRE</b><br>Odoo 18 Enterprise</td><td>Production system: finance and contracts</td><td>7 companies; 5,833 customer invoices; 354 reservations; 231 confirmed contracts; 431 leads; 15 users</td><td>Sales run through reservations and contracts, but there is no sales workspace, dashboard or broker layer.</td></tr>
+<tr><td><b>Sales CRM</b><br>crm.parkgroup.ae</td><td>Sales floor and brokers</td><td>117 units in 2 projects; 1,000 leads (999 in "New"); 145 brokers, 1,105 agencies; fed by CSV upload</td><td>Not a system of record. Built by one person through AI prompts, with no code review, tests, escrow or penetration test.</td></tr>
+</table>
+<p><b>Result:</b> two sales ledgers give three different sold counts. The CRM shows 57 sold in one screen and 52 in another, and PGRE shows 48 at Park Residency where the CRM shows 51. Staff re-key data, and every sales report needs reconciling first.</p>
+
+<h2>2. Why the CRM retires and its features move into PGRE</h2>
+<table>
+<tr><th style="width:19%">Test</th><th>What one system (PGRE) gives</th></tr>
+<tr><td><b>Logic</b></td><td>One record per unit from lead to reservation, SPA, invoice, receipt and commission. No CSV uploads and no second sales ledger to reconcile.</td></tr>
+<tr><td><b>Safety and compliance</b></td><td>Enterprise audit trail, per-company access rules, two-factor login and Odoo.sh backups. Buyer KYC and contract documents sit in the system auditors already use.</td></tr>
+<tr><td><b>Business continuity</b></td><td>PGRE runs on Odoo's supported Enterprise platform, and any UAE Odoo partner can maintain it. The group no longer depends on a single-person platform.</td></tr>
+<tr><td><b>Scalability</b></td><td>Already runs 7 companies on one database. A new project is set up in configuration, with no new code.</td></tr>
+</table>
+<p><b>The strategy to deliver is already built.</b> The group's in-house Odoo modules for the broker portal, CRM dashboard, lead journey, EOI, sales offer and commission already exist and are tested. They are adapted into PGRE, alongside Enterprise apps PGRE already licenses (Frontdesk, spreadsheet dashboards). This cuts the earlier estimate from 1,075 hours to 508.</p>
+<p><b>Credit to the Sales CRM.</b> It showed what the sales floor needs: daily adoption, broker onboarding over WhatsApp (27 registrations), demand and low-stock alerts, and RM scoring. Its screens become the build specification, and its data is migrated, not lost.</p>
+
+<h2>3. Options compared</h2>
+<table>
+<tr><th style="width:19%"></th><th style="width:22%">1. Status quo</th><th style="width:27%">2. Keep the CRM, integrate it with PGRE</th><th>3. Add the features to PGRE, retire the CRM (recommended)</th></tr>
+<tr><td>Sales ledgers</td><td>2, CSV-fed</td><td>2, plus an integration</td><td><b>1 (PGRE)</b></td></tr>
+<tr><td>One-time (AED)</td><td>0</td><td>225k–375k, plus an IP settlement</td><td><b>118k</b></td></tr>
+<tr><td>Yearly (AED)</td><td>Not costed: CRM upkeep and reconciliation work</td><td>140k–265k</td><td><b>61k–80k</b></td></tr>
+<tr><td>3-year total (AED)</td><td>Not costed</td><td>645k–1.17M</td><td><b>301k–358k</b></td></tr>
+<tr><td>Sold-number gap</td><td>Remains</td><td>Managed nightly</td><td><b>Removed</b></td></tr>
+<tr><td>Key-person risk</td><td>Remains</td><td>Remains; needs escrow</td><td><b>Removed</b></td></tr>
+</table>
+
+<h2>4. Cost of the decision</h2>
+<table>
+<tr><th>Item</th><th class="r">Basis</th><th class="r">AED</th></tr>
+<tr><td>Lead Odoo developer, AI-assisted (23 features, adapting in-house modules, migration, tests, training; includes 44 h contingency)</td><td class="r">484 h × 180</td><td class="r">87,120</td></tr>
+<tr><td>Independent code review and security hardening (second senior Odoo developer)</td><td class="r">24 h × 350</td><td class="r">8,400</td></tr>
+<tr><td>Broker-portal penetration test, UAE firm, with retest</td><td class="r">fixed</td><td class="r">20,000</td></tr>
+<tr><td>AI development tools and usage</td><td class="r">3 months</td><td class="r">2,500</td></tr>
+<tr class="tot"><td>Total one-time</td><td></td><td class="r">118,020</td></tr>
+<tr><td>Yearly: PGRE licences for up to 15 added sales users 21,000–40,000 · support of the new features 15,000 · broker-portal security retest 20,000 · AI assistant usage 5,000</td><td class="r">per year</td><td class="r">61,000–80,000</td></tr>
+</table>
+<p class="note">Brokers use the portal at no licence cost. Licence range: Odoo Custom plan US$32–61 per user per month (first-year discount to list price; confirm against the PGRE contract). Excluded: staff time for testing and training; CRM running costs until April 2027; any settlement with the CRM builder. Rates are planning estimates, to be confirmed by quotes.</p>
+
+<h2>5. Roadmap and gate</h2>
+<table>
+<tr><th style="width:15%">Step</th><th style="width:13%">When</th><th style="width:40%">Outcome</th><th>Gate to pass</th></tr>
+<tr><td><b>0 · Prepare</b></td><td>Dec 2026</td><td>CRM code, domain, hosting and data move to group ownership. MFA is enforced and credentials rotated. The Finance Director signs one sold number. Dual entry stops; PGRE is the only place a sale is recorded.</td><td>Management approval (this paper)</td></tr>
+<tr><td><b>1 · Build in PGRE</b></td><td>4 Jan – 2 Apr 2027</td><td>All 23 features live in PGRE, built and tested on the Odoo.sh staging branch first. Data migrated. Penetration test passed. 30-day parallel run.</td><td><b>G1:</b> Head of Sales signs all 23 features; sold count matches for 30 days; brokers on the portal; no critical or high findings open</td></tr>
+<tr><td><b>2 · Retire the CRM</b></td><td>Apr – Jul 2027</td><td>The CRM goes read-only in April and is switched off in July 2027. Its data is archived for at least 5 years.</td><td>Head of Sales and Finance Director confirm no open dependency</td></tr>
+</table>
+
+<h2>6. Main risks and controls</h2>
+<table>
+<tr><th style="width:36%">Risk</th><th>Control</th></tr>
+<tr><td>A change disrupts finance in the production system</td><td>Every change built and tested on the Odoo.sh staging branch; released outside closing periods; rollback plan</td></tr>
+<tr><td>AI-assisted code repeats the CRM's weaknesses</td><td>Every change in the group repository, with automated tests, independent review and a penetration test</td></tr>
+<tr><td>Dependence on the lead developer</td><td>Standard Odoo modules, independent reviewer, handover notes; any Odoo partner can take over</td></tr>
+<tr><td>Custom modules break on the next Odoo upgrade</td><td>Modules kept small and documented; upgrade testing in the yearly support</td></tr>
+<tr><td>Sales team finds PGRE heavier than the CRM</td><td>CRM screens used as the specification, mobile views, 30-day parallel run</td></tr>
+</table>
+
+<h2>7. Decisions requested</h2>
+<ol>
+<li>Approve adding the Sales CRM's features to PGRE and retiring the Sales CRM after gate G1.</li>
+<li>Approve AED 118,000, starting 4 Jan 2027, and the added PGRE user licences.</li>
+<li>Order the transfer of the CRM's code, domain, hosting and data to group ownership now, and stop dual entry from 1 Dec 2026.</li>
+<li>Name the owners: the Finance Director for the sold number; the Head of Sales for G1.</li>
+</ol>
+</body></html>

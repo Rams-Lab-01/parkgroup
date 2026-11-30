@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Park Residency &mdash; PDF inventory vs Odoo reconciliation</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page:        #eef2f7;
+    --surface:     #f8fafc;
+    --panel:       #ffffff;
+    --brand:       #203068;
+    --accent:      #38bdf8;
+    --text-primary:#0b0b0b;
+    --text-secondary:#52514e;
+    --muted:       #898781;
+    --grid:        #e1e0d9;
+    --axis:        #c3c2b7;
+    --border:      rgba(11,11,11,0.10);
+    --series-1:    #2a78d6;
+    --series-2:    #eb6834;
+    --pos:         #2a78d6;
+    --neg:         #e34948;
+    --neutral:     #f0efec;
+    --good:        #0ca30c;
+    --warning:     #fab219;
+    --serious:     #ec835a;
+    --critical:    #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page:        #0b1020;
+      --surface:     #141b2d;
+      --panel:       #1b2338;
+      --brand:       #8fb4ff;
+      --accent:      #38bdf8;
+      --text-primary:#f0efec;
+      --text-secondary:#c3c2b7;
+      --muted:       #898781;
+      --grid:        #2c3346;
+      --axis:        #383835;
+      --border:      rgba(255,255,255,0.12);
+      --series-1:    #3987e5;
+      --series-2:    #d95926;
+      --pos:         #3987e5;
+      --neg:         #e66767;
+      --neutral:     #383835;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page:        #0b1020;
+    --surface:     #141b2d;
+    --panel:       #1b2338;
+    --brand:       #8fb4ff;
+    --accent:      #38bdf8;
+    --text-primary:#f0efec;
+    --text-secondary:#c3c2b7;
+    --muted:       #898781;
+    --grid:        #2c3346;
+    --axis:        #383835;
+    --border:      rgba(255,255,255,0.12);
+    --series-1:    #3987e5;
+    --series-2:    #d95926;
+    --pos:         #3987e5;
+    --neg:         #e66767;
+    --neutral:     #383835;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text-primary);
+    font-family: system-ui,-apple-system,"Segoe UI",sans-serif; font-size:14px; line-height:1.5; }
+  .wrap { max-width:1180px; margin:0 auto; padding:28px 20px 60px; }
+  header { background:var(--brand); color:#fff; border-radius:12px; padding:22px 26px; margin-bottom:20px; }
+  header h1 { margin:0 0 6px; font-size:22px; letter-spacing:.2px; }
+  header p { margin:0; opacity:.85; font-size:13px; }
+  header .tbtn { float:right; background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.3);
+    border-radius:7px; padding:6px 12px; cursor:pointer; font-size:12px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:20px 22px; margin-bottom:18px; }
+  .card > h2 { margin:0 0 4px; font-size:16px; }
+  .card > .sub { margin:0 0 16px; color:var(--text-secondary); font-size:13px; }
+  .hero { display:flex; gap:28px; align-items:center; flex-wrap:wrap; }
+  .hero-n { font-size:60px; font-weight:650; line-height:1; letter-spacing:-1px; }
+  .hero-t { max-width:620px; }
+  .hero-t .lead { font-size:15px; color:var(--text-secondary); }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(158px,1fr)); gap:12px; margin-top:18px; }
+  .tile { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:13px 15px; }
+  .t-label { font-size:11px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  .t-value { font-size:27px; font-weight:640; margin:3px 0 1px; }
+  .t-sub { font-size:11.5px; color:var(--text-secondary); }
+  .v-critical { color:var(--critical); }
+  .v-warning { color:var(--serious); }
+  .v-good { color:var(--good); }
+  .legend { display:flex; gap:18px; flex-wrap:wrap; margin:2px 0 10px; font-size:12.5px; color:var(--text-secondary); }
+  .lg { display:inline-flex; align-items:center; gap:7px; }
+  .sw { width:11px; height:11px; border-radius:3px; display:inline-block; }
+  .sw.pos { background:var(--pos); } .sw.neg { background:var(--neg); }
+  .sw.s-pdf { background:var(--series-1); } .sw.s-odoo { background:var(--series-2); }
+  .chart { width:100%; height:auto; display:block; overflow:visible; }
+  .grid { stroke:var(--grid); stroke-width:1; }
+  .axis { stroke:var(--axis); stroke-width:1; }
+  .tick { fill:var(--muted); font-size:11px; }
+  .blabel { fill:var(--text-secondary); font-size:12px; font-variant-numeric:tabular-nums; }
+  .bval { fill:var(--text-primary); font-size:11.5px; font-variant-numeric:tabular-nums; }
+  .bin { fill:#ffffff; font-size:11.5px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .bar-pos { fill:var(--pos); } .bar-neg { fill:var(--neg); }
+  .bar-s-pdf { fill:var(--series-1); } .bar-s-odoo { fill:var(--series-2); }
+  .bar { cursor:default; }
+  .bar:hover rect { opacity:.82; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th { text-align:left; font-size:11px; letter-spacing:.4px; text-transform:uppercase; color:var(--muted);
+    border-bottom:1px solid var(--border); padding:7px 8px; white-space:nowrap; }
+  td { padding:7px 8px; border-bottom:1px solid var(--grid); vertical-align:top; }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  td.u { font-weight:640; font-variant-numeric:tabular-nums; }
+  td.note { color:var(--text-secondary); font-size:11.5px; max-width:210px; overflow-wrap:anywhere; }
+  td.ct { font-size:11px; color:var(--text-secondary); white-space:nowrap; }
+  tr:hover td { background:var(--surface); }
+  .badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:11px; white-space:nowrap;
+    border:1px solid; }
+  .badge-good { color:var(--good); border-color:var(--good); }
+  .badge-warning { color:var(--text-primary); border-color:var(--warning); background:rgba(250,178,25,.14); }
+  .badge-serious { color:var(--text-primary); border-color:var(--serious); background:rgba(236,131,90,.16); }
+  .badge-critical { color:var(--critical); border-color:var(--critical); }
+  .notes li { margin-bottom:7px; }
+  .notes { font-size:13px; color:var(--text-secondary); }
+  #tip { position:fixed; pointer-events:none; background:var(--brand); color:#fff; padding:6px 10px;
+    border-radius:7px; font-size:12px; opacity:0; transition:opacity .1s; z-index:50; max-width:320px; }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) #tip { background:#2b3a63; }
+  }
+  :root[data-theme="dark"] #tip { background:#2b3a63; }
+  footer { color:var(--muted); font-size:11.5px; margin-top:26px; }
+  .scroll { overflow-x:auto; }
+</style></head>
+<body>
+<div class="wrap">
+<header>
+  <button class="tbtn" id="themeBtn" type="button">Light / dark</button>
+  <h1>Park Residency &mdash; PDF inventory vs Odoo 19</h1>
+  <p>Source: <code>PR Inventory - Original Do NOT Use (3).pdf</code> (footer date 10/26/2026) &nbsp;&middot;&nbsp;
+     Odoo database <code>sgc_mt_parkgroup</code>, project <code>property.project</code> #139 &mdash; 98 units on each side</p>
+</header>
+
+<div class="card">
+  <div class="hero">
+    <div class="hero-n v-critical">6</div>
+    <div class="hero-t">
+      <div style="font-size:16px;font-weight:620;margin-bottom:3px">units where sold status disagrees</div>
+      <div class="lead">Both files cover the same 98 units, so every difference is a data conflict, not a scope gap.
+      Across the list price the Odoo book is <b>AED 1,115,835.39</b> above the PDF; 12 of the
+      13 price differences are material (&gt; AED 1), the rest are rounding.</div>
+    </div>
+  </div>
+  <div class="tiles">
+    <div class="tile"><div class="t-label">Units matched</div><div class="t-value ">98/98</div><div class="t-sub">PDF rows vs Odoo property.details</div></div>
+    <div class="tile"><div class="t-label">Sold status conflicts</div><div class="t-value v-critical">6</div><div class="t-sub">units: 401, 501, 506, 509, 510, 518</div></div>
+    <div class="tile"><div class="t-label">List-price differences</div><div class="t-value v-warning">13</div><div class="t-sub">12 material &middot; AED 1,224,467 gross</div></div>
+    <div class="tile"><div class="t-label">Sold-price differences</div><div class="t-value v-warning">8</div><div class="t-sub">on units the PDF marks SOLD</div></div>
+    <div class="tile"><div class="t-label">Sold, no contract</div><div class="t-value v-warning">6</div><div class="t-sub">units: 311, 317, 318, 416, 502, 505</div></div>
+    <div class="tile"><div class="t-label">Area / type differences</div><div class="t-value ">1 / 0</div><div class="t-sub">0.01 sq ft tolerance; type mapped</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>List-price difference per unit</h2>
+  <p class="sub">PDF <i>Amount</i> minus Odoo <i>price</i>, AED. Only units that differ by more than AED 0.01 are shown.
+     13 units; gross absolute difference AED 1,224,466.67.</p>
+  <div class="legend"><span class="lg"><i class="sw pos"></i>PDF Amount higher than Odoo</span><span class="lg"><i class="sw neg"></i>Odoo price higher than PDF</span></div>
+  <svg viewBox="0 0 900 482" class="chart" role="img" aria-label="List price difference per unit, PDF amount minus Odoo price"><line class="grid" x1="112.0" y1="10" x2="112.0" y2="452"/><text class="tick" x="112.0" y="466" text-anchor="middle">-320k</text><line class="grid" x1="224.7" y1="10" x2="224.7" y2="452"/><text class="tick" x="224.7" y="466" text-anchor="middle">-213k</text><line class="grid" x1="337.3" y1="10" x2="337.3" y2="452"/><text class="tick" x="337.3" y="466" text-anchor="middle">-107k</text><line class="grid" x1="450.0" y1="10" x2="450.0" y2="452"/><text class="tick" x="450.0" y="466" text-anchor="middle">0</text><line class="grid" x1="562.7" y1="10" x2="562.7" y2="452"/><text class="tick" x="562.7" y="466" text-anchor="middle">107k</text><line class="grid" x1="675.3" y1="10" x2="675.3" y2="452"/><text class="tick" x="675.3" y="466" text-anchor="middle">213k</text><line class="grid" x1="788.0" y1="10" x2="788.0" y2="452"/><text class="tick" x="788.0" y="466" text-anchor="middle">320k</text><line class="axis" x1="450.0" y1="10" x2="450.0" y2="452"/><g class="bar" data-tip="106 | PDF 1011462.16 | Odoo 1011462.20 | diff -0.04"><rect x="450.0" y="14" width="2.0" height="26" rx="4" class="bar-neg"/><text class="blabel" x="102" y="31.0" text-anchor="end">106</text><text class="bval" x="442.0" y="31.0" text-anchor="end">-0.04</text></g><g class="bar" data-tip="213 | PDF 569991.56 | Odoo 524382.24 | diff +45,609.32"><rect x="450.0" y="48" width="47.1" height="26" rx="4" class="bar-pos"/><text class="blabel" x="102" y="65.0" text-anchor="end">213</text><text class="bval" x="505.1" y="65.0">+45,609.32</text></g><g class="bar" data-tip="310 | PDF 567950.73 | Odoo 562271.23 | diff +5,679.50"><rect x="450.0" y="82" width="5.9" height="26" rx="4" class="bar-pos"/><text class="blabel" x="102" y="99.0" text-anchor="end">310</text><text class="bval" x="463.9" y="99.0">+5,679.50</text></g><g class="bar" data-tip="315 | PDF 1100000.00 | Odoo 1290508.73 | diff -190,508.73"><rect x="253.3" y="116" width="196.7" height="26" rx="4" class="bar-neg"/><text class="blabel" x="102" y="133.0" text-anchor="end">315</text><text class="bin" x="442.0" y="133.0" text-anchor="end">-190,508.73</text></g><g class="bar" data-tip="316 | PDF 572704.06 | Odoo 578165.67 | diff -5,461.61"><rect x="444.4" y="150" width="5.6" height="26" rx="4" class="bar-neg"/><text class="blabel" x="102" y="167.0" text-anchor="end">316</text><text class="bval" x="436.4" y="167.0" text-anchor="end">-5,461.61</text></g><g class="bar" data-tip="403 | PDF 980000.00 | Odoo 1088273.35 | diff -108,273.35"><rect x="338.2" y="184" width="111.8" height="26" rx="4" class="bar-neg"/><text class="blabel" x="102" y="201.0" text-anchor="end">403</text><text class="bin" x="442.0" y="201.0" text-anchor="end">-108,273.35</text></g><g class="bar" data-tip="405 | PDF 980000.00 | Odoo 1116550.11 | diff -136,550.11"><rect x="309.0" y="218" width="141.0" height="26" rx="4" class="bar-neg"/><text class="blabel" x="102" y="235.0" text-anchor="end">405</text><text class="bin" x="442.0" y="235.0" text-anchor="end">-136,550.11</text></g><g class="bar" data-tip="414 | PDF 980000.00 | Odoo 1176160.59 | diff -196,160.59"><rect x="247.5" y="252" width="202.5" height="26" rx="4" class="bar-neg"/><text class="blabel" x="102" y="269.0" text-anchor="end">414</text><text class="bin" x="442.0" y="269.0" text-anchor="end">-196,160.59</text></g><g class="bar" data-tip="415 | PDF 980000.00 | Odoo 1299661.27 | diff -319,661.27"><rect x="120.0" y="286" width="330.0" height="26" rx="4" class="bar-neg"/><text class="blabel" x="102" y="303.0" text-anchor="end">415</text><text class="bin" x="442.0" y="303.0" text-anchor="end">-319,661.27</text></g><g class="bar" data-tip="419 | PDF 980000.00 | Odoo 1089648.97 | diff -109,648.97"><rect x="336.8" y="320" width="113.2" height="26" rx="4" class="bar-neg"/><text class="blabel" x="102" y="337.0" text-anchor="end">419</text><text class="bin" x="442.0" y="337.0" text-anchor="end">-109,648.97</text></g><g class="bar" data-tip="421 | PDF 920000.00 | Odoo 1016740.77 | diff -96,740.77"><rect x="350.1" y="354" width="99.9" height="26" rx="4" class="bar-neg"/><text class="blabel" x="102" y="371.0" text-anchor="end">421</text><text class="bin" x="442.0" y="371.0" text-anchor="end">-96,740.77</text></g><g class="bar" data-tip="510 | PDF 575730.87 | Odoo 572704.06 | diff +3,026.81"><rect x="450.0" y="388" width="3.1" height="26" rx="4" class="bar-pos"/><text class="blabel" x="102" y="405.0" text-anchor="end">510</text><text class="bval" x="461.1" y="405.0">+3,026.81</text></g><g class="bar" data-tip="511 | PDF 587200.88 | Odoo 594346.48 | diff -7,145.60"><rect x="442.6" y="422" width="7.4" height="26" rx="4" class="bar-neg"/><text class="blabel" x="102" y="439.0" text-anchor="end">511</text><text class="bval" x="434.6" y="439.0" text-anchor="end">-7,145.60</text></g></svg>
+</div>
+
+<div class="card">
+  <h2>Units sold per floor</h2>
+  <p class="sub">PDF counts units whose status is SOLD; Odoo counts units in state <i>sold</i> or <i>booked</i>.
+     PDF 46 sold / 52 available &nbsp;&middot;&nbsp; Odoo 49 sold + 1 booked / 48 available.</p>
+  <div class="legend"><span class="lg"><i class="sw s-pdf"></i>PDF &mdash; marked SOLD</span><span class="lg"><i class="sw s-odoo"></i>Odoo &mdash; sold / booked</span></div>
+  <svg viewBox="0 0 592 230" class="chart" role="img" aria-label="Units sold per floor, PDF versus Odoo"><line class="grid" x1="38" y1="184.0" x2="592" y2="184.0"/><text class="tick" x="32" y="188.0" text-anchor="end">0</text><line class="grid" x1="38" y1="152.4" x2="592" y2="152.4"/><text class="tick" x="32" y="156.4" text-anchor="end">3</text><line class="grid" x1="38" y1="120.8" x2="592" y2="120.8"/><text class="tick" x="32" y="124.8" text-anchor="end">6</text><line class="grid" x1="38" y1="89.2" x2="592" y2="89.2"/><text class="tick" x="32" y="93.2" text-anchor="end">9</text><line class="grid" x1="38" y1="57.6" x2="592" y2="57.6"/><text class="tick" x="32" y="61.6" text-anchor="end">12</text><line class="grid" x1="38" y1="26.0" x2="592" y2="26.0"/><text class="tick" x="32" y="30.0" text-anchor="end">15</text><g class="bar" data-tip="Floor 1 &middot; PDF &middot; 0 units"><text class="bval" x="90.0" y="177.0" text-anchor="middle">0</text></g><g class="bar" data-tip="Floor 1 &middot; Odoo &middot; 0 units"><text class="bval" x="136.0" y="177.0" text-anchor="middle">0</text></g><text class="blabel" x="113.0" y="204" text-anchor="middle">Floor 1</text><g class="bar" data-tip="Floor 2 &middot; PDF &middot; 10 units"><rect x="182" y="78.7" width="44" height="105.3" rx="4" class="bar-s-pdf"/><text class="bval" x="204.0" y="71.7" text-anchor="middle">10</text></g><g class="bar" data-tip="Floor 2 &middot; Odoo &middot; 10 units"><rect x="228" y="78.7" width="44" height="105.3" rx="4" class="bar-s-odoo"/><text class="bval" x="250.0" y="71.7" text-anchor="middle">10</text></g><text class="blabel" x="227.0" y="204" text-anchor="middle">Floor 2</text><g class="bar" data-tip="Floor 3 &middot; PDF &middot; 11 units"><rect x="296" y="68.1" width="44" height="115.9" rx="4" class="bar-s-pdf"/><text class="bval" x="318.0" y="61.1" text-anchor="middle">11</text></g><g class="bar" data-tip="Floor 3 &middot; Odoo &middot; 11 units"><rect x="342" y="68.1" width="44" height="115.9" rx="4" class="bar-s-odoo"/><text class="bval" x="364.0" y="61.1" text-anchor="middle">11</text></g><text class="blabel" x="341.0" y="204" text-anchor="middle">Floor 3</text><g class="bar" data-tip="Floor 4 &middot; PDF &middot; 13 units"><rect x="410" y="47.1" width="44" height="136.9" rx="4" class="bar-s-pdf"/><text class="bval" x="432.0" y="40.1" text-anchor="middle">13</text></g><g class="bar" data-tip="Floor 4 &middot; Odoo &middot; 14 units"><rect x="456" y="36.5" width="44" height="147.5" rx="4" class="bar-s-odoo"/><text class="bval" x="478.0" y="29.5" text-anchor="middle">14</text></g><text class="blabel" x="455.0" y="204" text-anchor="middle">Floor 4</text><g class="bar" data-tip="Floor 5 &middot; PDF &middot; 12 units"><rect x="524" y="57.6" width="44" height="126.4" rx="4" class="bar-s-pdf"/><text class="bval" x="546.0" y="50.6" text-anchor="middle">12</text></g><g class="bar" data-tip="Floor 5 &middot; Odoo &middot; 15 units"><rect x="570" y="26.0" width="44" height="158.0" rx="4" class="bar-s-odoo"/><text class="bval" x="592.0" y="19.0" text-anchor="middle">15</text></g><text class="blabel" x="569.0" y="204" text-anchor="middle">Floor 5</text></svg>
+</div>
+
+<div class="card">
+  <h2>Every unit that differs</h2>
+  <p class="sub">32 units carry at least one flag. Sold-price columns are blank where the source file has no value. Unit type matched on every unit (0 differences), so it is not shown here.</p>
+  <div class="scroll"><table>
+    <thead><tr>
+      <th>Unit</th><th>PDF amount</th><th>Odoo price</th><th>Diff</th>
+      <th>PDF status</th><th>Odoo state</th><th>PDF sold price</th><th>Odoo sale price</th><th>Sold diff</th>
+      <th>Contract</th><th>Flag</th><th>PDF note</th>
+    </tr></thead>
+    <tbody><tr><td class="u">102</td><td class="n">1,100,824.05</td><td class="n">1,100,824.05</td><td class="n">0.00</td><td>Available</td><td>available</td><td class="n">&mdash;</td><td class="n">1,100,824.05</td><td class="n">&mdash;</td><td class="ct">&mdash;</td><td><span class="badge badge-warning">&#9679; Area differs</span></td><td class="note"></td></tr><tr><td class="u">106</td><td class="n">1,011,462.16</td><td class="n">1,011,462.20</td><td class="n">-0.04</td><td>Available</td><td>available</td><td class="n">&mdash;</td><td class="n">1,011,462.20</td><td class="n">&mdash;</td><td class="ct">&mdash;</td><td><span class="badge badge-warning">&#9679; Rounding difference</span></td><td class="note"></td></tr><tr><td class="u">213</td><td class="n">569,991.56</td><td class="n">524,382.24</td><td class="n">45,609.32</td><td>SOLD</td><td>sold</td><td class="n">&mdash;</td><td class="n">524,382.24</td><td class="n">&mdash;</td><td class="ct">SC/2026/00500<br>SC/2026/00466</td><td><span class="badge badge-serious">&#9679; Multiple contracts</span></td><td class="note">Pending for KYC and Booking report. Detail of client is not yet shared</td></tr><tr><td class="u">304</td><td class="n">535,105.76</td><td class="n">535,105.76</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">535,106.75</td><td class="n">535,105.76</td><td class="n">0.99</td><td class="ct">SC/2026/00431</td><td><span class="badge badge-warning">&#9679; Rounding difference</span></td><td class="note"></td></tr><tr><td class="u">310</td><td class="n">567,950.73</td><td class="n">562,271.23</td><td class="n">5,679.50</td><td>SOLD</td><td>sold</td><td class="n">567,950.73</td><td class="n">562,271.23</td><td class="n">5,679.50</td><td class="ct">SC/2026/00434</td><td><span class="badge badge-warning">&#9679; Price differs</span></td><td class="note"></td></tr><tr><td class="u">311</td><td class="n">579,265.74</td><td class="n">579,265.74</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">579,265.74</td><td class="n">579,265.74</td><td class="n">0.00</td><td class="ct">&mdash;</td><td><span class="badge badge-serious">&#9679; Sold, no contract</span></td><td class="note"></td></tr><tr><td class="u">313</td><td class="n">573,922.54</td><td class="n">573,922.54</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">573,923.00</td><td class="n">573,922.54</td><td class="n">0.46</td><td class="ct">SC/2026/00436</td><td><span class="badge badge-warning">&#9679; Rounding difference</span></td><td class="note"></td></tr><tr><td class="u">315</td><td class="n">1,100,000.00</td><td class="n">1,290,508.73</td><td class="n">-190,508.73</td><td>Available</td><td>available</td><td class="n">&mdash;</td><td class="n">1,290,508.73</td><td class="n">&mdash;</td><td class="ct">&mdash;</td><td><span class="badge badge-warning">&#9679; Price differs</span></td><td class="note"></td></tr><tr><td class="u">316</td><td class="n">572,704.06</td><td class="n">578,165.67</td><td class="n">-5,461.61</td><td>SOLD</td><td>sold</td><td class="n">572,704.06</td><td class="n">572,704.06</td><td class="n">0.00</td><td class="ct">SC/2026/00437</td><td><span class="badge badge-warning">&#9679; Price differs</span></td><td class="note"></td></tr><tr><td class="u">317</td><td class="n">578,008.51</td><td class="n">578,008.51</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">520,207.66</td><td class="n">520,207.66</td><td class="n">0.00</td><td class="ct">&mdash;</td><td><span class="badge badge-serious">&#9679; Sold, no contract</span></td><td class="note"></td></tr><tr><td class="u">318</td><td class="n">565,750.58</td><td class="n">565,750.58</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">509,175.53</td><td class="n">509,175.53</td><td class="n">0.00</td><td class="ct">&mdash;</td><td><span class="badge badge-serious">&#9679; Sold, no contract</span></td><td class="note"></td></tr><tr><td class="u">401</td><td class="n">980,974.48</td><td class="n">980,974.48</td><td class="n">0.00</td><td>Available</td><td>sold</td><td class="n">&mdash;</td><td class="n">980,974.48</td><td class="n">&mdash;</td><td class="ct">SC/2026/00438</td><td><span class="badge badge-critical">&#9679; Status conflict</span></td><td class="note"></td></tr><tr><td class="u">403</td><td class="n">980,000.00</td><td class="n">1,088,273.35</td><td class="n">-108,273.35</td><td>Available</td><td>available</td><td class="n">&mdash;</td><td class="n">1,088,273.35</td><td class="n">&mdash;</td><td class="ct">&mdash;</td><td><span class="badge badge-warning">&#9679; Price differs</span></td><td class="note"></td></tr><tr><td class="u">405</td><td class="n">980,000.00</td><td class="n">1,116,550.11</td><td class="n">-136,550.11</td><td>Available</td><td>available</td><td class="n">&mdash;</td><td class="n">1,116,550.11</td><td class="n">&mdash;</td><td class="ct">&mdash;</td><td><span class="badge badge-warning">&#9679; Price differs</span></td><td class="note"></td></tr><tr><td class="u">409</td><td class="n">580,068.72</td><td class="n">580,068.72</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">551,065.25</td><td class="n">551,065.29</td><td class="n">-0.04</td><td class="ct">SC/2026/00444</td><td><span class="badge badge-warning">&#9679; Rounding difference</span></td><td class="note"></td></tr><tr><td class="u">412</td><td class="n">568,834.44</td><td class="n">568,834.44</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">540,248.72</td><td class="n">540,392.72</td><td class="n">-144.00</td><td class="ct">SC/2026/00447</td><td><span class="badge badge-critical">&#9679; Sold price differs</span></td><td class="note"></td></tr><tr><td class="u">414</td><td class="n">980,000.00</td><td class="n">1,176,160.59</td><td class="n">-196,160.59</td><td>Available</td><td>available</td><td class="n">&mdash;</td><td class="n">1,176,160.59</td><td class="n">&mdash;</td><td class="ct">&mdash;</td><td><span class="badge badge-warning">&#9679; Price differs</span></td><td class="note"></td></tr><tr><td class="u">415</td><td class="n">980,000.00</td><td class="n">1,299,661.27</td><td class="n">-319,661.27</td><td>Available</td><td>available</td><td class="n">&mdash;</td><td class="n">1,299,661.27</td><td class="n">&mdash;</td><td class="ct">&mdash;</td><td><span class="badge badge-warning">&#9679; Price differs</span></td><td class="note"></td></tr><tr><td class="u">416</td><td class="n">582,125.71</td><td class="n">582,125.71</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">553,019.42</td><td class="n">553,019.42</td><td class="n">0.00</td><td class="ct">&mdash;</td><td><span class="badge badge-serious">&#9679; Sold, no contract</span></td><td class="note"></td></tr><tr><td class="u">419</td><td class="n">980,000.00</td><td class="n">1,089,648.97</td><td class="n">-109,648.97</td><td>Available</td><td>available</td><td class="n">&mdash;</td><td class="n">1,089,648.97</td><td class="n">&mdash;</td><td class="ct">&mdash;</td><td><span class="badge badge-warning">&#9679; Price differs</span></td><td class="note"></td></tr><tr><td class="u">421</td><td class="n">920,000.00</td><td class="n">1,016,740.77</td><td class="n">-96,740.77</td><td>Available</td><td>available</td><td class="n">&mdash;</td><td class="n">1,016,740.77</td><td class="n">&mdash;</td><td class="ct">&mdash;</td><td><span class="badge badge-warning">&#9679; Price differs</span></td><td class="note"></td></tr><tr><td class="u">501</td><td class="n">910,000.00</td><td class="n">910,000.00</td><td class="n">0.00</td><td>Available</td><td>sold</td><td class="n">&mdash;</td><td class="n">910,000.00</td><td class="n">&mdash;</td><td class="ct">SC/2026/00450</td><td><span class="badge badge-critical">&#9679; Status conflict</span></td><td class="note"></td></tr><tr><td class="u">502</td><td class="n">980,000.00</td><td class="n">980,000.00</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">970,200.00</td><td class="n">970,200.00</td><td class="n">0.00</td><td class="ct">&mdash;</td><td><span class="badge badge-serious">&#9679; Sold, no contract</span></td><td class="note"></td></tr><tr><td class="u">505</td><td class="n">985,000.00</td><td class="n">985,000.00</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">975,150.00</td><td class="n">975,150.00</td><td class="n">0.00</td><td class="ct">&mdash;</td><td><span class="badge badge-serious">&#9679; Sold, no contract</span></td><td class="note"></td></tr><tr><td class="u">506</td><td class="n">930,000.00</td><td class="n">930,000.00</td><td class="n">0.00</td><td>SOLD</td><td>available</td><td class="n">&mdash;</td><td class="n">930,000.00</td><td class="n">&mdash;</td><td class="ct">&mdash;</td><td><span class="badge badge-critical">&#9679; Status conflict</span></td><td class="note"></td></tr><tr><td class="u">509</td><td class="n">584,014.77</td><td class="n">584,014.77</td><td class="n">0.00</td><td>Available</td><td>sold</td><td class="n">&mdash;</td><td class="n">584,014.77</td><td class="n">&mdash;</td><td class="ct">SC/2026/00453</td><td><span class="badge badge-critical">&#9679; Status conflict</span></td><td class="note"></td></tr><tr><td class="u">510</td><td class="n">575,730.87</td><td class="n">572,704.06</td><td class="n">3,026.81</td><td>Available</td><td>sold</td><td class="n">572,704.06</td><td class="n">572,704.06</td><td class="n">0.00</td><td class="ct">SC/2026/00454</td><td><span class="badge badge-critical">&#9679; Status conflict</span></td><td class="note"></td></tr><tr><td class="u">511</td><td class="n">587,200.88</td><td class="n">594,346.48</td><td class="n">-7,145.60</td><td>SOLD</td><td>sold</td><td class="n">594,346.48</td><td class="n">594,346.48</td><td class="n">0.00</td><td class="ct">SC/2026/00455</td><td><span class="badge badge-warning">&#9679; Price differs</span></td><td class="note"></td></tr><tr><td class="u">513</td><td class="n">581,784.49</td><td class="n">581,784.49</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">581,784.00</td><td class="n">581,784.49</td><td class="n">-0.49</td><td class="ct">SC/2026/00457</td><td><span class="badge badge-warning">&#9679; Rounding difference</span></td><td class="note"></td></tr><tr><td class="u">516</td><td class="n">586,085.74</td><td class="n">586,085.74</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">586,086.00</td><td class="n">586,085.74</td><td class="n">0.26</td><td class="ct">SC/2026/00458</td><td><span class="badge badge-warning">&#9679; Rounding difference</span></td><td class="note"></td></tr><tr><td class="u">517</td><td class="n">585,926.44</td><td class="n">585,926.44</td><td class="n">0.00</td><td>SOLD</td><td>sold</td><td class="n">574,208.00</td><td class="n">574,207.91</td><td class="n">0.09</td><td class="ct">SC/2026/00459</td><td><span class="badge badge-warning">&#9679; Rounding difference</span></td><td class="note"></td></tr><tr><td class="u">518</td><td class="n">573,500.59</td><td class="n">573,500.59</td><td class="n">0.00</td><td>Available</td><td>sold</td><td class="n">&mdash;</td><td class="n">573,500.59</td><td class="n">&mdash;</td><td class="ct">SC/2026/00460</td><td><span class="badge badge-critical">&#9679; Status conflict</span></td><td class="note"></td></tr></tbody>
+  </table></div>
+</div>
+
+<div class="card">
+  <h2>Value reconciliation</h2>
+  <p class="sub">Where both sides carry a value for the same unit.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Measure</th><th>PDF</th><th>Odoo</th><th>Difference</th></tr></thead>
+    <tbody>
+      <tr><td>Sum of list price, all 98 units</td><td class="n">79,830,278.33</td><td class="n">80,946,113.72</td><td class="n">1,115,835.39</td></tr>
+      <tr><td>Sold price, 38 units the PDF marks SOLD and prices</td><td class="n">24,019,501.12</td><td class="n">24,013,964.35</td><td class="n">-5,536.77</td></tr>
+      <tr><td>PDF footer total (its Sold Price column, 39 rows)</td><td class="n">24,592,205.18</td><td class="n">24,586,668.41</td><td class="n">-5,536.77</td></tr>
+      <tr><td>Units marked sold</td><td class="n">46</td><td class="n">50</td><td class="n">4</td></tr>
+      <tr><td>Units marked available</td><td class="n">52</td><td class="n">48</td><td class="n">-4</td></tr>
+    </tbody>
+  </table></div>
+</div>
+
+<div class="card notes">
+  <h2>How to read this &mdash; and what the source file says</h2>
+  <ul>
+    <li>The PDF's own footer total, <b>AED 24,592,205.18</b>, is the sum of its <i>Sold Price</i> column
+        (39 rows), not the sum of its <i>Amount</i> column (AED 79,830,278.33). It also sweeps in
+        unit 510, which the PDF lists as <i>Available</i> but still prices &mdash; so the PDF total
+        counts an unsold unit as sold value.</li>
+    <li>The PDF marks 46 units SOLD but leaves the <i>Sold Price</i> cell blank on 8 of them:
+        209, 211, 213, 217, 218, 309, 506, 519. Any total drawn from that column is therefore incomplete on its face.</li>
+    <li>The PDF is stamped <i>DISCLAIMER: UNIT AVAILABILITY VARIES ON TIME OF BOOKING</i> and the file name carries
+        &ldquo;Original Do NOT Use&rdquo;. Treat the PDF as the statement of record only after the conflicts below are closed.</li>
+    <li>6 units are flagged sold in Odoo with no sale contract attached:
+        311, 317, 318, 416, 502, 505.</li>
+    <li>Unit 213 carries two contracts in Odoo - one <i>spa_signed</i> and one <i>cancelled</i> - and the PDF marks it SOLD with the note "Pending for KYC and Booking report".</li>
+    <li>Unit 217 is marked SOLD in both, and the PDF asks for the booking report to be checked; a signed contract exists in Odoo.</li>
+    <li>Amount differences are exact to the cent unless flagged as rounding. Area is compared at 0.01 sq ft;
+        Odoo stores area rounded to 2 decimals while the PDF carries 6.</li>
+  </ul>
+</div>
+
+<footer>
+  Generated 2026-10-26 &middot; Odoo 19 / database <code>sgc_mt_parkgroup</code> &middot;
+  source tables <code>property_details</code>, <code>sale_contract</code> &middot;
+  raw SQL transcripts in <code>../evidence/</code>, rebuild with <code>scripts/compare_inventory.py</code> and
+  <code>scripts/make_dashboard.py</code>.
+</footer>
+</div>
+<div id="tip"></div>
+<script>
+(function () {
+  var tip = document.getElementById('tip');
+  document.querySelectorAll('.bar').forEach(function (g) {
+    g.addEventListener('mousemove', function (e) {
+      tip.innerHTML = g.getAttribute('data-tip').split(' | ').join('<br>');
+      tip.style.opacity = 1;
+      var x = e.clientX + 14, y = e.clientY + 16;
+      var r = tip.getBoundingClientRect();
+      if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+      if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    });
+    g.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+  });
+  var btn = document.getElementById('themeBtn');
+  btn.addEventListener('click', function () {
+    var cur = document.documentElement.getAttribute('data-theme');
+    if (!cur) cur = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+  });
+})();
+</script>
+</body></html>

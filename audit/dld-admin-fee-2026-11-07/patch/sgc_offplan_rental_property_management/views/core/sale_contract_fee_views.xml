@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sale_contract_form_view_fees" model="ir.ui.view">
+        <field name="name">sale.contract.form.fees</field>
+        <field name="model">sale.contract</field>
+        <field name="inherit_id" ref="sale_contract_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='payment_plan']/field[@name='installment_ids']" position="after">
+                <separator string="Fees (on top of the price)"/>
+                <group>
+                    <group>
+                        <field name="fee_plan_standard"/>
+                        <field name="fee_auto"/>
+                    </group>
+                    <group>
+                        <button name="action_load_project_fees" string="Load Project Fees" type="object"
+                                class="btn btn-secondary" invisible="fee_ids or not fee_auto"/>
+                    </group>
+                </group>
+                <field name="fee_ids" context="{'default_contract_id': id}">
+                    <list editable="bottom"
+                          decoration-success="state == 'paid'"
+                          decoration-danger="state == 'overdue'"
+                          decoration-muted="state in ('waiting', 'cancelled')">
+                        <field name="sequence" widget="handle"/>
+                        <field name="fee_kind"/>
+                        <field name="timing"/>
+                        <field name="due_date"/>
+                        <field name="amount" sum="Total" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                        <field name="currency_id" column_invisible="1"/>
+                        <field name="product_id" optional="hide"/>
+                        <field name="state" widget="badge"
+                               decoration-success="state == 'paid'"
+                               decoration-warning="state in ('invoiced', 'partial')"
+                               decoration-danger="state == 'overdue'"/>
+                        <field name="invoice_id" widget="many2one_button" string="Invoice"/>
+                        <button name="action_generate_invoice" string="Invoice" type="object" icon="fa-file-text-o"
+                                class="btn-sm btn-primary" invisible="(invoice_id and state != 'cancelled') or not due_date or not parent.fee_auto"/>
+                    </list>
+                </field>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="payment_schedule_view_form_fees" model="ir.ui.view">
+        <field name="name">payment.schedule.form.fees</field>
+        <field name="model">payment.schedule</field>
+        <field name="inherit_id" ref="payment_schedule_view_form"/>
+        <field name="arch" type="xml">
+            <field name="schedule_type" position="after">
+                <field name="is_standard"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="property_project_view_form_fees" model="ir.ui.view">
+        <field name="name">property.project.form.fees</field>
+        <field name="model">property.project</field>
+        <field name="inherit_id" ref="property_project_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Fees" name="fees">
+                    <field name="fee_rule_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="fee_kind"/>
+                            <field name="amount_type"/>
+                            <field name="value"/>
+                            <field name="timing"/>
+                            <field name="product_id"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

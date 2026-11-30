@@ -1,0 +1,33 @@
+
+<div style="page-break-before: always"></div>
+<h2>Annex A — CRM features: in PGRE today and how each gap is closed</h2>
+<table>
+<tr><th>#</th><th style="width:20%">CRM feature</th><th>In PGRE</th><th>How it is closed</th><th class="r">h</th>
+<th>#</th><th style="width:20%">CRM feature</th><th>In PGRE</th><th>How it is closed</th><th class="r">h</th></tr>
+<tr><td>1</td><td>Management dashboard</td><td><span class="tag p">Partial</span></td><td>In-house CRM dashboard + spreadsheet dashboards</td><td class="r">20</td><td>13</td><td>Broker self-service portal</td><td><span class="tag m">Missing</span></td><td>In-house broker portal adapted; units view, lead submission</td><td class="r">56</td></tr>
+<tr><td>2</td><td>Unit list</td><td><span class="tag p">Partial</span></td><td>Property module views and filters</td><td class="r">8</td><td>14</td><td>WhatsApp sharing</td><td><span class="tag m">Missing</span></td><td>One-click share button</td><td class="r">4</td></tr>
+<tr><td>3</td><td>Broker release control</td><td><span class="tag m">Missing</span></td><td>Release flag and portal rule</td><td class="r">16</td><td>15</td><td>Management alerts</td><td><span class="tag m">Missing</span></td><td>Automation rules; in-house SLA monitor</td><td class="r">16</td></tr>
+<tr><td>4</td><td>Demand score, low-stock alerts</td><td><span class="tag m">Missing</span></td><td>Velocity and daily alert</td><td class="r">20</td><td>16</td><td>AI assistant</td><td><span class="tag m">Missing</span></td><td>In-house assistant, read-only and role-scoped</td><td class="r">32</td></tr>
+<tr><td>5</td><td>Sales pipeline</td><td><span class="tag p">Partial</span></td><td>"Won" stage, stage mapping, in-house lead journey</td><td class="r">12</td><td>17</td><td>Finance view of sales</td><td><span class="tag p">Partial</span></td><td>Sales-vs-collected sheet</td><td class="r">8</td></tr>
+<tr><td>6</td><td>Sales offers tracking</td><td><span class="tag p">Partial</span></td><td>In-house sales offer + offer register</td><td class="r">20</td><td>18</td><td>Bulk upload</td><td><span class="tag p">Partial</span></td><td>Standard import + history</td><td class="r">4</td></tr>
+<tr><td>7</td><td>Reservations</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">0</td><td>19</td><td>Sales matching tool</td><td><span class="tag m">Missing</span></td><td>Sold-without-contract check</td><td class="r">8</td></tr>
+<tr><td>8</td><td>SPA approval</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">0</td><td>20</td><td>Mobile screens</td><td><span class="tag p">Partial</span></td><td>Simplified agent views</td><td class="r">12</td></tr>
+<tr><td>9</td><td>Office visitor log</td><td><span class="tag m">Missing</span></td><td>Frontdesk app (Enterprise) linked to lead</td><td class="r">8</td><td>21</td><td>Secure login</td><td><span class="tag b">Built</span></td><td>Enforce 2FA</td><td class="r">2</td></tr>
+<tr><td>10</td><td>Sales agent scoring</td><td><span class="tag m">Missing</span></td><td>Gamification + in-house leaderboard</td><td class="r">24</td><td>22</td><td>Enquiry capture</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">2</td></tr>
+<tr><td>11</td><td>Team structure</td><td><span class="tag p">Partial</span></td><td>Sales teams set-up</td><td class="r">4</td><td>23</td><td>Contract and ID documents</td><td><span class="tag b">Built</span></td><td>—</td><td class="r">0</td></tr>
+<tr><td>12</td><td>Broker and agency records</td><td><span class="tag p">Partial</span></td><td>Extend broker registration; agency hierarchy</td><td class="r">8</td><td></td><td colspan="3"><b>Features: 5 built · 9 partial · 9 missing</b></td><td class="r"><b>284</b></td></tr>
+</table>
+<p><b>Lead developer hours:</b> features 284 · Odoo.sh staging and releases 16 · data migration 40 · automated tests and QA 40 · project management 20 · training and 30-day parallel run 40 · contingency 44 = <b>484 h</b>, plus 24 h independent review = <b>508 h</b>.</p>
+
+<h2>Annex B — Who builds it: freelancer vs UAE Odoo partner (508 h)</h2>
+<table>
+<tr><th style="width:38%">Route</th><th class="r">Rate (AED/h)</th><th class="r">Labour (AED)</th><th>Time</th><th>Continuity</th></tr>
+<tr><td>Offshore freelancer</td><td class="r">55–150</td><td class="r">28k–76k</td><td>4–5 months</td><td>High risk: one person, weak on UAE rules</td></tr>
+<tr><td>UAE-based freelancer</td><td class="r">120–220</td><td class="r">61k–112k</td><td>3–4 months</td><td>High risk: one person, no warranty</td></tr>
+<tr class="rec"><td>Planned: AI-assisted Odoo developer + independent reviewer</td><td class="r">180 / 350</td><td class="r">96k</td><td>13 weeks</td><td>Medium-low: repository, tests, review</td></tr>
+<tr><td>UAE Odoo partner with offshore delivery</td><td class="r">160–220</td><td class="r">81k–112k</td><td>3–4 months</td><td>Low: team and warranty</td></tr>
+<tr><td>UAE Odoo partner, onshore team</td><td class="r">250–400</td><td class="r">127k–203k</td><td>3 months</td><td>Low; highest cost</td></tr>
+</table>
+<p><b>Rate sensitivity, total one-time:</b> AED 103,500 at AED 150/h · AED 118,020 at AED 180/h · AED 127,700 at AED 200/h. The AED 118,000 budget holds at a developer rate of AED 180/h or less.</p>
+<p class="note">Sources: the 21 Nov 2026 read-only inspection of PGRE and the Sales CRM; odoo.com/pricing (Custom plan); Kolonell Dubai 2026 penetration-test guide (USD 5,000–7,500, multi-role). Hourly rates are approximate UAE market ranges, not quotes.</p>
+</body></html>

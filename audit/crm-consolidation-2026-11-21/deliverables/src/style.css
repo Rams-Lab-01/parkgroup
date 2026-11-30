@@ -1,0 +1,21 @@
+@page { size: A4; margin: 11mm 12mm 11mm 12mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 8.4pt; line-height: 1.32; color: #1a1f2e; margin: 0; }
+h1 { font-size: 15pt; color: #203068; margin: 0 0 1px; }
+.sub { color: #4a5470; font-size: 8.2pt; margin-bottom: 5px; border-bottom: 2px solid #203068; padding-bottom: 4px; }
+h2 { font-size: 10pt; color: #203068; margin: 7px 0 3px; border-left: 3px solid #38BDF8; padding-left: 5px; page-break-after: avoid; }
+h3 { font-size: 8.8pt; color: #203068; margin: 5px 0 2px; page-break-after: avoid; }
+p { margin: 2px 0 4px; }
+ol, ul { margin: 2px 0 4px 16px; padding: 0; }
+li { margin: 0 0 2px; }
+table { page-break-inside: avoid; width: 100%; border-collapse: collapse; margin: 3px 0 5px; font-size: 7.8pt; }
+th { background: #203068; color: #fff; text-align: left; font-weight: 600; padding: 2.5px 4px; }
+td { border-bottom: 1px solid #d5dae6; padding: 2.5px 4px; vertical-align: top; }
+tr:nth-child(even) td { background: #F2F4F8; }
+td.r, th.r { text-align: right; white-space: nowrap; }
+.rec td { background: #e3f4fd !important; font-weight: 600; }
+.tot td { font-weight: 700; border-top: 1.5px solid #203068; }
+.box { background: #F2F4F8; border: 1px solid #203068; padding: 5px 7px; margin: 4px 0; }
+.note { color: #4a5470; font-size: 7.3pt; }
+.tag { display: inline-block; padding: 0 4px; border-radius: 3px; font-size: 7.2pt; font-weight: 600; }
+.b { background: #dcf3e6; color: #14532d; } .p { background: #fdf0d5; color: #7a4a00; } .m { background: #fbe0e0; color: #7f1d1d; }
