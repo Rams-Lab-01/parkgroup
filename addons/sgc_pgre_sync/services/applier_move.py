@@ -396,6 +396,7 @@ class MoveMixin:
         mutated = False
         if source_state == 'posted' and move.state == 'draft':
             move.action_post()
+            self.adopt_source_number(move, record.get('name'), 'account.move', pgre_id)
             mutated = True
             self._log('post', 'Posted account.move %s (pgre #%s).' % (move.name, pgre_id),
                       model='account.move', pgre_id=pgre_id, vps_id=move.id)

@@ -544,6 +544,27 @@ class PgreApplierBase:
         lines = move.line_ids
         return bool(lines.matched_debit_ids or lines.matched_credit_ids)
 
+    def adopt_source_number(self, move, source_name, model, pgre_id):
+        """Give a posted mirror its PGRE number, so one number means one record in both systems.
+
+        Odoo numbers a posted entry from its own journal sequence under the prefix PGRE uses, so a mirror
+        otherwise carries a number PGRE gives to another record (PBNK8/2024/00151 named one customer in Odoo
+        and another in PGRE). A number already used in the journal stays as Odoo numbered it, flagged.
+        """
+        name = (source_name or '').strip()
+        if not name or name == '/' or move.state != 'posted' or move.name == name:
+            return
+        holder = self.env['account.move'].sudo().search(
+            [('journal_id', '=', move.journal_id.id), ('name', '=', name), ('id', '!=', move.id)], limit=1)
+        if holder:
+            self._log('conflict', 'PGRE number %s (pgre #%s) is already used by local move %s; %s keeps '
+                      'its Odoo number.' % (name, pgre_id, holder.id, move.name),
+                      model=model, pgre_id=pgre_id, vps_id=move.id)
+            return
+        move.name = name
+        if move.origin_payment_id:
+            move.origin_payment_id.name = name
+
     def find_migrated_twin(self, legacy_name, company_id, move_types, partner_id=None,
                            amount=None, date=None):
         """Posted local move that already carries this legacy document, or empty.

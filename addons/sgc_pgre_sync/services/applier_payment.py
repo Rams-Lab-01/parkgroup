@@ -252,6 +252,7 @@ class PaymentMixin:
         mutated = False
         if source_state in POSTED_SOURCE_STATES and payment.state == 'draft':
             payment.action_post()
+            self.adopt_source_number(payment.move_id, record.get('name'), 'account.payment', pgre_id)
             mutated = True
             self._log('post', 'Posted account.payment %s (pgre #%s).'
                       % (payment.name, pgre_id),

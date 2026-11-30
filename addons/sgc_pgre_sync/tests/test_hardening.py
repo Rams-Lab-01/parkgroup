@@ -18,6 +18,7 @@ from .common import (
     SRC_MOVE_LINE_ID,
     SRC_MOVE_LINE_2_ID,
     SRC_PAYMENT_ID,
+    SRC_PAYMENT_NAME,
     source_move,
     source_move_line,
     source_payment,
@@ -178,3 +179,20 @@ class TestHardening(PgreSyncCommon):
         self.env.cr.execute("UPDATE pgre_sync_log SET create_date = now() - interval '7 hours' "
                             "WHERE pgre_id = %s", [SRC_PAYMENT_ID])
         self.assertIn(SRC_PAYMENT_ID, poller._failed_ids(self.env, PAYMENT))
+
+    # ---- 30 Nov: one number means one record in both systems
+    def test_posted_payment_takes_the_pgre_number(self):
+        self._applier(FakeClient()).apply_records(PAYMENT, [source_payment(state='posted')])
+        payment = self._mirror_payment()
+        self.assertEqual((payment.name, payment.move_id.name), (SRC_PAYMENT_NAME, SRC_PAYMENT_NAME))
+
+    def test_pgre_number_used_locally_keeps_the_odoo_number(self):
+        holder = self._book_migrated_entry(SRC_PAYMENT_NAME, amount=1.0, journal=self.bank_journal)
+        self._applier(FakeClient()).apply_records(PAYMENT, [source_payment(state='posted')])
+        payment = self._mirror_payment()
+        self.assertTrue(payment)
+        self.assertNotEqual(payment.move_id.name, SRC_PAYMENT_NAME)
+        self.assertEqual(holder.name, SRC_PAYMENT_NAME)
+        self.assertTrue(self.env['pgre.sync.log'].search_count([
+            ('pgre_id', '=', SRC_PAYMENT_ID), ('action', '=', 'conflict'),
+            ('summary', 'like', 'already used by local move %s' % holder.id)]))
