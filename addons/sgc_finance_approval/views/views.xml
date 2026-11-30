@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- company: the reference code -->
+    <record id="view_company_form" model="ir.ui.view">
+        <field name="name">res.company.form.sgc.finance.approval</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='currency_id']" position="after">
+                <field name="sgc_short_code" placeholder="e.g. PRES"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- invoices, bills, entries: buttons, banner, reference and company -->
+    <record id="view_move_form" model="ir.ui.view">
+        <field name="name">account.move.form.sgc.finance.approval</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_sgc_review" string="Review" type="object" class="btn-primary"
+                        invisible="sgc_approval_state != 'to_review'" groups="sgc_finance_approval.group_reviewer"/>
+                <button name="action_sgc_approve" string="Approve &amp; Post" type="object" class="btn-primary"
+                        invisible="sgc_approval_state != 'to_approve'" groups="sgc_finance_approval.group_approver"/>
+                <button name="action_sgc_return" string="Return for Correction" type="object"
+                        invisible="sgc_approval_state not in ('to_review', 'to_approve')"
+                        groups="sgc_finance_approval.group_reviewer,sgc_finance_approval.group_approver"/>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <div class="alert alert-warning mb-2" role="alert"
+                     invisible="sgc_approval_state not in ('to_review', 'to_approve')">
+                    <field name="sgc_approval_state" readonly="1" class="fw-bold"/>
+                    <span invisible="not sgc_needs_cfo"> · above the CFO threshold: the CFO approves</span>
+                </div>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_title')]" position="after">
+                <div class="text-muted mb-2">
+                    <field name="sgc_company_ref" readonly="1" class="fw-bold"/> ·
+                    <field name="company_id" readonly="1" options="{'no_open': True}"/>
+                </div>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Approval" name="sgc_approval" invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund', 'out_receipt', 'in_receipt')">
+                    <group>
+                        <group>
+                            <field name="sgc_approval_state"/>
+                            <field name="sgc_needs_cfo"/>
+                            <field name="create_uid" string="Registered by" readonly="1"/>
+                            <field name="sgc_submitted_by_id"/>
+                        </group>
+                        <group>
+                            <field name="sgc_reviewed_by_id"/>
+                            <field name="sgc_reviewed_on"/>
+                            <field name="sgc_approved_by_id"/>
+                            <field name="sgc_approved_on"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_account_payment_form" model="ir.ui.view">
+        <field name="name">account.payment.form.sgc.finance.approval</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form/header" position="inside">
+                <button name="action_sgc_review" string="Review" type="object" class="btn-primary"
+                        invisible="sgc_approval_state != 'to_review'" groups="sgc_finance_approval.group_reviewer"/>
+                <button name="action_sgc_approve" string="Approve &amp; Post" type="object" class="btn-primary"
+                        invisible="sgc_approval_state != 'to_approve'" groups="sgc_finance_approval.group_approver"/>
+                <button name="action_sgc_return" string="Return for Correction" type="object"
+                        invisible="sgc_approval_state not in ('to_review', 'to_approve')"
+                        groups="sgc_finance_approval.group_reviewer,sgc_finance_approval.group_approver"/>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <div class="alert alert-warning mb-2" role="alert"
+                     invisible="sgc_approval_state not in ('to_review', 'to_approve')">
+                    <field name="sgc_approval_state" readonly="1" class="fw-bold"/>
+                    <span invisible="not sgc_needs_cfo"> · above the CFO threshold: the CFO approves</span>
+                </div>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_title')]" position="after">
+                <div class="text-muted mb-2">
+                    <field name="sgc_company_ref" readonly="1" class="fw-bold"/> ·
+                    <field name="company_id" readonly="1" options="{'no_open': True}"/>
+                </div>
+                <group invisible="sgc_approval_state in ('draft', 'exempt')">
+                    <group>
+                        <field name="create_uid" string="Registered by" readonly="1"/>
+                        <field name="sgc_submitted_by_id"/>
+                        <field name="sgc_needs_cfo"/>
+                    </group>
+                    <group>
+                        <field name="sgc_reviewed_by_id"/>
+                        <field name="sgc_approved_by_id"/>
+                        <field name="sgc_approved_on"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- lists: reference, company and approval shown -->
+    <record id="view_invoice_tree" model="ir.ui.view">
+        <field name="name">account.move.invoice.list.sgc.finance.approval</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_invoice_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="sgc_company_ref" optional="show"/>
+            </xpath>
+            <xpath expr="//field[@name='company_id']" position="attributes">
+                <attribute name="optional">show</attribute>
+            </xpath>
+            <xpath expr="//field[@name='status_in_payment']" position="before">
+                <field name="sgc_approval_state" optional="show" widget="badge"
+                       decoration-warning="sgc_approval_state in ('to_review', 'to_approve')"
+                       decoration-success="sgc_approval_state == 'approved'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_move_tree" model="ir.ui.view">
+        <field name="name">account.move.list.sgc.finance.approval</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="sgc_company_ref" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_move_line_tree" model="ir.ui.view">
+        <field name="name">account.move.line.list.sgc.finance.approval</field>
+        <field name="model">account.move.line</field>
+        <field name="inherit_id" ref="account.view_move_line_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='company_id']" position="attributes">
+                <attribute name="column_invisible">False</attribute>
+                <attribute name="optional">show</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_account_payment_tree" model="ir.ui.view">
+        <field name="name">account.payment.list.sgc.finance.approval</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="sgc_company_ref" optional="show"/>
+            </xpath>
+            <xpath expr="//field[@name='company_id']" position="attributes">
+                <attribute name="optional">show</attribute>
+            </xpath>
+            <xpath expr="//field[@name='state']" position="before">
+                <field name="sgc_approval_state" optional="show" widget="badge"
+                       decoration-warning="sgc_approval_state in ('to_review', 'to_approve')"
+                       decoration-success="sgc_approval_state == 'approved'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- search: by reference, and what waits for me -->
+    <record id="view_account_invoice_filter" model="ir.ui.view">
+        <field name="name">account.move.search.sgc.finance.approval</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_account_invoice_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="sgc_company_ref"/>
+            </xpath>
+            <xpath expr="//filter[1]" position="before">
+                <filter name="sgc_to_review" string="To Review" domain="[('sgc_approval_state', '=', 'to_review')]"/>
+                <filter name="sgc_to_approve" string="To Approve" domain="[('sgc_approval_state', '=', 'to_approve')]"/>
+                <separator/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_account_payment_search" model="ir.ui.view">
+        <field name="name">account.payment.search.sgc.finance.approval</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="sgc_company_ref"/>
+            </xpath>
+            <xpath expr="//filter[1]" position="before">
+                <filter name="sgc_to_review" string="To Review" domain="[('sgc_approval_state', '=', 'to_review')]"/>
+                <filter name="sgc_to_approve" string="To Approve" domain="[('sgc_approval_state', '=', 'to_approve')]"/>
+                <separator/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Accounting > Approvals -->
+    <record id="action_moves_waiting" model="ir.actions.act_window">
+        <field name="name">Invoices &amp; Bills Waiting</field>
+        <field name="res_model">account.move</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="account.view_invoice_tree"/>
+        <field name="domain">[('sgc_approval_state', 'in', ('to_review', 'to_approve'))]</field>
+        <field name="context">{'search_default_sgc_to_review': 1, 'search_default_sgc_to_approve': 1}</field>
+    </record>
+    <record id="action_payments_waiting" model="ir.actions.act_window">
+        <field name="name">Payments Waiting</field>
+        <field name="res_model">account.payment</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('sgc_approval_state', 'in', ('to_review', 'to_approve'))]</field>
+        <field name="context">{'search_default_sgc_to_review': 1, 'search_default_sgc_to_approve': 1}</field>
+    </record>
+    <menuitem id="menu_approvals" name="Approvals" parent="account.menu_finance" sequence="3"
+              groups="sgc_finance_approval.group_reviewer,sgc_finance_approval.group_approver"/>
+    <menuitem id="menu_moves_waiting" parent="menu_approvals" action="action_moves_waiting" sequence="1"/>
+    <menuitem id="menu_payments_waiting" parent="menu_approvals" action="action_payments_waiting" sequence="2"/>
+</odoo>

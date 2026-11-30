@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Every printout on the standard layout (invoices, bills, journal entries, PDC
+         vouchers) opens with the company reference of its record. -->
+    <template id="layout_company_ref" inherit_id="sgc_brand.layout">
+        <!-- sgc_brand routes web.external_layout through this frame: one line for every printout -->
+        <xpath expr="//div[hasclass('article')]/t[@t-out='0']" position="before">
+            <t t-call="sgc_finance_approval.company_ref_line"/>
+        </xpath>
+    </template>
+
+    <template id="company_ref_line">
+        <div t-if="o and 'sgc_company_ref' in o._fields and o.sgc_company_ref"
+             style="text-align: right; font-size: 10px; color: #0D2A48; margin-bottom: 4px;">
+            Ref. <strong t-out="o.sgc_company_ref"/> · <t t-out="o.company_id.name"/>
+        </div>
+    </template>
+
+    <!-- Receipt / payment voucher: the number printed is the company reference -->
+    <template id="rcpt_letterhead_company_ref" inherit_id="sgc_payment_receipt.rcpt_letterhead">
+        <xpath expr="//td[@t-out=&quot;o.name or 'Draft'&quot;]" position="attributes">
+            <attribute name="t-out">('sgc_company_ref' in o._fields and o.sgc_company_ref) or o.name or 'Draft'</attribute>
+        </xpath>
+    </template>
+</odoo>

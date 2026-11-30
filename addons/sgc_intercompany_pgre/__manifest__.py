@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Park Group Intercompany PGRE Automation',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.0.1',
     'category': 'Accounting',
     'summary': 'Auto-detects agency receipts from PGRE-synced payments and posts the two-sided intercompany entries',
     'author': 'SGC TECH AI',

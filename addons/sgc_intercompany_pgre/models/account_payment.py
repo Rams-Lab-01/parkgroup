@@ -18,7 +18,7 @@ class AccountPayment(models.Model):
         for payment in self:
             if not payment.move_id or payment.move_id.state != 'posted':
                 continue
-            if self.env['intercompany.document'].search_count([
+            if self.env['intercompany.document'].sudo().search_count([
                 ('payment_id', '=', payment.id),
             ]):
                 continue

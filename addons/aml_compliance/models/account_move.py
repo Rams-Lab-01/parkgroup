@@ -35,7 +35,8 @@ class AccountMoveAML(models.Model):
             # remains posted — the alert creation failure is non-blocking.
             try:
                 posted = self.browse(posted_ids)
-                self._trigger_realtime_monitoring(posted)
+                # monitoring rules and alerts are system data: run whoever posts
+                self.sudo()._trigger_realtime_monitoring(posted.sudo())
             except Exception:
                 _logger.exception(
                     'Real-time transaction monitoring failed for invoices: %s',
