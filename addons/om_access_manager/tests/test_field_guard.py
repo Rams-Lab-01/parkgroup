@@ -88,6 +88,8 @@ class TestFieldGuard(HttpCase):
             ('search_read', [[]], {'fields': ['name'], 'order': 'email'}),
             ('formatted_read_group', [[]], {'groupby': ['email']}),
             ('web_read_group', [[], ['email']], {}),
+            ('read_group', [[], ['name'], ['email']], {}),
+            ('read_group', [[], ['n:count_distinct(email)'], ['name']], {}),
             ('export_data', [self.partner.ids, ['name', 'email']], {}),
         ]
         for method, args, kwargs in attempts:
@@ -115,6 +117,10 @@ class TestFieldGuard(HttpCase):
         self.assertEqual(partner.read(['email'])[0]['email'], 'secret@example.com')
         self.assertIn('email', self.env['res.partner'].with_user(self.user).search_read(
             [('email', '=', 'secret@example.com')], ['email'])[0])
+        # the legacy read_group (Odoo 19 signature) as business code calls it, e.g. a payslip count
+        groups = self.env['res.partner'].with_user(self.user).read_group(
+            [('id', '=', self.partner.id)], ['email'], ['email'])
+        self.assertEqual(groups[0]['email'], 'secret@example.com')
 
     @mute_logger('odoo.http')
     def test_blocked_button_cannot_be_called_by_hand(self):

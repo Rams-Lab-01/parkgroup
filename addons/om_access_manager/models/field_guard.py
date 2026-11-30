@@ -427,17 +427,19 @@ class Base(models.AbstractModel):
         return result
 
     @api.model
-    def read_group(self, domain, groupby=(), aggregates=(), having=(), offset=0, limit=None, order=None):
+    def read_group(self, domain, fields, groupby, offset=0, limit=None, orderby=False, lazy=True):
+        # Odoo 19's legacy signature (fields are 'name' or 'name:agg'). The shipped override used
+        # formatted_read_group's signature and broke every caller (e.g. the employee form's payslip count).
         rules = self._om_rpc_entry('read_group') and self._om_field_rules()
         if rules:
             self._om_check_domain(rules, domain)
-            self._om_check_domain(rules, having)
-            self._om_check_specs(rules, groupby)
-            self._om_check_specs(rules, aggregates)
-            self._om_check_order(rules, order)
+            # 'alias:sum(amount)' aggregates the field in brackets
+            self._om_check_specs(rules, [f.split('(')[1].rstrip(')') if isinstance(f, str) and '(' in f else f
+                                         for f in fields or ()])
+            self._om_check_specs(rules, [groupby] if isinstance(groupby, str) else groupby)
+            self._om_check_order(rules, orderby)
         return super().read_group(
-            domain, groupby=groupby, aggregates=aggregates, having=having, offset=offset, limit=limit,
-            order=order)
+            domain, fields, groupby, offset=offset, limit=limit, orderby=orderby, lazy=lazy)
 
     @api.model
     def web_name_search(self, name, specification, domain=None, operator='ilike', limit=100):
