@@ -52,7 +52,9 @@ class SaleContract(models.Model):
         won = Lead._journey_stage("Won")
         in_progress = Lead._journey_stage("Proposition", "Proposal", "Qualified")
         for contract in self:
-            lead = contract.lead_id
+            # The contract is the system of record: its stage moves skip the
+            # salesperson stage rules (crm_lead._journey_check_stage_move).
+            lead = contract.lead_id.with_context(sgc_journey_sync=True)
             if not lead:
                 continue
             if contract.state in self._JOURNEY_WON_STATES:
