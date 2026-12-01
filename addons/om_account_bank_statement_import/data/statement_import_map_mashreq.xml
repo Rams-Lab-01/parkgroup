@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+
+    <!-- Mashreq NEO CORP: "Statement of Account" Excel export. Four lines of title, the transactions, then an
+         "Account Summary" block holding the account number and the balances. -->
+    <record id="statement_import_map_mashreq_neo" model="account.statement.import.map">
+        <field name="name">Mashreq NEO CORP - Excel</field>
+        <field name="company_id" eval="False"/>
+        <field name="date_format">%d/%m/%Y</field>
+        <field name="decimal_separator">.</field>
+        <field name="thousands_separator">,</field>
+        <field name="skip_rows">4</field>
+        <field name="has_header" eval="True"/>
+        <field name="footer_marker">Account Summary</field>
+        <field name="account_number_label">Account Number:</field>
+        <field name="opening_balance_label">Opening balance for the period</field>
+        <field name="closing_balance_label">Closing balance for the period</field>
+        <field name="column_date">Transaction Dates</field>
+        <field name="column_label">Transaction Description</field>
+        <field name="column_ref">Transaction Reference</field>
+        <field name="column_narration">Transaction Remarks</field>
+        <field name="column_debit">Debit Amount</field>
+        <field name="column_credit">Credit Amount</field>
+        <field name="column_unique_id">Transaction Reference+Balance</field>
+        <field name="column_balance">Balance</field>
+        <field name="note">Mashreq NEO CORP: Accounts, Statement of Account, download as Excel (.xlsx). The PDF cannot be imported.</field>
+    </record>
+
+    <!-- RAKBANK online banking "Account Statement" CSV: ten lines of criteria, newest transaction first, a
+         Total line at the end, no opening or closing balance: they come from the Balance column. -->
+    <record id="statement_import_map_rakbank_csv" model="account.statement.import.map">
+        <field name="name">RAKBANK - CSV</field>
+        <field name="company_id" eval="False"/>
+        <field name="file_encoding">utf-8-sig</field>
+        <field name="delimiter">,</field>
+        <field name="date_format">%d/%m/%Y</field>
+        <field name="decimal_separator">.</field>
+        <field name="thousands_separator">,</field>
+        <field name="skip_rows">10</field>
+        <field name="has_header" eval="True"/>
+        <field name="footer_marker">Total</field>
+        <field name="account_number_label">Account Id</field>
+        <field name="column_date">Date</field>
+        <field name="column_label">Description</field>
+        <field name="column_ref">Transaction ID</field>
+        <field name="column_narration">Additional details</field>
+        <field name="column_debit">Withdrawal</field>
+        <field name="column_credit">Deposit</field>
+        <field name="column_balance">Balance</field>
+        <field name="column_unique_id">Transaction ID+Balance</field>
+        <field name="note">RAKBANK online banking: Accounts, Account Statement, download as CSV.</field>
+    </record>
+
+    <!-- UBL corporate online banking: "Statement" sheet of an old-format Excel file (.xls). One header row, dates
+         like 02-Nov-2026, a Closing Balance line at the end. The file holds no account number: import it from
+         the card of its journal. -->
+    <record id="statement_import_map_ubl_xls" model="account.statement.import.map">
+        <field name="name">UBL - Excel (.xls)</field>
+        <field name="company_id" eval="False"/>
+        <field name="date_format">%d-%b-%Y</field>
+        <field name="decimal_separator">.</field>
+        <field name="thousands_separator">,</field>
+        <field name="skip_rows">0</field>
+        <field name="has_header" eval="True"/>
+        <field name="footer_marker">Closing Balance</field>
+        <field name="column_date">Transaction Date.</field>
+        <field name="column_label">Description</field>
+        <field name="column_ref">Instrument Number</field>
+        <field name="column_debit">Debit</field>
+        <field name="column_credit">Credit</field>
+        <field name="column_balance">Balance (AED)</field>
+        <field name="column_unique_id">Instrument Number</field>
+        <field name="note">UBL online banking: account statement, download as Excel (.xls). Import it from the card of its journal: the file names no account.</field>
+    </record>
+
+</odoo>
