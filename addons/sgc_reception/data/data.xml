@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="utm_source_walk_in" model="utm.source">
+            <field name="name">Walk-in</field>
+        </record>
+        <record id="ir_actions_server_reception_close_day" model="ir.actions.server">
+            <field name="name">Reception: close yesterday's visits</field>
+            <field name="model_id" ref="model_reception_visit"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_close_day()</field>
+        </record>
+        <record id="ir_cron_reception_close_day" model="ir.cron">
+            <field name="cron_name">Reception: close yesterday's visits (no show / left)</field>
+            <field name="ir_actions_server_id" ref="ir_actions_server_reception_close_day"/>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="nextcall" eval="(DateTime.now() + timedelta(days=1)).strftime('%Y-%m-%d 00:30:00')"/>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+</odoo>

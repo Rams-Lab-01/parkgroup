@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_room_list" model="ir.ui.view">
+        <field name="name">reception.room.list</field>
+        <field name="model">reception.room</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="floor"/>
+                <field name="capacity"/>
+                <field name="equipment" optional="show"/>
+                <field name="status" widget="badge" decoration-success="status == 'free'" decoration-warning="status == 'busy'"/>
+                <field name="next_start" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <button name="action_book" type="object" string="Book" icon="fa-calendar-plus-o"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_room_kanban" model="ir.ui.view">
+        <field name="name">reception.room.kanban</field>
+        <field name="model">reception.room</field>
+        <field name="arch" type="xml">
+            <kanban>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex justify-content-between">
+                            <field name="name" class="fw-bold fs-5"/>
+                            <field name="status" widget="badge" decoration-success="status == 'free'" decoration-warning="status == 'busy'"/>
+                        </div>
+                        <div class="text-muted">
+                            Floor <field name="floor"/> · <field name="capacity"/> seats
+                        </div>
+                        <div t-if="record.current_booking_id.raw_value">Now: <field name="current_booking_id"/></div>
+                        <div t-if="record.next_start.raw_value">Next: <field name="next_start"/></div>
+                        <footer>
+                            <button name="action_book" type="object" class="btn btn-sm btn-primary">Book</button>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_room_form" model="ir.ui.view">
+        <field name="name">reception.room.form</field>
+        <field name="model">reception.room</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_book" type="object" class="oe_stat_button" icon="fa-calendar" string="Bookings"/>
+                    </div>
+                    <field name="image_128" widget="image" class="oe_avatar" options="{'preview_image': 'image_128'}"/>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="e.g. Board Room"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="floor"/>
+                            <field name="capacity"/>
+                            <field name="equipment"/>
+                        </group>
+                        <group>
+                            <field name="status"/>
+                            <field name="current_booking_id"/>
+                            <field name="next_booking_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <field name="note" placeholder="Notes..."/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_rooms" model="ir.actions.act_window">
+        <field name="name">Meeting rooms</field>
+        <field name="res_model">reception.room</field>
+        <field name="view_mode">kanban,list,form</field>
+    </record>
+
+    <!-- bookings = calendar meetings with a room -->
+    <record id="view_booking_calendar" model="ir.ui.view">
+        <field name="name">calendar.event.room.calendar</field>
+        <field name="model">calendar.event</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <calendar date_start="start" date_stop="stop" all_day="allday" color="room_id" mode="week" event_open_popup="1" quick_create="0">
+                <field name="name"/>
+                <field name="room_id" filters="1"/>
+                <field name="user_id"/>
+                <field name="partner_ids" widget="many2many_tags_avatar"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="view_booking_list" model="ir.ui.view">
+        <field name="name">calendar.event.room.list</field>
+        <field name="model">calendar.event</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="room_id"/>
+                <field name="name"/>
+                <field name="start"/>
+                <field name="stop"/>
+                <field name="user_id"/>
+                <field name="partner_ids" widget="many2many_tags"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_booking_search" model="ir.ui.view">
+        <field name="name">calendar.event.room.search</field>
+        <field name="model">calendar.event</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="room_id"/>
+                <field name="name"/>
+                <field name="user_id"/>
+                <group>
+                    <filter name="group_room" string="Room" context="{'group_by': 'room_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_room_bookings" model="ir.actions.act_window">
+        <field name="name">Room bookings</field>
+        <field name="res_model">calendar.event</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="domain">[('room_id', '!=', False)]</field>
+        <field name="search_view_id" ref="view_booking_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'calendar', 'view_id': ref('view_booking_calendar')}),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_booking_list')})]"/>
+    </record>
+
+    <record id="view_calendar_event_form_room" model="ir.ui.view">
+        <field name="name">calendar.event.form.room</field>
+        <field name="model">calendar.event</field>
+        <field name="inherit_id" ref="calendar.view_calendar_event_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='location']" position="before">
+                <field name="room_id" options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_root" name="Reception" sequence="12" web_icon="sgc_reception,static/description/icon.png"
+              groups="group_reception_user"/>
+    <menuitem id="menu_today" name="Today" parent="menu_root" action="action_today" sequence="1"/>
+    <menuitem id="menu_visits" name="Visitors" parent="menu_root" action="action_visits" sequence="2"/>
+    <menuitem id="menu_leads" name="Leads" parent="menu_root" sequence="3">
+        <menuitem id="menu_lead_new" name="New walk-in / phone lead" action="action_lead_wizard" sequence="1"/>
+        <menuitem id="menu_lead_mine" name="My captured leads" action="action_reception_leads" sequence="2"/>
+    </menuitem>
+    <menuitem id="menu_open_houses" name="Open Houses" parent="menu_root" sequence="4">
+        <menuitem id="menu_open_house_list" name="Open houses" action="action_open_houses" sequence="1"/>
+        <menuitem id="menu_invites" name="Invitations" action="action_invites" sequence="2"/>
+    </menuitem>
+    <menuitem id="menu_rooms" name="Meeting Rooms" parent="menu_root" sequence="5">
+        <menuitem id="menu_room_bookings" name="Bookings" action="action_room_bookings" sequence="1"/>
+        <menuitem id="menu_room_status" name="Rooms" action="action_rooms" sequence="2"/>
+    </menuitem>
+</odoo>

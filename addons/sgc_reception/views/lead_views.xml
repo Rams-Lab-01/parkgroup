@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- a receptionist's own captures: read-only, no pipeline fields or amounts -->
+    <record id="view_lead_reception_list" model="ir.ui.view">
+        <field name="name">crm.lead.reception.list</field>
+        <field name="model">crm.lead</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="create_date" string="Captured"/>
+                <field name="contact_name"/>
+                <field name="phone"/>
+                <field name="email_from" optional="show"/>
+                <field name="source_id"/>
+                <field name="property_id" optional="show"/>
+                <field name="user_id" string="Sales manager"/>
+                <field name="stage_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_lead_reception_form" model="ir.ui.view">
+        <field name="name">crm.lead.reception.form</field>
+        <field name="model">crm.lead</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <sheet>
+                    <h1><field name="name"/></h1>
+                    <group>
+                        <group>
+                            <field name="contact_name"/>
+                            <field name="phone"/>
+                            <field name="email_from"/>
+                        </group>
+                        <group>
+                            <field name="source_id"/>
+                            <field name="property_id"/>
+                            <field name="user_id" string="Sales manager"/>
+                            <field name="stage_id"/>
+                            <field name="create_date" string="Captured"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_lead_reception_search" model="ir.ui.view">
+        <field name="name">crm.lead.reception.search</field>
+        <field name="model">crm.lead</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="contact_name"/>
+                <field name="phone"/>
+                <field name="email_from"/>
+                <filter name="unassigned" string="Waiting for a sales manager" domain="[('user_id', '=', False)]"/>
+                <group>
+                    <filter name="group_source" string="Source" context="{'group_by': 'source_id'}"/>
+                    <filter name="group_user" string="Sales manager" context="{'group_by': 'user_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_reception_leads" model="ir.actions.act_window">
+        <field name="name">My captured leads</field>
+        <field name="res_model">crm.lead</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('create_uid', '=', uid), ('type', 'in', ('lead', 'opportunity'))]</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="search_view_id" ref="view_lead_reception_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_lead_reception_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_lead_reception_form')})]"/>
+    </record>
+</odoo>

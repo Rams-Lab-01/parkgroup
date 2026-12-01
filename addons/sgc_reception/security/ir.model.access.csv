@@ -1,0 +1,13 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_visit_user,reception.visit user,model_reception_visit,group_reception_user,1,1,1,0
+access_visit_manager,reception.visit manager,model_reception_visit,group_reception_manager,1,1,1,1
+access_room_employee,reception.room employee,model_reception_room,base.group_user,1,0,0,0
+access_room_manager,reception.room manager,model_reception_room,group_reception_manager,1,1,1,1
+access_today_user,reception.today user,model_reception_today,group_reception_user,1,1,1,1
+access_lead_wizard_user,reception.lead.wizard user,model_reception_lead_wizard,group_reception_user,1,1,1,1
+access_crm_lead_reception,crm.lead reception (own captures),crm.model_crm_lead,group_reception_user,1,0,0,0
+access_property_project_reception,property.project reception (pick a project),sgc_offplan_rental_property_management.model_property_project,group_reception_user,1,0,0,0
+access_property_details_reception,property.details reception (pick a unit),sgc_offplan_rental_property_management.model_property_details,group_reception_user,1,0,0,0
+access_invite_user,reception.invite user,model_reception_invite,group_reception_user,1,1,1,1
+access_invite_wizard_user,reception.invite.wizard user,model_reception_invite_wizard,group_reception_user,1,1,1,1
+access_crm_tag_reception,crm.tag reception (invite filter),sales_team.model_crm_tag,group_reception_user,1,0,0,0

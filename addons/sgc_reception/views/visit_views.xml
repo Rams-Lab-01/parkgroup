@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_visit_list" model="ir.ui.view">
+        <field name="name">reception.visit.list</field>
+        <field name="model">reception.visit</field>
+        <field name="arch" type="xml">
+            <list decoration-success="state == 'checked_in'" decoration-muted="state in ('checked_out', 'no_show')">
+                <field name="name"/>
+                <field name="company_name" optional="show"/>
+                <field name="visitor_type"/>
+                <field name="host_id" optional="show"/>
+                <field name="phone" optional="hide"/>
+                <field name="project_id" optional="show"/>
+                <field name="expected_at" optional="show"/>
+                <field name="check_in"/>
+                <field name="check_out" optional="show"/>
+                <field name="badge" optional="hide"/>
+                <field name="lead_user_id" optional="show"/>
+                <field name="state" widget="badge" decoration-success="state == 'checked_in'" decoration-info="state == 'expected'"/>
+                <button name="action_check_in" type="object" string="Check in" icon="fa-sign-in" invisible="state not in ('expected', 'no_show')"/>
+                <button name="action_check_out" type="object" string="Check out" icon="fa-sign-out" invisible="state != 'checked_in'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_visit_form" model="ir.ui.view">
+        <field name="name">reception.visit.form</field>
+        <field name="model">reception.visit</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_check_in" type="object" string="Check in" class="btn-primary" invisible="state not in ('expected', 'no_show')"/>
+                    <button name="action_check_out" type="object" string="Check out" class="btn-primary" invisible="state != 'checked_in'"/>
+                    <button name="action_create_lead" type="object" string="Create lead" invisible="lead_id or visitor_type not in ('buyer', 'broker')"/>
+                    <button name="action_no_show" type="object" string="No show" invisible="state != 'expected'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="expected,checked_in,checked_out"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="Visitor's name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="phone" widget="phone"/>
+                            <field name="email" widget="email"/>
+                            <field name="company_name"/>
+                            <field name="partner_id"/>
+                        </group>
+                        <group>
+                            <field name="visitor_type"/>
+                            <field name="host_id"/>
+                            <field name="purpose"/>
+                            <field name="badge"/>
+                        </group>
+                        <group string="Interest" invisible="visitor_type not in ('buyer', 'broker', 'guest')">
+                            <field name="project_id"/>
+                            <field name="property_id"/>
+                        </group>
+                        <group string="Time">
+                            <field name="expected_at"/>
+                            <field name="check_in"/>
+                            <field name="check_out"/>
+                            <field name="duration" widget="float_time" invisible="not check_in"/>
+                        </group>
+                        <group string="Lead" invisible="not lead_id">
+                            <field name="lead_id" invisible="1"/>
+                            <field name="lead_name"/>
+                            <field name="lead_user_id"/>
+                            <field name="lead_stage"/>
+                        </group>
+                    </group>
+                    <field name="note" placeholder="Notes..."/>
+                    <field name="company_id" invisible="1"/>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_visit_search" model="ir.ui.view">
+        <field name="name">reception.visit.search</field>
+        <field name="model">reception.visit</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" filter_domain="['|', '|', '|', ('name', 'ilike', self), ('phone', 'ilike', self), ('email', 'ilike', self), ('company_name', 'ilike', self)]"/>
+                <field name="host_id"/>
+                <field name="project_id"/>
+                <filter name="on_floor" string="On the floor" domain="[('state', '=', 'checked_in')]"/>
+                <filter name="expected" string="Expected" domain="[('state', '=', 'expected')]"/>
+                <separator/>
+                <filter name="today" string="Today" domain="['|', ('check_in', '&gt;=', 'today'), ('expected_at', '&gt;=', 'today')]"/>
+                <filter name="check_in" string="Check-in date" date="check_in"/>
+                <separator/>
+                <filter name="buyers" string="Walk-in buyers" domain="[('visitor_type', '=', 'buyer')]"/>
+                <filter name="with_lead" string="With a lead" domain="[('lead_id', '!=', False)]"/>
+                <group>
+                    <filter name="group_type" string="Type" context="{'group_by': 'visitor_type'}"/>
+                    <filter name="group_host" string="Visiting" context="{'group_by': 'host_id'}"/>
+                    <filter name="group_day" string="Day" context="{'group_by': 'check_in:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_visit_graph" model="ir.ui.view">
+        <field name="name">reception.visit.graph</field>
+        <field name="model">reception.visit</field>
+        <field name="arch" type="xml">
+            <graph>
+                <field name="check_in" interval="day"/>
+                <field name="visitor_type"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_visit_pivot" model="ir.ui.view">
+        <field name="name">reception.visit.pivot</field>
+        <field name="model">reception.visit</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="check_in" interval="month" type="row"/>
+                <field name="visitor_type" type="col"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_visits" model="ir.actions.act_window">
+        <field name="name">Visitors</field>
+        <field name="res_model">reception.visit</field>
+        <field name="view_mode">list,form,graph,pivot</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Check in the first visitor</p>
+            <p>Expected guests appear on the Today screen; walk-ins are checked in straight away.</p>
+        </field>
+    </record>
+
+    <record id="view_lead_wizard_form" model="ir.ui.view">
+        <field name="name">reception.lead.wizard.form</field>
+        <field name="model">reception.lead.wizard</field>
+        <field name="arch" type="xml">
+            <form string="New lead">
+                <group>
+                    <group>
+                        <field name="channel" widget="radio"/>
+                        <field name="name"/>
+                        <field name="phone" widget="phone"/>
+                        <field name="email" widget="email"/>
+                    </group>
+                    <group>
+                        <field name="project_id"/>
+                        <field name="property_id"/>
+                        <field name="host_id" invisible="channel != 'walk_in'"/>
+                    </group>
+                </group>
+                <field name="note" placeholder="What are they looking for? Budget, size, timing..."/>
+                <footer>
+                    <button name="action_confirm" type="object" string="Save lead" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_lead_wizard" model="ir.actions.act_window">
+        <field name="name">New walk-in or phone lead</field>
+        <field name="res_model">reception.lead.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

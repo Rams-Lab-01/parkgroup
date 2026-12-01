@@ -1,0 +1,31 @@
+/* Public open-house (event) pages on the Park Group website.
+   sgc_design_tokens paints every page navy with ivory headings, while Odoo's event templates assume a
+   light page: dark date text sat on navy, ivory modal titles sat on the white registration popup, and the
+   breadcrumb and confirmation link kept Odoo's grey/purple. Fallbacks keep a light-theme site readable. */
+
+/* navy page: date card, breadcrumb, confirmation link */
+.o_wevent_event .o_wevent_dates_block,
+.o_wevent_event .o_wevent_dates_block :not(.btn, .btn *) {
+    color: var(--re-text-page, inherit) !important;
+}
+.o_wevent_event .breadcrumb-item.active,
+.o_wevent_event .breadcrumb-item + .breadcrumb-item::before {
+    color: var(--re-text-page-muted, #6c757d) !important;
+}
+.o_wevent_event .o_wereg_confirmed a.text-primary {
+    color: var(--re-accent, var(--bs-primary)) !important;
+}
+
+/* cover title: stays readable whatever the cover image */
+.o_wevent_event .o_wevent_event_main_cover h1 {
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+/* white registration popups (tickets, then attendees - the second is attached outside #wrapwrap): dark text */
+:is(#modal_ticket_registration, #modal_attendees_registration) .modal-content,
+:is(#modal_ticket_registration, #modal_attendees_registration) .modal-content :is(h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6, .modal-title) {
+    color: var(--re-text, #212529) !important;
+}
+:is(#modal_ticket_registration, #modal_attendees_registration) .modal-content :is(h4, h5) span {
+    color: inherit !important;
+}

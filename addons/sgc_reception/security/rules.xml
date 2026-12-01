@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="rule_visit_company" model="ir.rule">
+        <field name="name">Reception visits: allowed companies</field>
+        <field name="model_id" ref="model_reception_visit"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_room_company" model="ir.rule">
+        <field name="name">Meeting rooms: allowed companies</field>
+        <field name="model_id" ref="model_reception_room"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_invite_company" model="ir.rule">
+        <field name="name">Open house invitations: allowed companies</field>
+        <field name="model_id" ref="model_reception_invite"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <!-- receptionists read only the leads they captured (created with sudo, create_uid = receptionist) -->
+    <record id="rule_lead_reception_own" model="ir.rule">
+        <field name="name">Reception: own captured leads</field>
+        <field name="model_id" ref="crm.model_crm_lead"/>
+        <field name="groups" eval="[(4, ref('group_reception_user'))]"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>
