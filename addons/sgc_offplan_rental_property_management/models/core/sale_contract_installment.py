@@ -169,6 +169,12 @@ class SaleContractInstallment(models.Model):
                 income_account = product.product_tmpl_id._get_product_accounts().get('income')
                 if income_account:
                     line_vals['account_id'] = income_account.id
+            # Per company, the account PGRE books installments on (PRES Unearned Income, PBR Unearned Revenue):
+            # system parameter sgc_property.installment_account.<company id> = account id. Unset = product's account.
+            acc_id = self.env['ir.config_parameter'].sudo().get_param(
+                'sgc_property.installment_account.%s' % contract.company_id.id)
+            if acc_id and acc_id.isdigit():
+                line_vals['account_id'] = int(acc_id)
             # Reuse the contract's existing OC reference so the PGRE sync can
             # recognise this invoice as the twin of the source installment
             # instead of creating another copy on its next poll.

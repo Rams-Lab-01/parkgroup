@@ -83,3 +83,34 @@ Logs: `evidence/after/bank_fix_pass6..11_20261201.txt` (kept out of git: custome
 `bank_statement_import_ubl.py`, `bank_catchup_pgre.py`. Each script names its own checks in its docstring.
 
 **After any re-mirror or sync catch-up:** run the trace (CUT=2026-10-31) before reconciling statements.
+
+## Month close and soft locks (1 Dec 2026, evening)
+
+Rule (owner, 1 Dec): a month closes for a company when every account except receivables and revenue
+(`asset_receivable`, `income`, `income_other`) has the same posted movement in Odoo and PGRE (companies and accounts
+paired by name). Check: `scripts/month_close_check.py` (`UNTIL=2026-11-30 QUIET=1`, read-only), detail in
+`evidence/month_close_check_20261130.csv` (not for git: account names include people).
+
+Soft lock (`fiscalyear_lock_date`) = day before the first failing month; applied on prod, backup of res_company
+`/root/LAST_LOCK_DATES_20261201T195424Z.dump` (all lock dates were empty before):
+
+| Company | Soft lock through | First failing month |
+|---|---|---|
+| 1 Park Residency | 2025-05-31 | 2025-06 |
+| 58 Park Group Investment | none | 2024-01 (first month) |
+| 64 Park Homes | 2024-01-31 | 2024-02 |
+| 65 Park Real Estate Development | 2023-06-30 | 2023-07 |
+| 66 PBR Real Estate Development | 2023-10-31 | 2023-11 |
+| 67 AIWA | 2024-11-30 | 2024-12 |
+| 68 Park Inv Properties | 2025-05-31 | 2025-06 |
+
+Odoo 19 does not refuse an entry dated in a locked month: it posts it on the first open date (tested, rolled back).
+The PGRE sync crons (67, 68) are off since 23 Nov; if they are switched on, back-dated PGRE changes land in the first
+open month. Undo: set the date back to empty per company (Settings > Accounting > Lock dates) or restore the dump.
+
+What blocks the following months (2,162 company/account/month differences; only 4 of 351 company/account pairs net
+to 0 by 30 Nov, so it is not timing): the same accounts differ at group level too, so it is not only company placement.
+Example found: RAK escrow PBR1 exists twice in Odoo, 2640 = PGRE to the cent (30,125,371.51 at 31 Oct) and 2249
+(9 Oct migration, parent chart) still holding 31 lines / 7,630,426.71 that PGRE does not have. Same pattern on
+Mashreq escrow PBR2 (2244, 18 lines). Largest open accounts: intercompany payables (PBR1/PBR2/PGI/IC3 payable),
+advance from customer, commission (payable/expense), cash Deca/AJ, payables.
