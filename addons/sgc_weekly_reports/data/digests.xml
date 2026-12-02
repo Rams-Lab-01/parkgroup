@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Park Group weekly digests. Recipients are set on the live database, not here. Sending is OFF:
+         nothing goes out until sgc_weekly_reports.enabled = True and the digest cron runs. -->
+    <record id="param_enabled" model="ir.config_parameter">
+        <field name="key">sgc_weekly_reports.enabled</field>
+        <field name="value">False</field>
+    </record>
+    <record id="digest_group" model="digest.digest">
+        <field name="name">Weekly Group Digest</field>
+        <field name="periodicity">weekly</field>
+        <field name="next_run_date" eval="(DateTime.today() + relativedelta(weekday=0, days=1)).strftime('%Y-%m-%d')"/>
+        <field name="sgc_kind">report</field>
+        <field name="sgc_department">management</field>
+        <field name="sgc_tips_count">1</field>
+        <field name="kpi_sgc_new_leads" eval="True"/>
+        <field name="kpi_sgc_spa_signed" eval="True"/>
+        <field name="kpi_sgc_spa_value" eval="True"/>
+        <field name="kpi_sgc_collected" eval="True"/>
+        <field name="kpi_sgc_overdue" eval="True"/>
+        <field name="kpi_sgc_cash" eval="True"/>
+        <field name="kpi_sgc_leads_waiting" eval="True"/>
+        <field name="kpi_sgc_active_users" eval="True"/>
+    </record>
+    <record id="digest_finance" model="digest.digest">
+        <field name="name">Weekly Finance Digest</field>
+        <field name="periodicity">weekly</field>
+        <field name="next_run_date" eval="(DateTime.today() + relativedelta(weekday=0, days=1)).strftime('%Y-%m-%d')"/>
+        <field name="sgc_kind">report</field>
+        <field name="sgc_department">finance</field>
+        <field name="sgc_tips_count">1</field>
+        <field name="kpi_sgc_collected" eval="True"/>
+        <field name="kpi_sgc_invoiced" eval="True"/>
+        <field name="kpi_sgc_overdue" eval="True"/>
+        <field name="kpi_sgc_cash" eval="True"/>
+        <field name="kpi_sgc_bills_due" eval="True"/>
+        <field name="kpi_sgc_cheques_due" eval="True"/>
+        <field name="kpi_sgc_unmatched" eval="True"/>
+    </record>
+    <record id="digest_sales" model="digest.digest">
+        <field name="name">Weekly Sales Digest</field>
+        <field name="periodicity">weekly</field>
+        <field name="next_run_date" eval="(DateTime.today() + relativedelta(weekday=0, days=1)).strftime('%Y-%m-%d')"/>
+        <field name="sgc_kind">report</field>
+        <field name="sgc_department">sales</field>
+        <field name="sgc_tips_count">1</field>
+        <field name="kpi_sgc_new_leads" eval="True"/>
+        <field name="kpi_sgc_eois" eval="True"/>
+        <field name="kpi_sgc_bookings" eval="True"/>
+        <field name="kpi_sgc_spa_signed" eval="True"/>
+        <field name="kpi_sgc_spa_value" eval="True"/>
+        <field name="kpi_sgc_leads_waiting" eval="True"/>
+        <field name="kpi_sgc_followups_overdue" eval="True"/>
+        <field name="kpi_sgc_visitors" eval="True"/>
+    </record>
+    <record id="digest_marketing" model="digest.digest">
+        <field name="name">Weekly Marketing Digest</field>
+        <field name="periodicity">weekly</field>
+        <field name="next_run_date" eval="(DateTime.today() + relativedelta(weekday=0, days=1)).strftime('%Y-%m-%d')"/>
+        <field name="sgc_kind">report</field>
+        <field name="sgc_department">marketing</field>
+        <field name="sgc_tips_count">1</field>
+        <field name="kpi_sgc_new_leads" eval="True"/>
+        <field name="kpi_sgc_leads_no_source" eval="True"/>
+        <field name="kpi_sgc_web_inquiries" eval="True"/>
+        <field name="kpi_sgc_visitors" eval="True"/>
+        <field name="kpi_sgc_eois" eval="True"/>
+        <field name="kpi_sgc_spa_signed" eval="True"/>
+    </record>
+    <record id="digest_hr" model="digest.digest">
+        <field name="name">Weekly People Digest</field>
+        <field name="periodicity">weekly</field>
+        <field name="next_run_date" eval="(DateTime.today() + relativedelta(weekday=0, days=1)).strftime('%Y-%m-%d')"/>
+        <field name="sgc_kind">report</field>
+        <field name="sgc_department">hr</field>
+        <field name="sgc_tips_count">1</field>
+        <field name="kpi_sgc_headcount" eval="True"/>
+        <field name="kpi_sgc_joiners" eval="True"/>
+        <field name="kpi_sgc_on_leave" eval="True"/>
+        <field name="kpi_sgc_expiring" eval="True"/>
+        <field name="kpi_sgc_active_users" eval="True"/>
+    </record>
+    <record id="digest_tips_sales" model="digest.digest">
+        <field name="name">Weekly Tips: Sales</field>
+        <field name="periodicity">weekly</field>
+        <field name="next_run_date" eval="(DateTime.today() + relativedelta(weekday=0, days=1)).strftime('%Y-%m-%d')"/>
+        <field name="sgc_kind">tips</field>
+        <field name="sgc_department">sales</field>
+        <field name="sgc_tips_count">3</field>
+    </record>
+    <record id="digest_tips_finance" model="digest.digest">
+        <field name="name">Weekly Tips: Finance</field>
+        <field name="periodicity">weekly</field>
+        <field name="next_run_date" eval="(DateTime.today() + relativedelta(weekday=0, days=1)).strftime('%Y-%m-%d')"/>
+        <field name="sgc_kind">tips</field>
+        <field name="sgc_department">finance</field>
+        <field name="sgc_tips_count">3</field>
+    </record>
+    <record id="digest_tips_marketing" model="digest.digest">
+        <field name="name">Weekly Tips: Marketing</field>
+        <field name="periodicity">weekly</field>
+        <field name="next_run_date" eval="(DateTime.today() + relativedelta(weekday=0, days=1)).strftime('%Y-%m-%d')"/>
+        <field name="sgc_kind">tips</field>
+        <field name="sgc_department">marketing</field>
+        <field name="sgc_tips_count">3</field>
+    </record>
+    <record id="digest_tips_hr" model="digest.digest">
+        <field name="name">Weekly Tips: HR</field>
+        <field name="periodicity">weekly</field>
+        <field name="next_run_date" eval="(DateTime.today() + relativedelta(weekday=0, days=1)).strftime('%Y-%m-%d')"/>
+        <field name="sgc_kind">tips</field>
+        <field name="sgc_department">hr</field>
+        <field name="sgc_tips_count">3</field>
+    </record>
+    <record id="digest_tips_admin" model="digest.digest">
+        <field name="name">Weekly Tips: Admin and Reception</field>
+        <field name="periodicity">weekly</field>
+        <field name="next_run_date" eval="(DateTime.today() + relativedelta(weekday=0, days=1)).strftime('%Y-%m-%d')"/>
+        <field name="sgc_kind">tips</field>
+        <field name="sgc_department">admin</field>
+        <field name="sgc_tips_count">3</field>
+    </record>
+    <record id="digest_tips_all" model="digest.digest">
+        <field name="name">Weekly Tips: Everyone</field>
+        <field name="periodicity">weekly</field>
+        <field name="next_run_date" eval="(DateTime.today() + relativedelta(weekday=0, days=1)).strftime('%Y-%m-%d')"/>
+        <field name="sgc_kind">tips</field>
+        <field name="sgc_department">all</field>
+        <field name="sgc_tips_count">3</field>
+    </record>
+</odoo>

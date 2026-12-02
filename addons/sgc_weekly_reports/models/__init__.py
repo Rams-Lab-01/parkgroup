@@ -1,3 +1,3 @@
-from . import weekly_facts
-from . import weekly_report
+from . import figures
+from . import digest
 from . import hr

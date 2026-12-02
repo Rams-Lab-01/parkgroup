@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Park Group weekly digest email. Email-safe: tables and inline styles only. No product branding. -->
+    <template id="digest_email">
+        <t t-set="navy" t-value="'#203068'"/>
+        <t t-set="cyan" t-value="'#38BDF8'"/>
+        <t t-set="ink" t-value="'#1E293B'"/>
+        <t t-set="mute" t-value="'#64748B'"/>
+        <t t-set="font" t-value="'font-family:Segoe UI,Helvetica,Arial,sans-serif;'"/>
+        <div t-attf-style="background:#EEF1F6;padding:28px 0;{{font}}">
+        <table align="center" cellpadding="0" cellspacing="0" width="640"
+               style="width:640px;max-width:100%;background:#FFFFFF;border-radius:14px;overflow:hidden;border-collapse:separate;">
+            <!-- header -->
+            <tr><td t-attf-style="background:{{navy}};padding:30px 36px 26px 36px;border-bottom:4px solid {{cyan}};">
+                <div t-attf-style="color:{{cyan}};font-size:12px;font-weight:700;letter-spacing:3px;">PARK GROUP</div>
+                <div style="color:#FFFFFF;font-size:26px;font-weight:700;line-height:1.25;margin-top:8px;" t-esc="digest.name"/>
+                <div style="color:#C7D2FE;font-size:14px;margin-top:6px;">
+                    Week <t t-esc="w['week']"/> · <t t-esc="w['label']"/>
+                </div>
+            </td></tr>
+            <!-- greeting -->
+            <tr><td t-attf-style="padding:26px 36px 6px 36px;color:{{ink}};font-size:15px;line-height:1.55;">
+                Good morning <t t-esc="user.name.split(' ')[0]"/>,<br/>
+                <t t-if="kpis">here are last week's key figures, each with a one-line read.</t>
+                <t t-else="">here <t t-esc="'is a short tip' if len(tips) == 1 else 'are %s short tips' % len(tips)"/> to make your week easier.</t>
+            </td></tr>
+            <!-- KPI cards, two per row -->
+            <tr t-if="kpis"><td style="padding:14px 26px 4px 26px;">
+                <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:10px;">
+                    <t t-foreach="range(0, len(kpis), 2)" t-as="i">
+                        <tr>
+                            <t t-foreach="kpis[i:i + 2]" t-as="k">
+                                <t t-set="tone" t-value="'#0F766E' if k['good'] is True else ('#B91C1C' if k['good'] is False else cyan)"/>
+                                <td width="50%" valign="top" t-attf-style="background:#F8FAFC;border:1px solid #E2E8F0;border-top:4px solid {{tone}};border-radius:10px;padding:16px 18px;">
+                                    <div t-attf-style="color:{{mute}};font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;" t-esc="k['label']"/>
+                                    <div t-attf-style="color:{{navy}};font-size:28px;font-weight:800;line-height:1.2;margin-top:6px;" t-esc="k['value']"/>
+                                    <div t-if="k['change']" t-attf-style="color:{{tone if k['good'] is not None else mute}};font-size:12.5px;font-weight:600;margin-top:2px;">
+                                        <t t-if="k['good'] is not None" t-esc="'▲ ' if k['change'].startswith('up') else '▼ '"/><t t-esc="k['change']"/>
+                                    </div>
+                                    <div t-else="" t-attf-style="color:{{mute}};font-size:12.5px;margin-top:2px;">
+                                        Today<t t-if="k['note']">: <t t-esc="k['note']"/></t>
+                                    </div>
+                                    <div t-if="k['summary']" t-attf-style="color:{{ink}};font-size:13.5px;line-height:1.45;margin-top:10px;padding-top:10px;border-top:1px solid #E2E8F0;" t-esc="k['summary']"/>
+                                </td>
+                            </t>
+                            <td t-if="len(kpis[i:i + 2]) == 1" width="50%"/>
+                        </tr>
+                    </t>
+                </table>
+            </td></tr>
+            <!-- tips -->
+            <tr t-if="tips"><td style="padding:14px 36px 6px 36px;">
+                <div t-attf-style="color:{{navy}};font-size:12px;font-weight:700;letter-spacing:2px;margin-bottom:10px;">
+                    <t t-esc="'TIP OF THE WEEK' if len(tips) == 1 else 'TIPS OF THE WEEK'"/>
+                </div>
+                <t t-foreach="tips" t-as="tip">
+                    <div t-attf-style="background:#F0F9FF;border-left:4px solid {{cyan}};border-radius:8px;padding:14px 18px;margin-bottom:12px;">
+                        <div t-attf-style="color:{{navy}};font-size:15px;font-weight:700;" t-esc="tip.name"/>
+                        <div t-attf-style="color:{{ink}};font-size:13.5px;line-height:1.5;margin-top:4px;" t-out="tip.tip_description"/>
+                    </div>
+                </t>
+            </td></tr>
+            <!-- button -->
+            <tr><td align="center" style="padding:14px 36px 26px 36px;">
+                <a t-att-href="base_url" t-attf-style="display:inline-block;background:{{navy}};color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:700;padding:12px 28px;border-radius:8px;">Open Park Group</a>
+            </td></tr>
+            <!-- footer -->
+            <tr><td t-attf-style="background:#F2F4F8;padding:18px 36px;color:{{mute}};font-size:11.5px;line-height:1.55;">
+                <t t-if="kpis">
+                    Figures are for last week, Monday to Sunday (Dubai time), compared with the week before. Figures
+                    marked "Today" are positions on the morning this email was prepared.
+                    <t t-if="ai_used">The one-line reads are written by AI and kept only when every number in them matches the figures.</t>
+                    <t t-else="">The one-line reads were not available this week, so this email shows the figures only.</t>
+                    <br/>
+                </t>
+                Park Group · sent to <t t-esc="user.name"/> as part of the <t t-esc="digest.name"/>.
+            </td></tr>
+        </table>
+        </div>
+    </template>
+</odoo>

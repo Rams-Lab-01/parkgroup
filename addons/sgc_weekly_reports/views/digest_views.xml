@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="digest_form_sgc" model="ir.ui.view">
+        <field name="name">digest.digest.form.park.group</field>
+        <field name="model">digest.digest</field>
+        <field name="inherit_id" ref="digest.digest_digest_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='state']" position="before">
+                <button type="object" name="action_sgc_preview" string="Build preview (sends nothing)"
+                        invisible="not sgc_kind" groups="base.group_system"/>
+            </xpath>
+            <field name="periodicity" position="after">
+                <field name="sgc_kind"/>
+                <field name="sgc_department" invisible="not sgc_kind"/>
+                <field name="sgc_tips_count" invisible="not sgc_kind"/>
+            </field>
+            <xpath expr="//group[@name='kpis']" position="inside">
+                <group name="kpi_park_sales" string="Park Group: sales and marketing">
+                    <field name="kpi_sgc_new_leads"/>
+                    <field name="kpi_sgc_eois"/>
+                    <field name="kpi_sgc_bookings"/>
+                    <field name="kpi_sgc_spa_signed"/>
+                    <field name="kpi_sgc_spa_value"/>
+                    <field name="kpi_sgc_leads_waiting"/>
+                    <field name="kpi_sgc_followups_overdue"/>
+                    <field name="kpi_sgc_visitors"/>
+                    <field name="kpi_sgc_leads_no_source"/>
+                    <field name="kpi_sgc_web_inquiries"/>
+                </group>
+                <group name="kpi_park_finance" string="Park Group: finance">
+                    <field name="kpi_sgc_collected"/>
+                    <field name="kpi_sgc_invoiced"/>
+                    <field name="kpi_sgc_overdue"/>
+                    <field name="kpi_sgc_cash"/>
+                    <field name="kpi_sgc_bills_due"/>
+                    <field name="kpi_sgc_cheques_due"/>
+                    <field name="kpi_sgc_unmatched"/>
+                </group>
+                <group name="kpi_park_hr" string="Park Group: people">
+                    <field name="kpi_sgc_headcount"/>
+                    <field name="kpi_sgc_joiners"/>
+                    <field name="kpi_sgc_on_leave"/>
+                    <field name="kpi_sgc_expiring"/>
+                    <field name="kpi_sgc_active_users"/>
+                </group>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page name="sgc_preview" string="Preview" invisible="not sgc_kind">
+                    <field name="sgc_preview" widget="html" options="{'sandboxedPreview': true}"/>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_digest_tip_tree_dept" model="ir.ui.view">
+        <field name="name">digest.tip.list.department</field>
+        <field name="model">digest.tip</field>
+        <field name="inherit_id" ref="digest.digest_tip_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="sgc_department"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_digest_tip_form_dept" model="ir.ui.view">
+        <field name="name">digest.tip.form.department</field>
+        <field name="model">digest.tip</field>
+        <field name="inherit_id" ref="digest.digest_tip_view_form"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="sgc_department"/>
+            </field>
+        </field>
+    </record>
+
+    <menuitem id="menu_weekly_digests" name="Weekly Digests" parent="hr.menu_hr_root" sequence="90"
+              groups="base.group_system"/>
+    <menuitem id="menu_weekly_digests_list" name="Digests" parent="menu_weekly_digests"
+              action="digest.digest_digest_action" sequence="1"/>
+    <menuitem id="menu_weekly_digests_tips" name="Tips" parent="menu_weekly_digests"
+              action="digest.digest_tip_action" sequence="2"/>
+</odoo>
