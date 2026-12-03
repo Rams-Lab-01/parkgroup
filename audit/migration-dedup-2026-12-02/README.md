@@ -174,3 +174,110 @@ Backup: `/root/LAST_DRIFT_FIX_20261202T080157Z.dump`. The previous module file i
    that one. Fees are a separate model and stay on Sales Account (owner rule, 8 Nov). Rehearsal: a PRES installment
    booked on Unearned Income, a PRED one on the product account.
 3. Sync account bindings were re-pointed by name (round 3b above). The sync crons stay off; they were off before today.
+
+## Round 7 (2 Dec 2026, ~11:45 UTC, LIVE prod): 97.8% -> 98.1%
+
+Source: PGRE's own bank-recon work (`reports/PGD-Reconciliation-Correction-Register-LIVE-19Nov2026-TEAM-v4.xlsx`,
+`PGD-Reconciliation-Cancel-Recheck-19Nov2026.xlsx`, `JV-Still-In-Journal-Voucher-31Oct-Recon-19Nov2026.xlsx`,
+`PGD-Bank-Reconciliation-31Oct2026.xlsx`) cross-checked against the unmatched entries. 137 of the 330 PGRE-only entries
+have an Odoo twin that differs only by account name.
+- `round7_plan.py` (read-only, EXT=1) -> `round7_apply.py`. Backup `/root/LAST_RECON_ROUND7_20261202T114219Z.dump`.
+- CASH-AJ: PGRE's replacement entries sat on 'Cash - Aj' while PGRE uses 'Cash- AJ' (by name; of the two same-named
+  Odoo accounts the one in use). 11 lines moved (PGI 8, PRED 3) and 7 PGI entries PGRE cancelled deleted. PGI and PRED
+  Cash- AJ now equal PGRE in every month (PGI 257,800.30 at 31 Oct).
+- PINV: 15 groups moved to the ACT commission accounts with every line they are matched to; 6 PGRE-cancelled MISC
+  entries inside those groups deleted. 6 bills became open, as they are in PGRE (5 not paid, 1 partial; 0.23 rounding).
+- Clone and prod gave the same result: 92 company/month/account cells closer to PGRE, 0 further. Bank accounts not touched.
+- PGI's lock cannot move yet: its branches (PBR at Nov 2023) still cap it.
+- Next target: PINV 'PGI Mashreq Bank' is 1,132,591.90 off PGRE (= bank, 79,401.20) at 31 Oct: 20 Odoo-only entries
+  (mostly PGRE-cancelled MISC commission payments, net -1,609,315.48) vs 8 PGRE-only payments (net -476,723.58).
+
+## Round 8 (2 Dec 2026, ~11:55 UTC, LIVE prod): 98.1% -> 98.2%, PINV bank = bank
+
+Anchor: `Downloads/PGD-31Oct2026-Reconciliation-VALIDATED-PROOF (1).xlsx` and `reports/PGD-Bank-Reconciliation-31Oct2026`
+(PGRE = bank on all 13 accounts at 31 Oct). PINV 'PGI Mashreq Bank' in Odoo was 1,132,591.90 off. That is exactly
+the sum of 11 commission payments Odoo still held: 10 cancelled in PGRE and 1 (MISC/2026/02/0009) not in PGRE at all.
+- `EXT=1 CASHAJ=0 FORCE_DEL=<11 ids> round7_plan.py` -> `round8_plan.json` -> `round7_apply.py`. Backup
+  `/root/LAST_RECON_ROUND8_20261202T115210Z.dump`. Clone and prod gave the same result.
+- 11 entries deleted; their bills moved to the ACT commission accounts in 18 groups (43 lines). 19 bills became
+  open, as in PGRE (21 not paid, 2 partial).
+- PINV PGI Mashreq Bank at 31 Oct = 79,401.20 = PGRE = bank. 44 account-months moved closer to PGRE. One moved
+  further: Jul 2026 'External Commission Payable' (non-ACT, PGRE does not use it), by 54,800.30, which is
+  BILL/2026/02/0017 left open as it is in PGRE.
+- PGRE's 8 PGRE-only payments on that bank were not replayed. They net against Odoo copies with other dates or
+  accounts (e.g. PBNK8/2026/00020 dated May in Odoo, Oct in PGRE; the PGRE USD account is missing in PINV), and the
+  31-Oct bank total already agrees.
+- `reports/PGD-Reconciliation-Correction-Register-LIVE-19Nov2026-TEAM-v4.xlsx` disappeared from `reports/` during
+  this round (not moved by this work); the cross-reference falls back to v3.
+
+## Round 9 (2 Dec 2026, ~12:10 UTC, LIVE prod): owner rule "not in PGRE or cancelled in PGRE = delete"
+
+Owner, 2 Dec: whatever PGRE does not have now must be removed (it was probably deleted in PGRE), and whatever PGRE
+cancelled must be deleted. Fresh PGRE read (`pgre_export.py`) and Odoo export; every Odoo entry without an exact PGRE
+copy (780) classified (`evidence/round9_not_matched_classified.csv`).
+- Deleted 76 (`delete_not_in_pgre.py`, sets in `evidence/round9_delete_sets.json`; backup
+  `/root/LAST_RECON_ROUND9_DELETE_20261202T120902Z.dump`; clone first, same result):
+  39 cancelled in PGRE (same number and company, or bound to a cancelled PGRE payment) and 37 not in PGRE under any
+  number, binding or identical content. Included the 4 intercompany-module postings TA/... (41,626.72, the wrong agency
+  posts of 27 Nov) with their 4 link records; 9 sync bindings dropped.
+- Not deleted, because PGRE does have them: 46 payments bound to a live PGRE payment, 16 entries PGRE holds under
+  another number (e.g. PINV PBNK1/2026/00005-6 = PGRE 00003-4, deleting them would break bank = bank), 288 entries
+  PGRE holds with different content; 1 AIWA payment PCSH2/2026/00002 (250,000) is a draft in PGRE.
+- Not deleted by earlier owner rules (asked again): 120 Odoo installment/fee invoices, 231 bank statement lines
+  (Nov statements imported 1 Dec).
+- Result: Odoo side 95.1% -> 95.5% (PGRE side 98.2% unchanged); 189 company/month/account cells closer to PGRE,
+  12 further (mostly from PGRE-cancelled entries whose money PGRE re-booked elsewhere).
+- Owner answers after round 9: keep the 120 Odoo installment/fee invoices (13 Nov rule) and the 231 November bank
+  statement lines; AIWA PCSH2/2026/00002 (250,000) set to draft in Odoo, as it is in PGRE (done, prod).
+
+## Round 10 (2 Dec 2026, ~19:00 UTC, LIVE prod): entry-by-entry verdict on every unreconciled item
+
+Owner asked for every unreconciled item with remarks, then for each to be judged against all references
+(correction register v3, cancel recheck, JV-still-in-JV, 31-Oct bank recon, 19-Nov statement match log, Nov
+reconciling items, the user's VALIDATED-PROOF xlsx). Scripts: `unreconciled_list.py` -> `unreconciled_verdict.py`
+-> `round10_plan.py` (read-only) -> `round10_apply.py` (Odoo shell, rolls back unless COMMIT=1).
+Workbooks (not for git, customer names): `reports/PGD-Odoo-vs-PGRE-Unreconciled-Items-02Dec2026.xlsx`,
+`reports/PGD-Odoo-vs-PGRE-Unreconciled-Verdict-02Dec2026.xlsx` (802 rows: 330 judged, 472 settled by earlier rules).
+- Owner answers: INV/2026/00081 (PINV) delete Odoo's 123,602.79, copy PGRE's 28,462.50; rehearse then apply.
+- Rehearsed on an isolated clone, then applied; prod output identical to the clone. Backup
+  `/root/LAST_RECON_ROUND10_20261202T185646Z.dump`. Clone container/network removed.
+- Applied: 137 deleted (87 sync bindings, 2 intercompany links dropped), 3 renumbered to PGRE's number
+  (PINV PBNK1/2026/00005->00003, 00006->00004, PBNK12/2026/00098->00085; 00099 skipped, 00084 already taken),
+  14 set to draft, 119 lines moved to PGRE's account, 7 redated, 17 rewritten to PGRE's lines, 5 copied from PGRE
+  (2 cancelled holders of the same number removed first), 1 draft posted, 19 PGRE reconciliations re-made.
+  3 PGI accounts created as in PGRE: 700011 Service Charge, 110028 PGI Mashreq Bank - USD, 220025 Deca - Investor.
+- Result (prod, measured after commit): PGRE side 98.2% -> 98.8% (99.6% by amount), Odoo side 95.5% -> 97.0%
+  (98.7% by amount). PGI and AIWA 100%; PRES 93.4% is the lowest (Odoo-schedule installment invoices).
+  All 13 bank accounts in the validated proof = PGRE at 31 Oct (`bank_cutoff.py`; 3 differed before).
+  No unbalanced posted entries. Bills match PGRE payment state (BILL/2026/02/0018 partial 120,000).
+- Not copied, for Finance: PGRE PCSH7/2024/00010 looks like a duplicate inside PGRE itself.
+
+## JV -> voucher journals, as PGRE (2 Dec 2026, ~21:35 UTC, LIVE prod)
+
+PGRE's 19-Nov move (`audit/jv-journal-move-2026-11-19`, 1,885 entries from Journal Voucher to BP/BR/CP/CR/IntBK)
+was checked against Odoo: 1,845 already sat in the voucher journal with PGRE's number. The still-in-JV list
+(`reports/JV-Still-In-Journal-Voucher-31Oct-Recon-19Nov2026.xlsx`, 334): 318 since cancelled in PGRE and already gone
+from Odoo, 12 later moved in PGRE, 4 still in JV in both. 178 Odoo entries were still in JV while PGRE holds the
+identical entry (same company, date, accounts, amounts) in a voucher journal; `jv_move_apply.py` moved them into the
+journal with PGRE's code under PGRE's number (CP 92, CR 32, BP 32, BR 18, IntBK 4). PGI had no Inter Bank/cash journal:
+created as code IntBK, general type (PGRE has it as cash type on account Cash; general creates no accounts).
+Rehearsed on the clone first (same output). Backup `/root/LAST_JV_TO_VOUCHER_20261202T213415Z.dump`.
+After: 0 Odoo entries in JV whose PGRE twin is elsewhere; Odoo JV 1,770 vs PGRE 1,773; score unchanged (98.8% / 97.0%,
+content was already equal); all 13 banks = PGRE at 31 Oct.
+- Information copied from PGRE onto the same 178 (`jv_info_apply.py`, 2 Dec ~23:10 UTC, LIVE prod; backup
+  `/root/LAST_JV_INFO_20261202T231025Z.dump`; dry run first): 178 references (Odoo had the migration tag
+  "[PGI] ..."), 450 line labels (Odoo had "/"), 2 missing line partners. 18 partner
+  differences kept: the same contact under the tidied Odoo name (18 Oct contact clean-up).
+  After: number, date, journal, reference, accounts, amounts and labels equal PGRE on all 178.
+
+## PRY admin fee: standard price less a discount line (3 Dec 2026, ~23:38 UTC 2 Dec, LIVE prod)
+
+Owner, 3 Dec: a fee below the standard price keeps the standard price and shows the reduction as a discount.
+`admin_fee_discount_apply.py` (rehearsed on the clone, identical; backup
+`/root/LAST_ADMIN_FEE_DISCOUNT_20261202T233745Z.dump`) changed the 39 PRY admin-fee invoices below 5,250. Each now has
+Admin Fee 5,000 + 5% VAT plus "Admin Fee discount (x% of the standard 5,250)" on the new account 500030 Admin Fee
+Discount, and its total equals the agreed amount: 7 go from 5,250 to PGRE's 3,000, and 32 keep their 3,000/3,500/3,675
+total. Payment states are unchanged and payments were re-matched. Receivable -15,750; Admin Fee Discount 72,452.50
+across 39 invoices. INV/2026/00989 had 0% VAT and now carries VAT inside the same 3,500 (PGRE has no VAT): owner to confirm.
+`recon_score.py` / `unreconciled_list.py` net the discount line into the admin fee (`onet`). Score: 98.8% PGRE side,
+97.1% Odoo side.

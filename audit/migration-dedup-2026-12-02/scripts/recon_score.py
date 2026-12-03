@@ -12,6 +12,18 @@ import csv, json, pickle, re, sys
 from collections import Counter, defaultdict
 ODOO2PGRE = {1: 6, 58: 2, 64: 1, 65: 3, 66: 4, 67: 5, 68: 7}
 ak = lambda n: re.sub(r'\s+', ' ', (n or '').strip().lower())
+
+
+def onet(ls):
+    """Owner rule 3 Dec: PRY admin fee = standard 5,250 less a discount line; PGRE books only the net fee."""
+    ls = [(ak(a), round(b, 2)) for a, b in ls]
+    d = sum(b for a, b in ls if a == 'admin fee discount')
+    if not d:
+        return ls
+    ls = [x for x in ls if x[0] != 'admin fee discount']
+    i = next(i for i, x in enumerate(ls) if x[0] == 'admin fee')
+    ls[i] = ('admin fee', round(ls[i][1] + d, 2))
+    return ls
 O = json.load(open(sys.argv[1], encoding='utf-8'))
 P = pickle.load(open(sys.argv[2], 'rb'))
 acc = {i: ak(a['name']) for i, a in P['acc'].items()}
@@ -28,7 +40,7 @@ cust = lambda t, r: t in ('out_invoice', 'out_refund') and not fee(t, r)
 mirror = os.environ.get('SCOPE') == 'mirror'
 pk = {m['id']: (m['company_id'][0], m['date'], fp(pl[m['id']])) for m in P['moves'] if m['state'] == 'posted'
       and not (mirror and cust(m['move_type'], m['ref']))}
-ok_ = {o['id']: (ODOO2PGRE.get(o['co']), o['date'], fp((ak(x[0]), x[1]) for x in (o['ls'] or []))) for o in O
+ok_ = {o['id']: (ODOO2PGRE.get(o['co']), o['date'], fp(onet((x[0], x[1]) for x in (o['ls'] or [])))) for o in O
        if not (mirror and cust(o['type'], o['ref']))}
 pc, oc = Counter(pk.values()), Counter(ok_.values())
 both = pc & oc
