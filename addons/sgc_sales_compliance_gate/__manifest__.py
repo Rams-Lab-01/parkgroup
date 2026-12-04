@@ -32,7 +32,7 @@ block) and ``enforce`` - so the rules can be introduced against live data
 before they can stop a transaction.
     """,
     "summary": "KYC, screening and registration gates on the sales, SPA and commission flows",
-    "version": "19.0.1.2.5",
+    "version": "19.0.1.3.0",
     "author": "SGC TECH AI",
     "company": "SGC TECH AI",
     "maintainer": "SGC TECH AI",

@@ -61,6 +61,24 @@
         <field name="inherit_id" ref="account.view_account_payment_form"/>
         <field name="arch" type="xml">
             <xpath expr="//notebook" position="inside">
+                <page string="Journal Items" name="sgc_journal_items">
+                    <button name="action_sgc_prepare_journal_items" type="object" class="btn-secondary"
+                            string="Show the journal items" invisible="move_id or state != 'draft'"/>
+                    <field name="sgc_line_ids" readonly="state != 'draft' or not move_id"
+                           context="{'default_move_id': move_id, 'default_partner_id': partner_id}">
+                        <list editable="bottom">
+                            <field name="account_id"/>
+                            <field name="partner_id" optional="show"/>
+                            <field name="name" optional="show"/>
+                            <field name="analytic_distribution" widget="analytic_distribution" optional="hide"/>
+                            <field name="currency_id" column_invisible="True"/>
+                            <field name="company_currency_id" column_invisible="True"/>
+                            <field name="amount_currency" optional="hide"/>
+                            <field name="debit" sum="Total"/>
+                            <field name="credit" sum="Total"/>
+                        </list>
+                    </field>
+                </page>
                 <page string="Property Contract" name="sgc_property_contract">
                     <group>
                         <group name="sgc_contract_link">

@@ -8,3 +8,4 @@ from . import test_vat
 from . import test_autofill
 from . import test_override
 from . import test_gate_switches
+from . import test_journal_items
