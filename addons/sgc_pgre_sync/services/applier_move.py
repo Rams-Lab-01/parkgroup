@@ -187,14 +187,20 @@ class MoveMixin:
         if changed:
             move.write({k: header_vals[k] for k in changed})
         line_note = self.sync_lines(record, move)
-        if line_note == POSTED_LINE_DRIFT:
-            binding.state = 'needs_review'
+        drift = line_note == POSTED_LINE_DRIFT
+        if drift:
             self._log('conflict', 'Source line drift on POSTED move %s (pgre #%s) - '
                       'lines untouched, needs review.' % (move.name, pgre_id),
                       model='account.move', pgre_id=pgre_id, vps_id=move.id)
             line_note = ' (posted move line drift flagged)'
         mutated = self.finalize_state(record, binding, move, pgre_id, source_state,
                                       created=False, changed=changed, line_note=line_note)
+        if not move.exists():
+            return 'deleted'  # cancelled at source, draft mirror removed
+        if drift and move.state == 'posted':
+            # after finalize_state, which would otherwise write 'synced' over it;
+            # a copy cancelled with its source has nothing left to review
+            binding.state = 'needs_review'
         return 'updated' if (changed or line_note or mutated) else 'skipped'
 
     # -- line synchronization ----------------------------------------------

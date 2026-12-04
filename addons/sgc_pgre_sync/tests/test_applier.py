@@ -33,6 +33,11 @@ MOVE = 'account.move'
 PAYMENT = 'account.payment'
 
 
+def income_line():
+    """An invoice product line: on income, so it stays a product line."""
+    return dict(source_move_line(), account_id=[SRC_INCOME_ID, 'Income'])
+
+
 class TestApplierMove(PgreSyncCommon):
     def _mirror_move(self):
         return self.env['account.move'].search([('ref', '=', '[PHI] INV-5001')])
@@ -70,7 +75,7 @@ class TestApplierMove(PgreSyncCommon):
         self.assertTrue(all(entry.dry_run for entry in log))
 
     def test_create_draft_move_with_bindings(self):
-        fake = FakeClient(move_lines=[source_move_line()])
+        fake = FakeClient(move_lines=[income_line()])
         applier = self._applier(fake)
         counts = applier.apply_records(MOVE, [source_move()])
         self.assertEqual(counts['created'], 1)
@@ -140,7 +145,8 @@ class TestApplierMove(PgreSyncCommon):
         move_payload['journal_id'] = [777777, 'No Such Journal']
         applier = self._applier(fake)
         counts = applier.apply_records(MOVE, [move_payload])
-        self.assertEqual(counts['errors'], 1)
+        self.assertEqual(counts['parked'], 1)
+        self.assertEqual(counts['errors'], 0)
         self.assertFalse(self.env['account.move'].search([('ref', '=', '[PHI] INV-5001')]))
 
     def test_journal_resolves_by_name_never_by_code(self):
@@ -193,7 +199,7 @@ class TestApplierMove(PgreSyncCommon):
         self.assertEqual(applier.resolve_taxes([888102], company=self.company), entity)
 
     def test_removed_source_line_deletes_mirror_line(self):
-        fake = FakeClient(move_lines=[source_move_line()])
+        fake = FakeClient(move_lines=[income_line()])
         applier = self._applier(fake)
         applier.apply_records(MOVE, [source_move()])
         move = self._mirror_move()

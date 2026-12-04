@@ -378,7 +378,7 @@ class CrmMixin:
             'notes': 'Synced from PGRE opportunity #%s (%s).'
                      % (pgre_id, record.get('name') or ''),
         }
-        if lead:
+        if lead and 'lead_id' in self.env['sale.contract']._fields:
             vals['lead_id'] = lead.id
         if schedule:
             vals['payment_schedule_id'] = schedule.id

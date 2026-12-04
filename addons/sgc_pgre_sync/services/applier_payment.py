@@ -241,6 +241,8 @@ class PaymentMixin:
         mutated = self.finalize_payment_state(record, binding, payment, pgre_id,
                                               source_state, created=False,
                                               changed=changed)
+        if not payment.exists():
+            return 'deleted'  # cancelled at source, draft mirror removed
         return 'updated' if (changed or mutated) else 'skipped'
 
     def finalize_payment_state(self, record, binding, payment, pgre_id, source_state,
