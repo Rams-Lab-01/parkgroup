@@ -41,3 +41,11 @@ class AccountPayment(models.Model):
 class AccountMove(models.Model):
     _name = 'account.move'
     _inherit = ['account.move', 'pgre.legacy.unit']
+
+
+class SaleContract(models.Model):
+    _inherit = 'sale.contract'
+
+    pgre_contract_no = fields.Char(
+        string='PGRE Contract No.', index=True, copy=False,
+        help='The contract number of this sale in PGRE (pgre.odoo.com), e.g. OC/2026/0083.')

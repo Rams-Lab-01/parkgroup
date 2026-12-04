@@ -24,5 +24,18 @@
             <field name="nextcall" eval="(DateTime.now() + timedelta(days=1)).strftime('%Y-%m-%d 21:00:00')"/>
             <field name="active" eval="True"/>
         </record>
+
+        <!-- Copies PGRE's corrections on posted entries (line accounts). Runs
+             apart from the poll above, so it works while the poll is paused. -->
+        <record id="cron_pgre_sync_posted_watch" model="ir.cron">
+            <field name="name">PGRE Sync: copy corrections on posted entries</field>
+            <field name="model_id" ref="model_pgre_sync_runner"/>
+            <field name="state">code</field>
+            <field name="code">model.cron_posted_watch()</field>
+            <field name="user_id" ref="base.user_root"/>
+            <field name="interval_number">10</field>
+            <field name="interval_type">minutes</field>
+            <field name="active" eval="False"/>
+        </record>
     </data>
 </odoo>

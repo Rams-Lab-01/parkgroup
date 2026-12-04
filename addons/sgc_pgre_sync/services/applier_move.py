@@ -7,6 +7,8 @@ from odoo import fields
 from . import specs
 from .applier_base import (
     DependencyMissing,
+    _split_code,
+    norm_key,
     source_write_date,
     source_write_date_str,
 )
@@ -485,6 +487,110 @@ class MoveMixin:
             self._log('conflict', 'Source back to draft while VPS posted (pgre #%s) - '
                       'would flag needs_review.' % pgre_id,
                       model='account.move', pgre_id=pgre_id, vps_id=move.id)
+
+    # -- posted corrections (owner, 4 Dec 2026) -------------------------------
+    def local_copy(self, record):
+        """The local move holding this PGRE move: its binding, else the migrated
+        twin (legacy number), else Odoo's own invoice for the same installment."""
+        binding = self.binding_model.get_binding('account.move', record.get('id'))
+        if binding and binding.vps_id:
+            move = self.env['account.move'].browse(binding.vps_id).exists()
+            return move, binding
+        company = self.resolve_company(record.get('company_id'))
+        move_type = record.get('move_type') or 'entry'
+        partner = self.find_partner(record.get('partner_id'))
+        move = self.find_migrated_twin(record.get('name'), company.id, (move_type,),
+                                       partner_id=partner.id if partner else None,
+                                       amount=record.get('amount_total'))
+        if not move and move_type != 'entry':
+            move = self.find_installment_twin(record.get('ref'), company.id, (move_type,),
+                                              partner.id if partner else None,
+                                              record.get('amount_total'))
+        return move, None
+
+    def find_partner(self, value):
+        """resolve_partner that never creates a contact (corrections only look up)."""
+        saved, self.dry_run = self.dry_run, True
+        try:
+            return self.resolve_partner(value)
+        finally:
+            self.dry_run = saved
+
+    def correct_posted(self, record, since=None):
+        """Copy PGRE's account corrections onto the local copy of a posted move.
+
+        Only a line's account is changed, and only on lines that are matched to
+        nothing (no receipt, payment or bank line), so no reconciliation moves.
+        Amount or partner differences are flagged for review, never applied:
+        changing them would undo allocations or Odoo's own invoicing.
+        """
+        pgre_id = record.get('id')
+        move, binding = self.local_copy(record)
+        if not move or move.state != 'posted':
+            return 'skipped'
+        rows = [r for r in self.read_source_lines(record.get('line_ids') or [])
+                if r.get('display_type') not in ('line_section', 'line_note')]
+        # only lines PGRE edited since the last check carry a correction
+        edited = [r for r in rows if not since or str(r.get('write_date') or '')[:19].replace('T', ' ') > since]
+        bound = {b.pgre_id: b.vps_id for b in self.binding_model.search([
+            ('model', '=', 'account.move.line'), ('vps_id', 'in', move.line_ids.ids)])}
+        lines = move.line_ids.filtered(lambda l: l.display_type not in ('line_section', 'line_note'))
+        bal = lambda value: round(value or 0.0, 2)  # noqa: E731
+        src_count = {}
+        for row in rows:
+            key = bal((row.get('debit') or 0) - (row.get('credit') or 0))
+            src_count[key] = src_count.get(key, 0) + 1
+        fixed, review = [], []
+        for row in edited:
+            key = bal((row.get('debit') or 0) - (row.get('credit') or 0))
+            line = lines.browse(bound[row['id']]) if row['id'] in bound else None
+            if line is None:
+                # unbound copy: pair by amount, only when the amount is unique on both sides
+                same = lines.filtered(lambda l, k=key: bal(l.balance) == k)
+                line = same if len(same) == 1 and src_count[key] == 1 else None
+            if not line:
+                review.append('line %s (%s) has no single local twin' % (row['id'], key))
+                continue
+            if bal(line.balance) != key:
+                review.append('line %s amount %s in PGRE, %s here' % (row['id'], key, bal(line.balance)))
+                continue
+            account = self.resolve_account(row.get('account_id'), company=move.company_id)
+            if not account or account == line.account_id:
+                continue
+            src_name = _split_code(row['account_id'][1] if isinstance(row.get('account_id'), (list, tuple)) else '')[1]
+            if norm_key(account.name) != norm_key(src_name):
+                review.append('line %s: PGRE account %r maps to %r, names differ' % (row['id'], src_name, account.name))
+                continue
+            if norm_key(line.account_id.name) == norm_key(account.name):
+                # two local accounts with one name (migration twins): not a PGRE correction
+                review.append('line %s on twin account %r (%s vs %s), not moved'
+                              % (line.id, account.name, line.account_id.id, account.id))
+                continue
+            if line.matching_number or line.reconciled or {line.account_id.account_type, account.account_type} \
+                    & {'asset_receivable', 'liability_payable'}:
+                review.append('line %s account %s -> %s not applied: receivable/payable or matched'
+                              % (line.id, line.account_id.name, account.name))
+                continue
+            fixed.append((line, account))
+        partner = self.find_partner(record.get('partner_id'))
+        if partner and move.partner_id and partner != move.partner_id:
+            review.append('partner %s in PGRE, %s here' % (partner.name, move.partner_id.name))
+        verb = 'Would move' if self.dry_run else 'Moved'
+        for line, account in fixed:
+            self._log('write', '%s %s line %s from %s to %s (pgre #%s, %s).'
+                      % (verb, move.name, line.id, line.account_id.name, account.name, pgre_id,
+                         record.get('name')),
+                      model='account.move', pgre_id=pgre_id, vps_id=move.id,
+                      payload={'line': line.id, 'from': line.account_id.id, 'to': account.id})
+            if not self.dry_run:
+                line.write({'account_id': account.id})
+        if review:
+            if binding and not self.dry_run:
+                binding.state = 'needs_review'
+            self._log('conflict', 'PGRE posted change on %s (pgre #%s, %s) needs review: %s'
+                      % (move.name, pgre_id, record.get('name'), '; '.join(review)),
+                      model='account.move', pgre_id=pgre_id, vps_id=move.id)
+        return 'updated' if fixed else 'skipped'
 
     def line_diff_note(self, record, move):
         """Dry-run note about what line syncing would do."""

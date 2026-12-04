@@ -38,4 +38,38 @@
             </xpath>
         </field>
     </record>
+
+    <!-- PGRE contract number on the sale contract -->
+    <record id="pgre_sale_contract_form_no" model="ir.ui.view">
+        <field name="name">pgre.sale.contract.form.no</field>
+        <field name="model">sale.contract</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.sale_contract_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='buyer_id']" position="after">
+                <field name="pgre_contract_no"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="pgre_sale_contract_list_no" model="ir.ui.view">
+        <field name="name">pgre.sale.contract.list.no</field>
+        <field name="model">sale.contract</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.sale_contract_list_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="pgre_contract_no" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="pgre_sale_contract_search_no" model="ir.ui.view">
+        <field name="name">pgre.sale.contract.search.no</field>
+        <field name="model">sale.contract</field>
+        <field name="inherit_id" ref="sgc_offplan_rental_property_management.sale_contract_search_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="pgre_contract_no"/>
+            </xpath>
+        </field>
+    </record>
 </odoo>

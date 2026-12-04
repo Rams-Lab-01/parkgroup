@@ -221,6 +221,30 @@ class PgreSyncRunner(models.Model):
         return True
 
     @api.model
+    def run_posted_watch(self, dry_run=None, ids=None, since=None):
+        """Copy PGRE corrections on posted entries (line accounts) to the local copies."""
+        if not self._engine_enabled():
+            self._log_info('Sync engine is disabled (pgre_sync.enabled != True).')
+            return None
+        remote = self._build_remote()
+        remote.authenticate()
+        from ..services.poller import run_posted_watch
+        if dry_run is None:
+            dry_run = specs.get_dry_run(self.env)
+        counts = run_posted_watch(self.env, remote, dry_run=dry_run, ids=ids, since=since)
+        self._log_info('Posted-correction watch finished%s: %s'
+                       % (' (dry run)' if dry_run else '', counts), payload=counts)
+        return counts
+
+    @api.model
+    def cron_posted_watch(self):
+        try:
+            self.run_posted_watch()
+        except Exception:
+            _logger.exception('PGRE posted-correction cron failed.')
+        return True
+
+    @api.model
     def cron_reconcile(self):
         try:
             self.run_reconcile()

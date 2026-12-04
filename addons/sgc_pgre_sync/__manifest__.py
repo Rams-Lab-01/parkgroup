@@ -1,6 +1,6 @@
 {
     "name": "SGC PGRE Financial Sync",
-    "version": "19.0.1.2.0",
+    "version": "19.0.1.4.0",
     "category": "Accounting",
     "summary": "One-way sync engine pulling deltas from remote Odoo 18 (pgre.odoo.com) "
                "into local Odoo 19: accounting moves/payments, CRM opportunities, "

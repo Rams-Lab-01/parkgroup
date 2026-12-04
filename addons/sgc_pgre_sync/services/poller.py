@@ -125,6 +125,49 @@ def _poll_model(env, remote, model, dry_run, capture=None):
     return counts
 
 
+#: Own cursor for the posted-correction watch (pgre.sync.cursor is keyed by name).
+POSTED_WATCH = 'posted_watch'
+POSTED_FIELDS = ['name', 'move_type', 'state', 'company_id', 'partner_id', 'ref',
+                 'amount_total', 'line_ids', 'write_date']
+
+
+def run_posted_watch(env, remote, dry_run=True, ids=None, since=None):
+    """Copy PGRE's corrections on posted entries onto their local copies.
+
+    Runs apart from the main poll and only ever changes a line's account (see
+    ``MoveMixin.correct_posted``), so it may run while the main poll is paused.
+    Covers customer invoices too: they are never created from PGRE, but a
+    correction PGRE makes to one is copied onto Odoo's own invoice.
+    Only lines PGRE wrote after ``since`` (default: the cursor) are compared.
+    ``ids`` limits the run to these PGRE moves; the cursor is left alone then.
+    """
+    cursor = env['pgre.sync.cursor'].get_cursor(POSTED_WATCH)
+    start = since or (fields.Datetime.to_string(cursor.last_write_date) if cursor.last_write_date
+                      else specs.get_start_write_date(env))
+    lower = _minus_minutes(start, OVERLAP_MINUTES)
+    domain = [('id', 'in', list(ids))] if ids else [('write_date', '>', lower)]
+    rows = remote.search_read('account.move', domain + [('state', '=', 'posted')], POSTED_FIELDS,
+                              order='write_date asc, id asc')
+    applier = PgreApplier(env, remote, dry_run=dry_run)
+    counts = {'processed': 0, 'updated': 0, 'skipped': 0, 'parked': 0, 'errors': 0}
+    for record in rows:
+        counts['processed'] += 1
+        try:
+            with env.cr.savepoint():
+                counts[applier.correct_posted(record, since=lower)] += 1
+        except Exception as exc:  # DependencyMissing included: logged, the watch goes on
+            counts['errors'] += 1
+            applier._log_error('Posted correction failed for account.move #%s' % record.get('id'), exc,
+                               model='account.move', pgre_id=record.get('id'))
+        if not dry_run and not ids:
+            cursor.write({'last_write_date': str(record['write_date'])[:19].replace('T', ' '),
+                          'last_run': fields.Datetime.now(),
+                          'last_result': ' '.join('%s=%s' % kv for kv in counts.items())})
+        if counts['processed'] % COMMIT_EVERY == 0 and env.context.get('cron_id'):
+            env.cr.commit()
+    return counts
+
+
 def _failed_ids(env, model, limit=None):
     """Source ids never created locally whose most recent (non dry-run) log line is an error."""
     env.cr.execute("""
