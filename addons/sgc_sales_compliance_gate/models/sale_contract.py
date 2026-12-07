@@ -151,6 +151,42 @@ class SaleContractCompliance(models.Model):
         return True
 
     # ------------------------------------------------------------------
+    # Commission eligibility (owner rule, 7 Dec 2026)
+    # ------------------------------------------------------------------
+    SGC_SPA_OR_LATER = ('spa_signed', 'certificate_issued', 'in_progress', 'handover')
+
+    @api.depends('state', 'collection_pct', 'commission_line_ids', 'installment_ids.state')
+    def _compute_commission_eligibility(self):
+        """Eligible once all three hold, with or without a payment schedule:
+        the SPA is signed, the down payment (default 20%) is paid or an override
+        was approved on one of its commission lines, and every fee invoice
+        (DLD / Admin / Oqood; RAK registration for RAK projects) is paid."""
+        service = self.env['sgc.compliance.service']
+        threshold = service.contract_collection_threshold()
+        Case = self.env['sgc.compliance.case'].sudo()
+        for contract in self:
+            missing = []
+            if not (contract.state in self.SGC_SPA_OR_LATER or service.contract_is_spa_signed(contract)):
+                missing.append(_('the SPA is not signed'))
+            pct = contract.collection_pct or 0.0
+            if pct < threshold and not (contract.commission_line_ids and Case.search_count([
+                    ('model', '=', 'property.commission.line'),
+                    ('res_id', 'in', contract.commission_line_ids.ids),
+                    ('outcome', '=', 'overridden')])):
+                missing.append(_('only %.1f%% of the price is paid (%.0f%% down payment or an approved override needed)')
+                               % (pct, threshold))
+            fees = contract._sgc_unit_invoices().filtered(contract._sgc_is_fee_move) if contract.id else []
+            if not fees:
+                missing.append(_('no DLD / Admin / Oqood fee has been raised'))
+            else:
+                unpaid = fees.filtered(lambda m: m.payment_state not in ('paid', 'in_payment'))
+                if unpaid:
+                    missing.append(_('fees not fully paid: %s') % ', '.join(unpaid.mapped(lambda m: m.ref or m.name)))
+            contract.is_commission_eligible = not missing
+            contract.commission_ineligible_reason = (
+                _('Commission is not eligible yet: %s.') % '; '.join(missing)) if missing else False
+
+    # ------------------------------------------------------------------
     # Grandfathering
     # ------------------------------------------------------------------
     def action_sgc_grandfather(self):

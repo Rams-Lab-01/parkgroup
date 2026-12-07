@@ -93,3 +93,11 @@ class TestCommissionGate(SgcComplianceCase):
                 'sgc_offplan_rental_property_management.commission_eligibility_sale_pct', 20.0)
 
 
+
+    def test_eligibility_needs_spa_down_payment_and_fees(self):
+        contract = self._make_contract()
+        contract.invalidate_recordset(['is_commission_eligible', 'commission_ineligible_reason'])
+        self.assertFalse(contract.is_commission_eligible)
+        reason = contract.commission_ineligible_reason
+        self.assertIn('SPA', reason)
+        self.assertIn('fee', reason)
