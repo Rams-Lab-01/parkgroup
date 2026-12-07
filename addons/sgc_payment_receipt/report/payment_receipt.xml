@@ -172,7 +172,7 @@
                 <td class="bb">
                     <table class="kv">
                         <tr><td class="k">Payment date</td><td class="v"><span t-field="o.date" t-options="{'format': 'dd MMM yyyy'}"/></td></tr>
-                        <tr><td class="k">Method</td><td class="v" t-out="o.payment_method_line_id.name or '-'"/></tr>
+                        <tr><td class="k">Method</td><td class="v" t-out="o._sgc_voucher_method()"/></tr>
                         <tr><td class="k">Bank / Journal</td><td class="v" t-out="o.journal_id.name"/></tr>
                         <tr t-if="d['pdc']">
                             <td class="k">Cheque</td>
@@ -180,7 +180,6 @@
                         </tr>
                         <tr t-elif="o.check_number or o.payment_reference"><td class="k">Reference</td><td class="v" t-out="o.check_number or o.payment_reference"/></tr>
                         <tr t-if="d['project']"><td class="k">Project</td><td class="v" t-out="d['project'].name"/></tr>
-                        <tr t-if="o.destination_account_id"><td class="k">Ledger account</td><td class="v" t-out="o.destination_account_id.display_name"/></tr>
                     </table>
                 </td>
             </tr>
@@ -311,7 +310,7 @@
         <table class="pay">
             <tr>
                 <td style="width: 20%;"><div class="lbl">Payment Date</div><div class="val"><span t-field="o.date" t-options="{'format': 'dd MMM yyyy'}"/></div></td>
-                <td style="width: 25%;"><div class="lbl">Method</div><div class="val" t-out="o.payment_method_line_id.name or '-'"/></td>
+                <td style="width: 25%;"><div class="lbl">Method</div><div class="val" t-out="o._sgc_voucher_method()"/></td>
                 <td style="width: 25%;"><div class="lbl">Bank / Journal</div><div class="val" t-out="o.journal_id.name"/></td>
                 <td style="width: 30%;">
                     <div class="lbl"><t t-if="d['pdc']">Cheque</t><t t-else="">Reference</t></div>

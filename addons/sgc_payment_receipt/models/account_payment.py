@@ -5,6 +5,18 @@ from odoo.tools import float_is_zero
 class AccountPayment(models.Model):
     _inherit = 'account.payment'
 
+    def _sgc_voucher_method(self):
+        """Method printed on vouchers and receipts: PDC for post-dated cheques,
+        otherwise Cash or Bank from the journal (not Odoo's 'Manual Payment')."""
+        self.ensure_one()
+        pdc = (('sgc_pdc_holding' in self._fields and self.sgc_pdc_holding)
+               or 'PDC' in (self.journal_id.name or '').upper()
+               or ('sgc.pdc.cheque' in self.env
+                   and self.env['sgc.pdc.cheque'].sudo().search_count([('payment_id', '=', self.id)])))
+        if pdc:
+            return 'PDC'
+        return {'cash': 'Cash', 'bank': 'Bank'}.get(self.journal_id.type) or self.payment_method_line_id.name or '-'
+
     def _sgc_receipt_data(self):
         """Everything the payment receipt prints, resolved once in Python.
 
