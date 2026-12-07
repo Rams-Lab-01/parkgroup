@@ -100,4 +100,4 @@ class TestCommissionGate(SgcComplianceCase):
         self.assertFalse(contract.is_commission_eligible)
         reason = contract.commission_ineligible_reason
         self.assertIn('SPA', reason)
-        self.assertIn('fee', reason)
+        self.assertIn('no Admin fee payment received', reason)

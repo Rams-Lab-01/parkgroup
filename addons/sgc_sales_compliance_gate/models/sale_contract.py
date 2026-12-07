@@ -159,8 +159,8 @@ class SaleContractCompliance(models.Model):
     def _compute_commission_eligibility(self):
         """Eligible once all three hold, with or without a payment schedule:
         the SPA is signed, the down payment (default 20%) is paid or an override
-        was approved on one of its commission lines, and every fee invoice
-        (DLD / Admin / Oqood; RAK registration for RAK projects) is paid."""
+        was approved on one of its commission lines, and the required fees are
+        paid (see _sgc_commission_fee_gaps)."""
         service = self.env['sgc.compliance.service']
         threshold = service.contract_collection_threshold()
         Case = self.env['sgc.compliance.case'].sudo()
@@ -175,16 +175,37 @@ class SaleContractCompliance(models.Model):
                     ('outcome', '=', 'overridden')])):
                 missing.append(_('only %.1f%% of the price is paid (%.0f%% down payment or an approved override needed)')
                                % (pct, threshold))
-            fees = contract._sgc_unit_invoices().filtered(contract._sgc_is_fee_move) if contract.id else []
-            if not fees:
-                missing.append(_('no DLD / Admin / Oqood fee has been raised'))
-            else:
-                unpaid = fees.filtered(lambda m: m.payment_state not in ('paid', 'in_payment'))
-                if unpaid:
-                    missing.append(_('fees not fully paid: %s') % ', '.join(unpaid.mapped(lambda m: m.ref or m.name)))
+            missing += contract._sgc_commission_fee_gaps()
             contract.is_commission_eligible = not missing
             contract.commission_ineligible_reason = (
                 _('Commission is not eligible yet: %s.') % '; '.join(missing)) if missing else False
+
+    # fee group -> keywords in the fee invoice reference (same keywords as FEE_REF_KEYWORDS)
+    SGC_COMMISSION_FEES = (
+        ('Admin fee', ('admin fee',)),
+        ('DLD / Registration fee', ('dld', 'registration fee', 'rak fee')),
+        ('Oqood', ('oqood',)),
+    )
+
+    def _sgc_commission_fee_gaps(self):
+        """Admin fee and DLD-or-Registration fee are always required; Oqood only
+        where the contract registers under Oqood (Dubai). Each required fee must
+        be invoiced and its payment fully received; other fees (transfer, title deed...) do not count."""
+        self.ensure_one()
+        invoices = self._sgc_unit_invoices() if self.id else self.env['account.move']
+        rule = self.offplan_reg_rule_id
+        needs_oqood = ('oqood' in (rule.display_name or '').lower()) if rule else \
+            bool(invoices.filtered(lambda m: 'oqood' in (m.ref or '').lower()))
+        gaps = []
+        for label, words in self.SGC_COMMISSION_FEES:
+            if label == 'Oqood' and not needs_oqood:
+                continue
+            group = invoices.filtered(lambda m: any(w in (m.ref or '').lower() for w in words))
+            if not group:
+                gaps.append(_('no %s payment received (not invoiced yet)') % label)
+            elif group.filtered(lambda m: m.payment_state not in ('paid', 'in_payment')):
+                gaps.append(_('%s payment not fully received') % label)
+        return gaps
 
     # ------------------------------------------------------------------
     # Grandfathering
