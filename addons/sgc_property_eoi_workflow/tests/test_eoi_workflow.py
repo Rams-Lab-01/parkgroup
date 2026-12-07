@@ -436,3 +436,22 @@ class TestEoiWorkflow(TransactionCase):
             [contract.id],
         )
         self.assertTrue(len(res_pdf) > 0, "Reservation Form PDF should render content")
+
+    def test_09_booking_amount_defaults_and_override(self):
+        """20% without a plan, the plan's booking line with one; a typed value sticks and the price stays."""
+        Contract = self.env['sale.contract']
+        contract = Contract.create({
+            'property_id': self.property.id, 'buyer_id': self.buyer_partner.id,
+            'sale_price': 1000000.0, 'currency_id': self.currency_aed.id,
+        })
+        self.assertEqual(contract.booking_amount, 200000.0)
+        plan = self.env['payment.schedule'].create({
+            'name': 'Test 30% booking plan', 'schedule_type': 'sale',
+            'schedule_line_ids': [(0, 0, {'name': 'Booking', 'percentage': 30.0}),
+                                  (0, 0, {'name': 'Rest', 'percentage': 70.0})],
+        })
+        contract.payment_schedule_id = plan
+        self.assertEqual(contract.booking_amount, 300000.0)
+        contract.booking_amount = 150000.0
+        self.assertEqual(contract.booking_amount, 150000.0)
+        self.assertEqual(contract.sale_price, 1000000.0)

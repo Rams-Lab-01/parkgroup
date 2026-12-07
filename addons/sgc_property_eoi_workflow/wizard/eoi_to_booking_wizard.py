@@ -66,18 +66,27 @@ class EoiToBookingWizard(models.TransientModel):
     def _onchange_property_id(self):
         if self.property_id:
             self.sale_price = self.property_id.sale_price or self.property_id.price or 0.0
-            self.booking_amount = (self.sale_price * 0.10)
             eoi_active = self.property_id.sale_contract_ids.filtered(lambda c: c.state == 'eoi')
             if eoi_active:
                 self.contract_id = eoi_active[0].id
                 self.buyer_id = eoi_active[0].buyer_id.id
+                self.payment_schedule_id = self.payment_schedule_id or eoi_active[0].payment_schedule_id
+            self._sgc_set_plan_booking_amount()
             # Nothing received yet? Then this booking has to bring its own receipt.
             self.record_booking_receipt = not self.property_id._sgc_eoi_receipts()
 
-    @api.onchange('booking_amount')
+    @api.onchange('payment_schedule_id', 'sale_price')
+    def _sgc_set_plan_booking_amount(self):
+        # the plan's booking line, 20% without a plan; the user may still type over it
+        self.booking_amount = self.env['sale.contract']._sgc_plan_booking_amount(
+            self.sale_price, self.payment_schedule_id)
+
+    @api.onchange('booking_amount', 'record_booking_receipt')
     def _onchange_booking_amount(self):
+        # the EOI already received counts toward the booking: only the rest is due now
         if self.record_booking_receipt:
-            self.payment_amount = self.booking_amount
+            eoi = sum(self.property_id._sgc_eoi_receipts().mapped('amount')) if self.property_id else 0.0
+            self.payment_amount = max(self.booking_amount - eoi, 0.0)
 
     @api.onchange('existing_payment_id')
     def _onchange_existing_payment_id(self):

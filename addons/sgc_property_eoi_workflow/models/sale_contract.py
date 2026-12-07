@@ -120,6 +120,26 @@ class SaleContract(models.Model):
             rec.spa_shortfall = max(rec.booking_amount - received, 0.0)
             rec.spa_eligible = bool(rec.booking_amount) and received + 0.005 >= rec.booking_amount
 
+    # Booking amount: the plan's first (booking) line, 20% of the price without a plan.
+    # Editable by hand; only a new price or plan resets it, and it never changes the price.
+    # The EOI received counts toward it (see _sgc_received_amount / spa_shortfall).
+    booking_amount = fields.Monetary(
+        compute='_compute_booking_amount', store=True, readonly=False, precompute=True,
+        help='Paid at booking. Defaults to the first line of the payment plan, or 20% of the '
+             'sale price when no plan is set. Can be changed by hand; the sale price stays. '
+             'The EOI already received counts toward it.')
+
+    @api.depends('sale_price', 'payment_schedule_id')
+    def _compute_booking_amount(self):
+        for rec in self:
+            rec.booking_amount = rec._sgc_plan_booking_amount(rec.sale_price, rec.payment_schedule_id)
+
+    @api.model
+    def _sgc_plan_booking_amount(self, price, schedule):
+        first = schedule.schedule_line_ids[:1] if schedule else False
+        pct = first.percentage if first else 20.0
+        return round((price or 0.0) * pct / 100.0, 2)
+
     def _sgc_received_amount(self):
         """What has been received against this contract's unit, in its currency."""
         self.ensure_one()
