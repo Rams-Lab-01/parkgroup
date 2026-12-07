@@ -68,18 +68,19 @@
         <field name="inherit_id" ref="account.view_account_payment_form"/>
         <field name="arch" type="xml">
             <xpath expr="//form/header" position="inside">
-                <button name="action_sgc_review" string="Review" type="object" class="btn-primary"
+                <button name="action_sgc_review" string="Review" type="object" class="btn-success"
                         invisible="sgc_approval_state != 'to_review'" groups="sgc_finance_approval.group_reviewer"/>
-                <button name="action_sgc_approve" string="Approve &amp; Post" type="object" class="btn-primary"
+                <button name="action_sgc_approve" string="Approve &amp; Post" type="object" class="btn-success"
                         invisible="sgc_approval_state != 'to_approve'" groups="sgc_finance_approval.group_approver"/>
-                <button name="action_sgc_return" string="Return for Correction" type="object"
+                <button name="action_sgc_return" string="Return for Correction" type="object" class="btn-warning"
                         invisible="sgc_approval_state not in ('to_review', 'to_approve')"
                         groups="sgc_finance_approval.group_reviewer,sgc_finance_approval.group_approver"/>
             </xpath>
             <xpath expr="//div[hasclass('oe_title')]" position="before">
                 <div class="alert alert-warning mb-2" role="alert"
                      invisible="sgc_approval_state not in ('to_review', 'to_approve')">
-                    <field name="sgc_approval_state" readonly="1" class="fw-bold"/>
+                    <span class="fw-bold">Under approval: </span><field name="sgc_approval_state" readonly="1" class="fw-bold"/>
+                    <span invisible="not sgc_voucher_no or state != 'draft'"> · voucher <field name="sgc_voucher_no" readonly="1" class="fw-bold"/></span>
                     <span invisible="not sgc_needs_cfo"> · above the CFO threshold: the CFO approves</span>
                 </div>
             </xpath>
@@ -87,6 +88,7 @@
                 <div class="text-muted mb-2">
                     <field name="sgc_company_ref" readonly="1" class="fw-bold"/> ·
                     <field name="company_id" readonly="1" options="{'no_open': True}"/>
+                    <span invisible="not sgc_voucher_no or state != 'draft'"> · voucher <field name="sgc_voucher_no" readonly="1" class="fw-bold"/></span>
                 </div>
                 <group invisible="sgc_approval_state in ('draft', 'exempt')">
                     <group>

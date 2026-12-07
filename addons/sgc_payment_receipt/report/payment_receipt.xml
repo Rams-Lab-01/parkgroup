@@ -63,6 +63,18 @@
             .sgc-rcpt .sum td { padding: 4px 8px; border-bottom: 1px solid #E2E6EB !important; }
             .sgc-rcpt .terms { font-size: 9px; color: #7E8895; line-height: 12px; }
             .sgc-rcpt .sig { border-top: 1px solid #1B2B3F; padding-top: 3px; font-size: 9px; color: #7E8895; }
+            /* vouchers: more air between and inside the blocks */
+            .sgc-rcpt .vspace { line-height: 16px; }
+            .sgc-rcpt .vspace table { border-collapse: separate !important; }
+            .sgc-rcpt .vspace > div > table { margin-top: 18px !important; }
+            .sgc-rcpt .vspace .bh { padding: 7px 12px; }
+            .sgc-rcpt .vspace td.bb { padding: 12px 14px; }
+            .sgc-rcpt .vspace .kv td { padding: 4px 0; }
+            .sgc-rcpt .vspace .sec { margin: 24px 0 10px 0; }
+            .sgc-rcpt .vspace .lines th { padding: 8px 8px; }
+            .sgc-rcpt .vspace .lines td { padding: 8px 8px; }
+            .sgc-rcpt .vspace .rcpt-amt td { padding: 14px 16px !important; }
+            .sgc-rcpt .vspace .terms { line-height: 16px; }
         </style>
     </template>
 
@@ -89,7 +101,11 @@
                     <div style="font-size: 20px; line-height: 24px; font-weight: 700; color: #0D2A48; letter-spacing: 3px; text-transform: uppercase; text-align: right;"
                          t-out="doc_title"/>
                     <table style="margin-top: 4px;">
-                        <tr>
+                        <tr t-if="o.sgc_voucher_no">
+                            <td class="mut r" style="width: 42%; font-size: 10px;" t-out="no_label"/>
+                            <td class="r" style="font-weight: 600; font-size: 12px;" t-out="o.sgc_voucher_no"/>
+                        </tr>
+                        <tr t-if="not o.sgc_voucher_no">
                             <td class="mut r" style="width: 42%; font-size: 10px;" t-out="no_label"/>
                             <td class="r" style="font-weight: 600; font-size: 12px;" t-out="o.name or 'Draft'"/>
                         </tr>
@@ -102,7 +118,8 @@
             </tr>
         </table>
         <div style="border-top: 2px solid #B4945C; margin-top: 8px;"/>
-        <div t-if="o.state not in ('in_process', 'paid')"
+        <!-- status shows on the form only, never on a cash voucher; other drafts keep the warning -->
+        <div t-if="o.journal_id.type != 'cash' and o.state not in ('in_process', 'paid')"
              style="margin-top: 6px; border: 1px solid #b42318; color: #b42318; font-weight: 700; text-align: center; padding: 3px;">
             <span t-field="o.state"/> - NOT A VALID <t t-out="doc_title.upper()"/>
         </div>
@@ -110,7 +127,7 @@
 
     <!-- Amount block: navy figure + words. Needs: o, cur, is_in. -->
     <template id="rcpt_amount">
-        <table style="margin-top: 8px;">
+        <table class="rcpt-amt" style="margin-top: 8px;">
             <tr>
                 <td style="width: 36%; background: #0D2A48; color: #ffffff; padding: 8px 12px; vertical-align: middle;">
                     <div style="font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: #B4945C;"><t t-if="is_in">Amount Received</t><t t-else="">Amount Paid</t></div>
@@ -148,6 +165,11 @@
     <template id="rcpt_voucher">
         <t t-set="doc_title" t-value="'Receipt Voucher' if is_in else 'Payment Voucher'"/>
         <t t-set="no_label" t-value="'Voucher No.'"/>
+        <!-- roomier layout; notes and signatures sit at the foot of the page when the content
+             leaves room (min-height), and simply follow the content when it does not -->
+        <t t-set="cash" t-value="o.journal_id.type == 'cash'"/>
+        <div class="vspace">
+        <div style="min-height: 800px;">
         <t t-call="sgc_payment_receipt.rcpt_letterhead"/>
 
         <!-- Counterparty + voucher details: header row + body row so both boxes share one height -->
@@ -184,11 +206,18 @@
                 </td>
             </tr>
         </table>
-        <div t-if="o.memo" style="margin-top: 6px;"><span class="mut" style="font-size: 10px;">Purpose:</span> <strong t-out="o.memo"/></div>
+        <table t-if="o.memo" class="vc-purpose">
+            <tr><td class="bb"><div class="lbl">Purpose / Description</div><div style="font-weight: 600; margin-top: 3px;" t-out="o.memo"/></td></tr>
+        </table>
 
         <t t-call="sgc_payment_receipt.rcpt_amount"/>
 
-        <!-- Documents settled -->
+        <!-- Documents settled (a voucher matched to nothing shows one line instead of an empty table) -->
+        <t t-if="not d['rows']">
+            <div class="sec">Allocation</div>
+            <div><strong>On account</strong> <span class="mut">- not matched to a bill or invoice</span></div>
+        </t>
+        <t t-else="">
         <div class="sec">Bills &amp; Invoices Settled&#160;<span class="mut" style="font-weight: 400; letter-spacing: 0; text-transform: none;">(amounts in <t t-out="cur.name"/>)</span></div>
         <table class="lines">
             <thead>
@@ -227,11 +256,14 @@
                 </tr>
             </tbody>
         </table>
+        </t>
+        </div>
 
         <div class="sec">Notes</div>
         <div class="terms">
             1. Please quote the voucher number in all correspondence.<br/>
-            2. Payments by cheque or transfer are subject to realisation by the bank.<br/>
+            <t t-if="cash">2. Cash is counted in the presence of both parties before this voucher is signed.<br/></t>
+            <t t-else="">2. Payments by cheque or transfer are subject to realisation by the bank.<br/></t>
             3. This voucher is generated by the system and is valid without a stamp when issued by the Finance Department.
         </div>
 
@@ -252,6 +284,7 @@
                 <td><div class="sig"><t t-if="is_in">Payer acknowledgement</t><t t-else="">Received by (payee)</t></div></td>
             </tr>
         </table>
+        </div>
     </template>
 
     <!-- ================================================================= real-estate receipt -->

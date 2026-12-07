@@ -1,6 +1,6 @@
 {
     "name": "SGC Payment Receipt",
-    "version": "19.0.1.3.0",
+    "version": "19.0.1.4.0",
     "category": "Accounting/Property Management",
     "summary": "Real-estate customer payment receipt: unit, contract, instalment "
                "allocation table and contract position on one A4 page.",
@@ -17,7 +17,11 @@
         "report/sales_offer.xml",
         "views/property_details_view.xml",
         "views/property_project_view.xml",
+        "views/account_payment_view.xml",
     ],
+    "assets": {
+        "web.assets_backend": ["sgc_payment_receipt/static/src/scss/print_voucher.scss"],
+    },
     "installable": True,
     "application": False,
     "auto_install": False,

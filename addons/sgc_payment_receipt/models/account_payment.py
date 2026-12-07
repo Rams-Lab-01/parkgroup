@@ -1,9 +1,48 @@
-from odoo import models
+from odoo import _, fields, models
+from odoo.exceptions import UserError
 from odoo.tools import float_is_zero
 
 
 class AccountPayment(models.Model):
     _inherit = 'account.payment'
+
+    sgc_voucher_no = fields.Char('Voucher No.', copy=False, readonly=True, index=True,
+                                 help='Cash payments and receipts: the journal entry number, taken when the '
+                                      'payment is submitted for review (the entry stays draft until approved). '
+                                      'It is the one number the voucher carries before and after posting.')
+
+    def _sgc_issue_voucher_no(self):
+        """A cash payment submitted for review takes its journal entry number now: the
+        entry is created in draft with its number, and posts with that same number once
+        approved. Approval is unchanged; the voucher can be printed and signed meanwhile."""
+        for pay in self.filtered(lambda p: p.state == 'draft' and not p.sgc_voucher_no and p.journal_id.type == 'cash'):
+            if not pay.move_id:
+                move = self.env['account.move'].sudo().create(pay._generate_move_vals())
+                pay.sudo().write({'move_id': move.id})
+            move = pay.move_id.sudo()
+            if not move.name or move.name == '/':
+                move._set_next_sequence()
+            short = 'sgc_short_code' in pay.company_id._fields and pay.company_id.sgc_short_code
+            pay.sudo().sgc_voucher_no = '%s-%s' % (short, move.name) if short else move.name
+            # audit trail: the number exists before approval, approval itself is not bypassed
+            pay.sudo().message_post(body=_('Voucher %s issued on submission for approval.') % pay.sgc_voucher_no)
+
+    def write(self, vals):
+        # Odoo drops a draft entry's number when its date leaves that month: keep the issued number
+        if vals.get('date'):
+            new = fields.Date.to_date(vals['date'])
+            for pay in self.filtered(lambda p: p.sgc_voucher_no and p.state == 'draft'):
+                if (new.year, new.month) != (pay.date.year, pay.date.month):
+                    raise UserError(_('Voucher %s was issued for %s: its date can only change within that month.')
+                                    % (pay.sgc_voucher_no, pay.date.strftime('%B %Y')))
+        return super().write(vals)
+
+    def unlink(self):
+        issued = self.filtered('sgc_voucher_no')
+        if issued:
+            raise UserError(_('Voucher %s was already issued: cancel it instead, so its number stays in the books.')
+                            % ', '.join(issued.mapped('sgc_voucher_no')))
+        return super().unlink()
 
     def _sgc_voucher_method(self):
         """Method printed on vouchers and receipts: PDC for post-dated cheques,

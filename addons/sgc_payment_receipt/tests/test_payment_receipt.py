@@ -35,6 +35,13 @@ class TestPaymentReceipt(AccountTestInvoicingCommon):
         self.assertIn(bill.name, html)
 
 
+    def test_print_voucher_button_on_payment_form(self):
+        arch = self.env['account.payment'].get_views([(False, 'form')])['views']['form']['arch']
+        self.assertIn('Print Voucher', arch)
+        for cls in ('sgc_btn_brand', 'btn-success', 'btn-danger', 'btn-warning'):
+            self.assertIn(cls, arch)
+
+
 @tagged('post_install', '-at_install')
 class TestOfferDescription(AccountTestInvoicingCommon):
 
@@ -51,9 +58,9 @@ class TestOfferDescription(AccountTestInvoicingCommon):
     def test_offer_fee_rows(self):
         from odoo.addons.sgc_payment_receipt.models.property_details import offer_fee_rows as rows
         rules = {'oqood': ('fixed', 1050.0), 'admin': ('fixed', 3500.0), 'dld': ('percent', 4.0)}
-        # unit figures win; empty Oqood falls back to the project rule
+        # DLD is always a % of the price; unit figures win; empty Oqood falls back to the project rule
         self.assertEqual(rows(930000.0, 37200.0, 4.0, 5250.0, 0.0, rules),
-                         [('DLD / Registration Fee', '', 37200.0), ('Oqood Fee', '', 1050.0), ('Admin Fee', '', 5250.0)])
+                         [('DLD / Registration Fee', '4% of the Sale Price', 37200.0), ('Oqood Fee', '', 1050.0), ('Admin Fee', '', 5250.0)])
         # nothing typed on the unit: 4% of the price, project rules for the rest
         self.assertEqual(rows(1000000.0, 0.0, 4.0, 0.0, 0.0, rules),
                          [('DLD / Registration Fee', '4% of the Sale Price', 40000.0), ('Oqood Fee', '', 1050.0), ('Admin Fee', '', 3500.0)])

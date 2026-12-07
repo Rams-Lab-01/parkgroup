@@ -304,6 +304,12 @@ class AccountPayment(models.Model):
                 return super(AccountPayment, held).write(rest) if rest else True
         return super().write(vals)
 
+    def _sgc_hold(self):
+        super()._sgc_hold()
+        # cash only: the voucher number comes with the submission, so the voucher can be
+        # printed while it is under approval (it still posts only once approved)
+        self.filtered(lambda p: p.sgc_approval_state == 'to_review')._sgc_issue_voucher_no()
+
     def action_draft(self):
         res = super().action_draft()
         self._sgc_reset()

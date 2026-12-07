@@ -1,0 +1,11 @@
+// Print Voucher button: Park Group navy, white text (light and dark mode alike)
+.o_form_view .o_form_statusbar .btn.sgc_btn_brand {
+    background-color: #203068;
+    border-color: #203068;
+    color: #ffffff;
+    &:hover, &:focus, &:active {
+        background-color: #0D2A48;
+        border-color: #0D2A48;
+        color: #ffffff;
+    }
+}

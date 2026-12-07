@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Customer and vendor payments share this form: one Print Voucher button in the header.
+         Shown once there is a number to print: posted, or a cash voucher issued for approval. -->
+    <record id="view_account_payment_form_print_voucher" model="ir.ui.view">
+        <field name="name">account.payment.form.sgc.print.voucher</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+            <!-- same colour logic as the other approval screens: go = green, stop = red, back = yellow -->
+            <xpath expr="//header/button[@name='action_post']" position="attributes"><attribute name="class">btn-success</attribute></xpath>
+            <xpath expr="//header/button[@name='action_validate']" position="attributes"><attribute name="class">btn-success</attribute></xpath>
+            <xpath expr="//header/button[@name='action_reject']" position="attributes"><attribute name="class">btn-danger</attribute></xpath>
+            <xpath expr="//header/button[@name='button_request_cancel']" position="attributes"><attribute name="class">btn-danger</attribute></xpath>
+            <xpath expr="//header/button[@name='action_cancel']" position="attributes"><attribute name="class">btn-danger</attribute></xpath>
+            <xpath expr="//header/button[@name='action_draft']" position="attributes"><attribute name="class">btn-warning</attribute></xpath>
+            <xpath expr="//form/header" position="inside">
+                <field name="sgc_voucher_no" invisible="1"/>
+                <button name="%(account.action_report_payment_receipt)d" string="Print Voucher" type="action"
+                        icon="fa-print" class="sgc_btn_brand" invisible="state == 'draft' and not sgc_voucher_no"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- the signed paper carries only the cash voucher number: find the payment by it -->
+    <record id="view_account_payment_search_voucher_no" model="ir.ui.view">
+        <field name="name">account.payment.search.sgc.voucher.no</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_search"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="sgc_voucher_no"/>
+            </field>
+        </field>
+    </record>
+</odoo>
