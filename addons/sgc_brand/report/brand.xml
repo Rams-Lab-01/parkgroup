@@ -7,7 +7,7 @@
     <template id="sgc_brand.styles">
     <style>
         .sgc-brand { font-family: 'PRSans','Noto Sans','DejaVu Sans',Arial,sans-serif; font-size: 10px; line-height: 14px; color: #1B2B3F; }
-        .sgc-brand table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .sgc-brand table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; } /* collapsed borders leave hairlines in wkhtmltopdf */
         .sgc-brand td, .sgc-brand th { border: 0; padding: 0; vertical-align: middle; text-align: left; }
         .sgc-brand .sgc-logo { max-height: 54px; max-width: 140px; vertical-align: middle; }
         .sgc-brand .sgc-cn { font-size: 12.5px; line-height: 16px; font-weight: 700; color: #0D2A48; text-transform: uppercase; letter-spacing: .7px; overflow-wrap: break-word; }
@@ -101,9 +101,11 @@
                         <div style="color: #C9D0DA; letter-spacing: .2px; margin-top: 2px; overflow-wrap: break-word;" t-out="sgc_addr"/>
                     </td>
                     <td style="vertical-align: middle; text-align: center; width: 33%; color: #C9D0DA; letter-spacing: .2px; overflow-wrap: break-word;">
-                        <span style="color: #B4945C; font-weight: 700;">T</span> <span t-out="company.phone or ''"/>
-                        <t t-if="company.email"><span style="color: #B4945C; padding: 0 4px;">·</span><span t-out="company.email"/></t>
-                        <t t-if="sgc_web"><span style="color: #B4945C; padding: 0 4px;">·</span><span t-out="sgc_web"/></t>
+                        <!-- only the details the company has: no lone "T" when there is no phone -->
+                        <t t-foreach="[b for b in (company.phone, company.email, sgc_web) if b]" t-as="b">
+                            <span t-if="not b_first" style="color: #B4945C; padding: 0 4px;">·</span>
+                            <t t-if="b == company.phone"><span style="color: #B4945C; font-weight: 700;">T</span> </t><span t-out="b"/>
+                        </t>
                     </td>
                     <td style="vertical-align: middle; text-align: right; width: 25%; white-space: nowrap;">
                         <span style="color: #B4945C; text-transform: uppercase; letter-spacing: 1.1px;">Page</span>
