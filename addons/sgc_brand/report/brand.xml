@@ -45,7 +45,7 @@
                     <table>
                         <tr>
                             <td t-if="company.logo" style="width: 145px; padding-right: 10px; border: none; vertical-align: middle;">
-                                <img class="sgc-logo" t-att-src="image_data_uri(company.logo_web or company.logo)" alt="Logo"/>
+                                <img class="sgc-logo" t-att-src="image_data_uri(('logo_web' in company and company.logo_web) or company.logo)" alt="Logo"/>
                             </td>
                             <td style="vertical-align: middle;">
                                 <div class="sgc-cn" t-out="company.name"/>
