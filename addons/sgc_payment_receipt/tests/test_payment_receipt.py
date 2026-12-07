@@ -42,6 +42,27 @@ class TestPaymentReceipt(AccountTestInvoicingCommon):
             self.assertIn(cls, arch)
 
 
+    def test_invoice_prints_on_brand_standard(self):
+        Report = self.env['ir.actions.report']
+        taxed = self.init_invoice('out_invoice', amounts=[1000.0])
+        plain = self.init_invoice('out_invoice', amounts=[500.0])
+        plain.invoice_line_ids.tax_ids = False
+        taxed.invoice_line_ids.tax_ids = self.env['account.tax'].create({
+            'name': 'VAT 5% (test)', 'amount': 5, 'type_tax_use': 'sale', 'company_id': taxed.company_id.id})
+        (taxed | plain).with_context(sgc_finance_approval_skip=True).action_post()
+        self.assertTrue(taxed.invoice_line_ids.tax_ids)
+        for inv, title in ((taxed, 'Tax Invoice'), (plain, 'Invoice')):
+            html = Report._render_qweb_html('account.account_invoices', inv.ids)[0].decode()
+            self.assertIn(inv.name, html)
+            self.assertIn('Bill To', html)
+            self.assertIn('Amount in words', html)
+            self.assertIn('>%s<' % title, html)  # VAT decides the title
+            self.assertNotIn('Simplified', html)
+        self.assertNotIn('Tax Invoice', Report._render_qweb_html('account.account_invoices', plain.ids)[0].decode())
+        arch = self.env['account.move'].get_views([(False, 'form')])['views']['form']['arch']
+        self.assertIn('Print Invoice', arch)
+
+
 @tagged('post_install', '-at_install')
 class TestOfferDescription(AccountTestInvoicingCommon):
 

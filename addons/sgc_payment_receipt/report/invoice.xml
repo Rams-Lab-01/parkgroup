@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Invoices, credit notes and bills on the Park Group print standard (same look as the vouchers):
+         letterhead, centred title + number, Bill To / Invoice Details, lines, totals, amount due in words,
+         payment details, notes, navy footer. AccountMove._get_name_invoice_report() points here. -->
+    <record id="account.account_invoices" model="ir.actions.report">
+        <field name="paperformat_id" ref="paperformat_payment_receipt"/>
+    </record>
+    <record id="account.account_invoices_without_payment" model="ir.actions.report">
+        <field name="paperformat_id" ref="paperformat_payment_receipt"/>
+    </record>
+
+    <!-- Odoo 19 renders only the invoice template it is told about: hook ours in, like the localisations do -->
+    <template id="report_invoice" inherit_id="account.report_invoice">
+        <xpath expr='//t[@t-call="account.report_invoice_document"]' position="after">
+            <t t-elif="o._get_name_invoice_report() == 'sgc_payment_receipt.report_invoice_document'"
+               t-call="sgc_payment_receipt.report_invoice_document"
+               t-lang="lang"/>
+        </xpath>
+    </template>
+
+    <template id="report_invoice_document">
+        <t t-set="o" t-value="o.with_context(lang=lang)"/>
+        <t t-set="d" t-value="o._sgc_invoice_data()"/>
+        <t t-set="company" t-value="o.company_id.sudo()"/>
+        <t t-set="cust" t-value="o.partner_id"/>
+        <t t-set="cur" t-value="o.currency_id"/>
+        <t t-set="doc_title" t-value="d['title']"/>
+        <t t-set="no_label" t-value="d['no_label']"/>
+        <t t-set="centered_title" t-value="True"/>
+        <t t-set="date_label" t-value="'Bill Date' if d['is_bill'] else 'Invoice Date'"/>
+        <t t-set="doc_date" t-value="o.invoice_date or o.date"/>
+        <t t-set="due_date" t-value="o.invoice_date_due if o.invoice_date_due != o.invoice_date else False"/>
+        <t t-set="posted" t-value="o.state == 'posted'"/>
+        <t t-set="with_payments" t-value="print_with_payments and posted and d['payments']"/>
+        <t t-set="cols" t-value="4 + (1 if d['has_tax'] else 0) + (1 if d['has_discount'] else 0)"/>
+
+        <div class="article sgc-rcpt" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"
+             t-att-data-oe-lang="o.env.context.get('lang')">
+            <t t-call="sgc_payment_receipt.rcpt_style"/>
+            <div class="vspace">
+            <div style="min-height: 800px;">
+                <t t-call="sgc_payment_receipt.rcpt_letterhead"/>
+
+                <!-- party + details: header row + body row so both boxes share one height -->
+                <table>
+                    <tr>
+                        <th class="bh" style="width: 49%;"><t t-if="d['is_bill']">Bill From</t><t t-else="">Bill To</t></th>
+                        <th style="width: 2%;"/>
+                        <th class="bh" style="width: 49%;"><t t-if="d['is_bill']">Bill Details</t><t t-else="">Invoice Details</t></th>
+                    </tr>
+                    <tr>
+                        <td class="bb">
+                            <div style="font-size: 13px; line-height: 17px; font-weight: 700; margin-bottom: 3px;" t-out="cust.name"/>
+                            <table class="kv" style="margin-top: 0 !important;">
+                                <tr t-if="d['party_address']"><td class="k">Address</td><td class="v" t-out="d['party_address']"/></tr>
+                                <tr t-if="cust.phone"><td class="k">Phone</td><td class="v" t-out="cust.phone"/></tr>
+                                <tr t-if="cust.email"><td class="k">Email</td><td class="v" t-out="cust.email"/></tr>
+                                <tr t-if="d['party_vat']"><td class="k">TRN</td><td class="v" t-out="d['party_vat']"/></tr>
+                            </table>
+                        </td>
+                        <td/>
+                        <td class="bb">
+                            <table class="kv" style="margin-top: 0 !important;">
+                                <tr t-if="d['property']"><td class="k">Property</td><td class="v" t-out="d['property'].name"/></tr>
+                                <tr t-if="d['contract']"><td class="k">Sale contract</td><td class="v" t-out="d['contract'].name"/></tr>
+                                <tr t-if="d['tenancy']"><td class="k">Tenancy</td><td class="v" t-out="d['tenancy'].tenancy_seq"/></tr>
+                                <tr t-if="o.ref"><td class="k">Reference</td><td class="v" t-out="o.ref"/></tr>
+                                <tr t-if="o.invoice_origin"><td class="k">Source</td><td class="v" t-out="o.invoice_origin"/></tr>
+                                <tr t-if="o.invoice_payment_term_id"><td class="k">Payment terms</td><td class="v" t-out="o.invoice_payment_term_id.name"/></tr>
+                                <tr><td class="k">Currency</td><td class="v" t-out="cur.name"/></tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- lines -->
+                <div class="sec">Details&#160;<span class="mut" style="font-weight: 400; letter-spacing: 0; text-transform: none;">(amounts in <t t-out="cur.name"/>)</span></div>
+                <table class="lines" style="margin-top: 0 !important;">
+                    <thead>
+                        <tr>
+                            <th style="width: 5%;">#</th>
+                            <th>Description</th>
+                            <th class="r" style="width: 9%;">Qty</th>
+                            <th class="r" style="width: 15%;">Unit Price</th>
+                            <th t-if="d['has_discount']" class="r" style="width: 9%;">Disc. %</th>
+                            <th t-if="d['has_tax']" class="r" style="width: 11%;">VAT</th>
+                            <th class="r" style="width: 17%;">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-foreach="d['rows']" t-as="r">
+                            <t t-set="l" t-value="r['line']"/>
+                            <tr t-if="l.display_type == 'line_section'">
+                                <td t-att-colspan="cols + 1" style="font-weight: 700; color: #0D2A48; background: #E9EEF4;" t-out="l.name"/>
+                            </tr>
+                            <tr t-elif="l.display_type == 'line_note'">
+                                <td/>
+                                <td t-att-colspan="cols" class="mut" style="font-style: italic;" t-out="l.name"/>
+                            </tr>
+                            <tr t-elif="r['no']">
+                                <td class="mut" t-out="r['no']"/>
+                                <td style="word-wrap: break-word;" t-out="l.name"/>
+                                <td class="r" t-out="l.quantity" t-options="{'widget': 'float', 'precision': 2}"/>
+                                <td class="r" t-out="r['unit']" t-options="{'widget': 'float', 'precision': 2}"/>
+                                <td t-if="d['has_discount']" class="r" t-out="l.discount" t-options="{'widget': 'float', 'precision': 2}"/>
+                                <td t-if="d['has_tax']" class="r" t-out="', '.join(l.tax_ids.mapped('name')) or '-'"/>
+                                <td class="r"><strong t-out="r['amount']" t-options="{'widget': 'float', 'precision': 2}"/></td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+
+                <!-- totals, right -->
+                <table>
+                    <tr>
+                        <td style="width: 55%;"/>
+                        <td style="width: 45%;">
+                            <table class="sum">
+                                <tr t-if="d['show_vat_total']"><td class="mut">Subtotal</td><td class="r" t-out="o.amount_untaxed" t-options="{'widget': 'monetary', 'display_currency': cur}"/></tr>
+                                <tr t-if="d['show_vat_total']"><td class="mut">VAT</td><td class="r" t-out="o.amount_tax" t-options="{'widget': 'monetary', 'display_currency': cur}"/></tr>
+                                <tr>
+                                    <td style="font-weight: 700; color: #0D2A48; text-transform: uppercase; font-size: 10px; letter-spacing: 1px;">Total</td>
+                                    <td class="r" style="font-weight: 700; color: #0D2A48;" t-out="o.amount_total" t-options="{'widget': 'monetary', 'display_currency': cur}"/>
+                                </tr>
+                                <t t-if="with_payments">
+                                    <tr t-foreach="d['payments']" t-as="p">
+                                        <td class="mut" style="font-style: italic;">Paid on <span t-out="p['date']" t-options="{'widget': 'date', 'format': 'dd MMM yyyy'}"/></td>
+                                        <td class="r" t-out="p['amount']" t-options="{'widget': 'monetary', 'display_currency': cur}"/>
+                                    </tr>
+                                </t>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- amount due: navy figure + words -->
+                <t t-set="due" t-value="o.amount_residual if with_payments else o.amount_total"/>
+                <table class="rcpt-amt">
+                    <tr>
+                        <td style="width: 36%; background: #0D2A48; color: #ffffff; padding: 8px 12px; vertical-align: middle;">
+                            <div style="font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: #B4945C;"><t t-if="with_payments">Amount Due</t><t t-else="">Total Amount</t></div>
+                            <div style="font-family: 'PRSerif', 'Caladea', 'DejaVu Serif', serif; font-size: 22px; line-height: 26px; font-weight: 700;"><span t-out="due" t-options="{'widget': 'monetary', 'display_currency': cur}"/></div>
+                        </td>
+                        <td style="width: 64%; background: #F1F5F8; border: 1px solid #E2E6EB !important; padding: 8px 12px; vertical-align: middle;">
+                            <div class="lbl">Amount in words</div>
+                            <div style="font-size: 12px; line-height: 16px; font-weight: 700; color: #0D2A48;"><t t-out="cur.amount_to_text(due).replace(' And ', ' and ')"/> only</div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- how to pay (customer invoices) -->
+                <t t-if="o.move_type == 'out_invoice' and posted">
+                    <div class="sec">Payment Information</div>
+                    <table class="kv" style="margin-top: 0 !important;">
+                        <tr><td class="k" style="width: 22%;">Payment reference</td><td class="v" t-out="o.name"/></tr>
+                        <t t-if="d['bank']">
+                            <tr t-if="d['bank'].bank_id"><td class="k">Bank</td><td class="v" t-out="d['bank'].bank_id.name"/></tr>
+                            <tr><td class="k">Account name</td><td class="v" t-out="d['bank'].acc_holder_name or company.name"/></tr>
+                            <tr><td class="k">Account / IBAN</td><td class="v" t-out="d['bank'].acc_number"/></tr>
+                            <tr t-if="d['bank'].bank_bic"><td class="k">SWIFT</td><td class="v" t-out="d['bank'].bank_bic"/></tr>
+                        </t>
+                    </table>
+                </t>
+            </div>
+
+            <div class="sec">Notes</div>
+            <div t-if="not is_html_empty(o.narration)" class="terms" style="margin-bottom: 6px;" t-out="o.narration"/>
+            <div class="terms">
+                <t t-if="o.move_type == 'out_invoice'">1. Please quote the invoice number with your payment.<br/></t>
+                <t t-if="o.move_type == 'out_invoice'">2. </t>This document is generated by the system and is valid without a signature or stamp.
+            </div>
+            </div>
+        </div>
+
+        <t t-call="sgc_report_standard.footer"/>
+    </template>
+</odoo>

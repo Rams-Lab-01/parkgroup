@@ -63,6 +63,14 @@
             <t t-call="sgc_finance_approval.signoff_boxes"/>
         </xpath>
     </template>
+    <!-- Invoices and bills on the Park Group standard: the sign-off once they went through approval -->
+    <template id="invoice_signoff" inherit_id="sgc_payment_receipt.report_invoice_document">
+        <xpath expr="//div[hasclass('vspace')]" position="inside">
+            <t t-if="o.sgc_approval_state in ('to_review', 'to_approve', 'approved')">
+                <t t-call="sgc_finance_approval.signoff_boxes"/>
+            </t>
+        </xpath>
+    </template>
     <template id="rcpt_unit_signoff" inherit_id="sgc_payment_receipt.rcpt_unit">
         <xpath expr="//table[.//div[hasclass('sig')]]" position="replace">
             <t t-set="extra_label" t-value="'Customer acknowledgement'"/>

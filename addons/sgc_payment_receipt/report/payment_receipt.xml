@@ -78,8 +78,10 @@
         </style>
     </template>
 
-    <!-- Letterhead: company left, title + number + date right. Needs: o, d, company, doc_title, no_label. -->
+    <!-- Letterhead: company left, title + number + date right. Needs: o, d, company, doc_title, no_label;
+         optional doc_date (invoices: the invoice date). Used by vouchers, receipts and invoices. -->
     <template id="rcpt_letterhead">
+        <t t-set="vno" t-value="o._name == 'account.payment' and o.sgc_voucher_no"/>
         <table>
             <tr>
                 <td style="width: 60%;">
@@ -98,28 +100,46 @@
                     </table>
                 </td>
                 <td style="width: 40%; text-align: right;">
+                    <!-- invoices: the dates here, title and number centred below the rule -->
+                    <table t-if="centered_title" style="margin-top: 4px;">
+                        <tr>
+                            <td class="mut r" style="width: 50%; font-size: 10px;" t-out="date_label or 'Date'"/>
+                            <td class="r" style="font-weight: 600;"><span t-out="doc_date or o.date" t-options="{'widget': 'date', 'format': 'dd MMM yyyy'}"/></td>
+                        </tr>
+                        <tr t-if="due_date">
+                            <td class="mut r" style="font-size: 10px;">Due Date</td>
+                            <td class="r" style="font-weight: 600;"><span t-out="due_date" t-options="{'widget': 'date', 'format': 'dd MMM yyyy'}"/></td>
+                        </tr>
+                    </table>
+                    <t t-else="">
                     <div style="font-size: 20px; line-height: 24px; font-weight: 700; color: #0D2A48; letter-spacing: 3px; text-transform: uppercase; text-align: right;"
                          t-out="doc_title"/>
                     <table style="margin-top: 4px;">
-                        <tr t-if="o.sgc_voucher_no">
+                        <tr t-if="vno">
                             <td class="mut r" style="width: 42%; font-size: 10px;" t-out="no_label"/>
-                            <td class="r" style="font-weight: 600; font-size: 12px;" t-out="o.sgc_voucher_no"/>
+                            <td class="r" style="font-weight: 600; font-size: 12px;" t-out="vno"/>
                         </tr>
-                        <tr t-if="not o.sgc_voucher_no">
+                        <tr t-if="not vno">
                             <td class="mut r" style="width: 42%; font-size: 10px;" t-out="no_label"/>
                             <td class="r" style="font-weight: 600; font-size: 12px;" t-out="o.name or 'Draft'"/>
                         </tr>
                         <tr>
                             <td class="mut r" style="font-size: 10px;">Date</td>
-                            <td class="r" style="font-weight: 600;"><span t-field="o.date" t-options="{'format': 'dd MMM yyyy'}"/></td>
+                            <td class="r" style="font-weight: 600;"><span t-out="doc_date or o.date" t-options="{'widget': 'date', 'format': 'dd MMM yyyy'}"/></td>
                         </tr>
                     </table>
+                    </t>
                 </td>
             </tr>
         </table>
         <div style="border-top: 2px solid #B4945C; margin-top: 8px;"/>
+        <div t-if="centered_title" style="text-align: center; margin-top: 16px;">
+            <div style="font-size: 26px; line-height: 32px; font-weight: 700; color: #0D2A48; letter-spacing: 6px; text-transform: uppercase;" t-out="doc_title"/>
+            <div style="font-size: 16px; line-height: 22px; font-weight: 700; color: #B4945C; letter-spacing: 1px; margin-top: 4px;"
+                 t-out="('sgc_company_ref' in o._fields and o.sgc_company_ref) or (o.name if o.name and o.name != '/' else 'Draft')"/>
+        </div>
         <!-- status shows on the form only, never on a cash voucher; other drafts keep the warning -->
-        <div t-if="o.journal_id.type != 'cash' and o.state not in ('in_process', 'paid')"
+        <div t-if="(o._name == 'account.move' and o.state != 'posted') or (o._name == 'account.payment' and o.journal_id.type != 'cash' and o.state not in ('in_process', 'paid'))"
              style="margin-top: 6px; border: 1px solid #b42318; color: #b42318; font-weight: 700; text-align: center; padding: 3px;">
             <span t-field="o.state"/> - NOT A VALID <t t-out="doc_title.upper()"/>
         </div>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Invoice / bill form header: one Print button in Park Group navy, colours as on payments
+         (go = green, stop = red, back = yellow), and buttons that do not apply at this stage hidden. -->
+    <record id="view_move_form_print_invoice" model="ir.ui.view">
+        <field name="name">account.move.form.sgc.print.invoice</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <!-- Odoo's two Print buttons (stored PDF) give way to the one below -->
+            <xpath expr="(//header/button[@name='action_print_pdf'])[1]" position="attributes"><attribute name="invisible">1</attribute></xpath>
+            <xpath expr="(//header/button[@name='action_print_pdf'])[2]" position="attributes"><attribute name="invisible">1</attribute></xpath>
+            <!-- clutter: portal preview and the "Reviewed" tick (review runs through the approval) -->
+            <xpath expr="//header/button[@name='preview_invoice']" position="attributes"><attribute name="invisible">1</attribute></xpath>
+            <xpath expr="//header/button[@name='button_set_checked']" position="attributes"><attribute name="invisible">1</attribute></xpath>
+            <xpath expr="//header/button[@name='action_view_payments']" position="attributes">
+                <attribute name="invisible">state != 'posted' or move_type not in ('out_invoice','in_invoice','out_refund','in_refund') or payment_state == 'not_paid'</attribute>
+            </xpath>
+            <!-- colours -->
+            <xpath expr="(//header/button[@name='action_post'])[1]" position="attributes"><attribute name="class">btn-success</attribute></xpath>
+            <xpath expr="(//header/button[@name='action_post'])[2]" position="attributes"><attribute name="class">btn-success</attribute></xpath>
+            <xpath expr="(//header/button[@name='action_register_payment'])[1]" position="attributes"><attribute name="class">btn-success</attribute></xpath>
+            <xpath expr="(//header/button[@name='action_register_payment'])[2]" position="attributes"><attribute name="class">btn-success</attribute></xpath>
+            <xpath expr="(//header/button[@name='button_cancel'])[1]" position="attributes"><attribute name="class">btn-danger</attribute></xpath>
+            <xpath expr="(//header/button[@name='button_cancel'])[2]" position="attributes"><attribute name="class">btn-danger</attribute></xpath>
+            <xpath expr="//header/button[@name='button_request_cancel']" position="attributes"><attribute name="class">btn-danger</attribute></xpath>
+            <xpath expr="//header/button[@name='button_draft']" position="attributes"><attribute name="class">btn-warning</attribute></xpath>
+            <xpath expr="//form/header" position="inside">
+                <button name="%(account.account_invoices)d" string="Print Invoice" type="action" icon="fa-print"
+                        class="sgc_btn_brand" invisible="state != 'posted' or move_type not in ('out_invoice', 'out_refund')"/>
+                <button name="%(account.account_invoices)d" string="Print Bill" type="action" icon="fa-print"
+                        class="sgc_btn_brand" invisible="state != 'posted' or move_type not in ('in_invoice', 'in_refund')"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
