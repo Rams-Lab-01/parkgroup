@@ -5,7 +5,7 @@
          statements, sales offer, payment receipt, property report) looks the same. -->
     <!-- Park Group print tokens: fonts (PRSans / PRSerif), navy #0D2A48, gold #B4945C, tints. -->
     <template id="sgc_brand.styles">
-    <style t-out="company._sgc_font_css()"/>
+    <style t-out="env.company._sgc_font_css()"/>
     <style>
         .sgc-brand { font-family: 'PRSans','Noto Sans','DejaVu Sans',Arial,sans-serif; font-size: 10px; line-height: 14px; color: #1B2B3F; }
         .sgc-brand table { width: 100%; border-collapse: collapse; table-layout: fixed; }
