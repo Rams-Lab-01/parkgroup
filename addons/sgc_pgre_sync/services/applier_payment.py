@@ -259,6 +259,7 @@ class PaymentMixin:
             self._log('post', 'Posted account.payment %s (pgre #%s).'
                       % (payment.name, pgre_id),
                       model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
+            self.stamp_pgre_people(record, payment)
         elif source_state in CANCELLED_SOURCE_STATES:
             if payment.state == 'draft' and not created:
                 if not self.dry_run:
@@ -335,6 +336,43 @@ class PaymentMixin:
             self._log('conflict', 'Source back to draft while VPS posted (pgre #%s) - '
                       'would flag needs_review.' % pgre_id,
                       model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
+
+    def stamp_pgre_people(self, record, payment):
+        """Owner rule 7 Dec 2026, for payments synced from now on: Prepared by is
+        who created it on PGRE, Reviewed by and Approved by are who posted it there
+        (the author of its 'action_post' message). PGRE users are matched by name;
+        reading them never stops the sync."""
+        if 'sgc_approved_by_id' not in payment._fields or payment.sgc_approved_by_id:
+            return
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+
+        def user(m2o):
+            name = m2o[1] if isinstance(m2o, (list, tuple)) and len(m2o) > 1 else ''
+            return Users.search([('name', '=ilike', name)], limit=1) if name else Users.browse()
+        try:
+            posts = list(self.remote.search_read(
+                'mail.message', [('model', '=', 'account.payment'), ('res_id', '=', record.get('id')),
+                                 ('body', 'ilike', 'action_post')], ['author_id', 'date'], order='id desc'))
+        except Exception as exc:  # noqa: BLE001 - the people are a nicety, the payment is not
+            self._log('error', 'Could not read who posted pgre payment #%s: %s' % (record.get('id'), exc),
+                      model='account.payment', pgre_id=record.get('id'), vps_id=payment.id)
+            return
+        vals = {}
+        creator = user(record.get('create_uid'))
+        if creator:
+            vals.update(sgc_submitted_by_id=creator.id, sgc_submitted_on=record.get('create_date') or False)
+            # the voucher's created by follows PGRE too
+            self.env.cr.execute('UPDATE account_payment SET create_uid = %s WHERE id = %s', (creator.id, payment.id))
+            if payment.move_id:
+                self.env.cr.execute('UPDATE account_move SET create_uid = %s WHERE id = %s',
+                                    (creator.id, payment.move_id.id))
+        poster = user(posts[0].get('author_id')) if posts else Users.browse()
+        if poster:
+            vals.update(sgc_reviewed_by_id=poster.id, sgc_reviewed_on=posts[0].get('date') or False,
+                        sgc_approved_by_id=poster.id, sgc_approved_on=posts[0].get('date') or False)
+        if vals:
+            payment.sudo().write(vals)
+            payment.invalidate_recordset(['create_uid'])
 
 
 __all__ = ['PaymentMixin']

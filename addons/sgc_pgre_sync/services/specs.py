@@ -42,6 +42,8 @@ PAYMENT_FIELDS = [
     'name', 'payment_type', 'partner_type', 'partner_id', 'amount', 'currency_id',
     'date', 'journal_id', 'memo', 'company_id', 'state', 'write_date',
     'property_id',
+    # who created it, for the voucher's Prepared by
+    'create_uid', 'create_date',
     # The counterpart account (a specific payable such as 'Commission Payable');
     # without it Odoo falls back to the partner's default receivable/payable.
     'destination_account_id',

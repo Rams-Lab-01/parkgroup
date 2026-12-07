@@ -1,3 +1,4 @@
+from dateutil.relativedelta import relativedelta
 from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
@@ -178,3 +179,56 @@ class TestFinanceApproval(TransactionCase):
         bill.invoice_date = fields.Date.today()
         bill.action_post()
         self.assertEqual(bill.sgc_approval_state, 'to_review')
+
+    def test_cash_voucher_numbered_on_submission(self):
+        def pay(jtype):
+            journal = self.env['account.journal'].search(
+                [('type', '=', jtype), ('company_id', '=', self.company.id)], limit=1)
+            return self.env['account.payment'].with_user(self.clerk).create({
+                'payment_type': 'outbound', 'partner_type': 'supplier', 'partner_id': self.partner.id,
+                'amount': 700, 'journal_id': journal.id})
+        cash, bank = pay('cash'), pay('bank')
+        self.assertFalse(cash.sgc_voucher_no)  # a plain draft gets no number
+        (cash | bank).action_post()
+        # submitted: the entry exists in draft and already carries its number
+        self.assertEqual((cash.state, cash.move_id.state), ('draft', 'draft'))
+        number = cash.sgc_voucher_no
+        self.assertTrue(cash.move_id.name and cash.move_id.name in number)
+        self.assertFalse(bank.sgc_voucher_no)  # bank payments are numbered when posted, as before
+        html = self.env['ir.actions.report']._render_qweb_html(
+            'account.action_report_payment_receipt', cash.ids)[0].decode()
+        self.assertIn(number, html)
+        self.assertNotIn('NOT A VALID', html)  # a cash voucher never prints its status
+        with self.assertRaises(UserError):  # an issued number is never deleted
+            cash.unlink()
+        with self.assertRaises(UserError):  # nor lost by moving the date to another month
+            cash.date = cash.date + relativedelta(months=1)
+        cash.with_user(self.reviewer).action_sgc_review()
+        cash.with_user(self.approver).action_sgc_approve()
+        # posted with the same number: one reference before and after
+        self.assertEqual(cash.move_id.state, 'posted')
+        self.assertEqual(cash.sgc_company_ref, number)
+        html_after = self.env['ir.actions.report']._render_qweb_html(
+            'account.action_report_payment_receipt', cash.ids)[0].decode()
+        self.assertIn(number, html_after)
+
+    def test_synced_payment_people_from_pgre(self):
+        from odoo.addons.sgc_pgre_sync.services.applier import PgreApplier
+        journal = self.env['account.journal'].search(
+            [('type', '=', 'bank'), ('company_id', '=', self.company.id)], limit=1)
+        payment = self.env['account.payment'].create({
+            'payment_type': 'outbound', 'partner_type': 'supplier', 'partner_id': self.partner.id,
+            'amount': 900, 'journal_id': journal.id})
+        payment.with_context(sgc_finance_approval_skip=True).action_post()
+        approver = self.approver
+
+        class Remote:
+            def search_read(self, model, domain, fields, order=None, batch=None, context=None):
+                return [{'author_id': [9, approver.name], 'date': '2026-12-07 10:00:00'}] if model == 'mail.message' else []
+
+        PgreApplier(self.env, Remote(), dry_run=False, capture=[]).stamp_pgre_people(
+            {'id': 1, 'create_uid': [5, self.clerk.name], 'create_date': '2026-12-06 09:00:00'}, payment)
+        self.assertEqual(payment.sgc_reviewed_by_id, approver)  # who posted on PGRE: reviewed and approved
+        self.assertEqual(payment.sgc_approved_by_id, approver)
+        self.assertEqual(payment.sgc_submitted_by_id, self.clerk)  # who created it on PGRE: prepared
+        self.assertEqual(payment.create_uid, self.clerk)
