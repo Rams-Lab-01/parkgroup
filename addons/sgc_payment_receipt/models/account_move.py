@@ -49,5 +49,7 @@ class AccountMove(models.Model):
             'show_vat_total': bool(products.tax_ids or self.amount_tax),
             'has_discount': any(products.mapped('discount')),
             'payments': [p for p in ((widget or {}).get('content') or []) if not p.get('is_exchange')],
-            'bank': self.partner_bank_id if self.move_type == 'out_invoice' else False,
+            # placeholder accounts (TEMP-...-PENDING-...) never print: owner 7 Dec 2026
+            'bank': self.partner_bank_id if self.move_type == 'out_invoice' and not any(
+                w in (self.partner_bank_id.acc_number or '').upper() for w in ('TEMP', 'PENDING')) else False,
         }
