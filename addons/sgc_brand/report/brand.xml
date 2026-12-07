@@ -5,7 +5,6 @@
          statements, sales offer, payment receipt, property report) looks the same. -->
     <!-- Park Group print tokens: fonts (PRSans / PRSerif), navy #0D2A48, gold #B4945C, tints. -->
     <template id="sgc_brand.styles">
-    <style t-out="env.company._sgc_font_css()"/>
     <style>
         .sgc-brand { font-family: 'PRSans','Noto Sans','DejaVu Sans',Arial,sans-serif; font-size: 10px; line-height: 14px; color: #1B2B3F; }
         .sgc-brand table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -37,7 +36,6 @@
         </t>
         <t t-if="not o and doc"><t t-set="o" t-value="doc"/></t>
     <div class="header sgc-brand" style="padding: 12px 16px 10px 16px;"><style>html, body { margin: 0 !important; padding: 0 !important; height: auto !important; }#minimal_layout_report_headers, #minimal_layout_report_footers { margin: 0 !important; padding: 0 !important; }</style>
-        <t t-call="sgc_brand.styles"/>
         <t t-set="brand_partner" t-value="company.partner_id or company"/>
         <t t-set="brand_addr" t-value="', '.join([p for p in [brand_partner.street, brand_partner.street2, brand_partner.city, (brand_partner.state_id.name if brand_partner.state_id else ''), brand_partner.zip, (brand_partner.country_id.name if brand_partner.country_id else '')] if p])"/>
         <t t-set="brand_contact" t-value="' · '.join([p for p in [company.phone, company.email, company.website] if p])"/>
@@ -47,7 +45,7 @@
                     <table>
                         <tr>
                             <td t-if="company.logo" style="width: 145px; padding-right: 10px; border: none; vertical-align: middle;">
-                                <img class="sgc-logo" t-att-src="image_data_uri(company.logo)" alt="Logo"/>
+                                <img class="sgc-logo" t-att-src="image_data_uri(company.logo_web or company.logo)" alt="Logo"/>
                             </td>
                             <td style="vertical-align: middle;">
                                 <div class="sgc-cn" t-out="company.name"/>
@@ -142,4 +140,20 @@
         <field name="header_spacing">8</field>
     </record>
 
+    <!-- Fonts and brand CSS go once per HTML file, in the head, not once per letterhead.
+         wkhtmltopdf loads the merged header of ALL records on every page: with them in each
+         letterhead, 81 receipts made a 16 MB header and wkhtmltopdf crashed (-11). -->
+    <template id="sgc_brand.head">
+        <style t-out="env.company._sgc_font_css()"/>
+        <t t-call="sgc_brand.styles"/>
+    </template>
+    <template id="sgc_brand.minimal_layout_head" inherit_id="web.minimal_layout">
+        <xpath expr="//head/meta" position="after"><t t-call="sgc_brand.head"/></xpath>
+    </template>
+    <template id="sgc_brand.report_layout_head" inherit_id="web.report_layout">
+        <xpath expr="//head/meta[1]" position="after"><t t-call="sgc_brand.head"/></xpath>
+    </template>
+    <template id="sgc_brand.report_preview_layout_head" inherit_id="web.report_preview_layout">
+        <xpath expr="//head/*[1]" position="before"><t t-call="sgc_brand.head"/></xpath>
+    </template>
 </odoo>
