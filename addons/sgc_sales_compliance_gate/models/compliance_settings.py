@@ -33,6 +33,7 @@ GATES = [
     ('gate_commission_kyc', 'Require customer and agent KYC for commission', 'commission_gate'),
     ('gate_commission_collection', 'Require the proven-collection percentage', 'commission_gate'),
     ('gate_commission_vat', 'Require the VAT rule on commission bills', 'vat_gate'),
+    ('gate_payment_bank_rec', 'Require bank reconciliation before a payment is Paid', 'payment_gate'),
 ]
 
 ALL_GATES = [g[0] for g in GATES]
@@ -87,6 +88,13 @@ class SgcComplianceSettings(models.TransientModel):
         default=lambda self: self.env['sgc.compliance.service']._gate('gate_commission_vat'),
         help='A tax fact rather than a commercial decision, so there is no override.',
     )
+    gate_payment_bank_rec = fields.Boolean(
+        string='Require bank reconciliation before a payment is Paid',
+        default=lambda self: self.env['sgc.compliance.service']._gate('gate_payment_bank_rec'),
+        help='Off: a posted payment is Paid at once (reconciliation not in use yet). '
+             'On: Odoo standard - a bank payment stays In Process until it is matched '
+             'to the bank statement.',
+    )
 
     note_no_override = fields.Text(
         string='',
@@ -107,12 +115,19 @@ class SgcComplianceSettings(models.TransientModel):
         self.ensure_one()
         service = self.env['sgc.compliance.service']
         service._set_mode(self.enforcement_mode)
+        bank_rec_was = service._gate('gate_payment_bank_rec')
         for name, _label, _group in GATES:
             service._set_gate(name, bool(self[name]))
         # The stored compliance states cannot depend on a system parameter, so
         # they have to be refreshed by hand or the screens would keep showing
         # the answers from before the switch was flipped.
         service.refresh_compliance_states()
+        # Payment states follow the bank-reconciliation switch, only when it flips:
+        # off -> the In Process payments become Paid; on -> Paid ones are rechecked.
+        # ponytail: switching on rechecks every Paid payment (slow on a big DB), narrow it if that hurts
+        if bool(self.gate_payment_bank_rec) != bank_rec_was:
+            self.env['account.payment'].search(
+                [('state', '=', 'paid' if self.gate_payment_bank_rec else 'in_process')])._compute_state()
         return {
             'type': 'ir.actions.client',
             'tag': 'display_notification',

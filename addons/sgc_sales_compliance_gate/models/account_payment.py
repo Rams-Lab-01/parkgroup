@@ -14,6 +14,24 @@ class AccountPaymentUnitContract(models.Model):
     # The payment's entry lines; editable while the payment (so its entry) is draft.
     sgc_line_ids = fields.One2many(related='move_id.line_ids', readonly=False, string='Journal Items')
 
+    # ------------------------------------------------------------------
+    # Paid without bank reconciliation while the switch is off
+    # ------------------------------------------------------------------
+    def _sgc_paid_without_bank_rec(self):
+        if not self.env['sgc.compliance.service']._gate('gate_payment_bank_rec'):
+            self.filtered(lambda p: p.state == 'in_process').state = 'paid'
+
+    @api.depends('reconciled_invoice_ids.payment_state', 'reconciled_bill_ids.payment_state',
+                 'move_id.line_ids.amount_residual')
+    def _compute_state(self):
+        super()._compute_state()
+        self._sgc_paid_without_bank_rec()
+
+    def action_post(self):
+        res = super().action_post()
+        self._sgc_paid_without_bank_rec()
+        return res
+
     @api.model_create_multi
     def create(self, vals_list):
         """A receipt created without touching the form still finds its unit."""

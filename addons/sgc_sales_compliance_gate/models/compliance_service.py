@@ -71,6 +71,7 @@ class SgcComplianceService(models.AbstractModel):
         'gate_commission_kyc': True,
         'gate_commission_collection': True,
         'gate_commission_vat': True,
+        'gate_payment_bank_rec': True,
     }
 
     @api.model

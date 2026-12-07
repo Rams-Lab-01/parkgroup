@@ -71,6 +71,12 @@
                         <field name="gate_commission_vat"/>
                         <span class="text-muted">The VAT rule. A tax fact, so it has no override.</span>
                     </div>
+
+                    <label for="gate_payment_bank_rec"/>
+                    <div>
+                        <field name="gate_payment_bank_rec"/>
+                        <span class="text-muted">Off while bank reconciliation is not in use: posted payments are Paid at once.</span>
+                    </div>
                 </group>
 
                 <div class="alert alert-warning" role="alert" invisible="gate_commission_vat">

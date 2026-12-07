@@ -102,7 +102,7 @@ class TestEoiWorkflow(TransactionCase):
 
     def test_00b_unit_moves_once_a_receipt_is_registered(self):
         receipt = self._register_receipt()
-        self.assertEqual(receipt.state, 'in_process', "The receipt must be posted")
+        self.assertIn(receipt.state, ('in_process', 'paid'), "The receipt must be posted")
         self.assertEqual(receipt.property_id, self.property,
                          "The receipt must be registered against the unit")
         self.property.write({'state': 'eoi'})

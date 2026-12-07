@@ -9,3 +9,4 @@ from . import test_autofill
 from . import test_override
 from . import test_gate_switches
 from . import test_journal_items
+from . import test_payment_bank_rec_gate

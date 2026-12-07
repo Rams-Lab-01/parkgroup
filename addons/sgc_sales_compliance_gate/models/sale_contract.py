@@ -193,7 +193,8 @@ class SaleContractCompliance(models.Model):
         be invoiced and its payment fully received; other fees (transfer, title deed...) do not count."""
         self.ensure_one()
         invoices = self._sgc_unit_invoices() if self.id else self.env['account.move']
-        rule = self.offplan_reg_rule_id
+        # the registration rule comes from a module this one does not depend on
+        rule = self['offplan_reg_rule_id'] if 'offplan_reg_rule_id' in self._fields else False
         needs_oqood = ('oqood' in (rule.display_name or '').lower()) if rule else \
             bool(invoices.filtered(lambda m: 'oqood' in (m.ref or '').lower()))
         gaps = []
