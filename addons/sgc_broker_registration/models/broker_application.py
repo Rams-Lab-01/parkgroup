@@ -610,8 +610,9 @@ class SgcBrokerApplication(models.Model):
             'sgc_passport_no': self.passport_no or False,
             'sgc_broker_application_id': self.id,
         }
-        if self.nationality_id and self.applicant_type == 'individual':
-            vals['sgc_nationality_id'] = self.nationality_id.id
+        if self.nationality_id and self.applicant_type == 'individual' \
+                and 'x_nationality_id' in self.env['res.partner']._fields:   # contact nationality comes from kyc_management
+            vals['x_nationality_id'] = self.nationality_id.id
         if 'user_type' in self.env['res.partner']._fields:       # property management integration
             vals['user_type'] = 'broker'
         return vals
