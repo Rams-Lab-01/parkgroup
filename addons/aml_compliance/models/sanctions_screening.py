@@ -389,7 +389,8 @@ class ScreeningResult(models.Model):
 
         if config:
             api_results = config.match_partner(partner)
-            lists_used.append('OpenSanctions API')
+            if config.connection_status == 'ok':  # a failed call (e.g. 401, no key) checked nothing
+                lists_used.append('OpenSanctions API')
             for hit in api_results or []:
                 # Defensive: match_partner normalises to dicts, but never let a
                 # malformed provider payload abort the whole screening run (and
