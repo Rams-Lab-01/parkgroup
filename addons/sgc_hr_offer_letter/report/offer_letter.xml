@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_offer_letter" model="ir.actions.report">
+        <field name="name">Offer Letter</field>
+        <field name="model">hr.applicant</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">sgc_hr_offer_letter.report_offer_letter</field>
+        <field name="report_file">sgc_hr_offer_letter.report_offer_letter</field>
+        <field name="print_report_name">'Offer Letter - %s' % (object.partner_name or object.offer_ref or '')</field>
+        <field name="paperformat_id" ref="base.paperformat_euro"/>
+        <field name="binding_model_id" ref="hr_recruitment.model_hr_applicant"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('hr_recruitment.group_hr_recruitment_user'))]"/>
+    </record>
+
+    <!-- The letter itself. Shared by the PDF and the online page so both always say the same thing.
+         `o` is a sudo hr.applicant. -->
+    <template id="offer_letter_body">
+        <t t-set="cur" t-value="{'widget': 'monetary', 'display_currency': o.offer_currency_id}"/>
+        <t t-set="company" t-value="o.company_id.sudo()"/>
+        <t t-set="signed" t-value="o.offer_state == 'signed'"/>
+        <t t-set="first_name" t-value="(o.partner_name or '').split(' ')[0]"/>
+        <style>
+            .sgc-ol { font-size: 10.5px; line-height: 15.5px; color: #1B2B3F; }
+            .sgc-ol p { margin: 0 0 6px 0; }
+            .sgc-ol .ol-h { background: #0D2A48; color: #FFFFFF; padding: 4px 8px; margin: 12px 0 6px 0; font-size: 9.5px; font-weight: 700; letter-spacing: .9px; text-transform: uppercase; page-break-after: avoid; }
+            .sgc-ol table.ol-t { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; border: 0 !important; }
+            .sgc-ol table.ol-t td { padding: 4px 8px; border: 0 !important; border-bottom: 1px solid #E7DCC4 !important; vertical-align: top; }
+            .sgc-ol table.ol-t td.k { width: 34%; color: #6E7784; font-size: 9px; text-transform: uppercase; letter-spacing: .5px; }
+            .sgc-ol table.ol-t td.n { text-align: right; }
+            .sgc-ol table.ol-t tr.tot td { background: #FBF9F3; font-weight: 700; border-top: 1.5px solid #B4945C !important; }
+            .sgc-ol ul { margin: 0 0 6px 0; padding-left: 16px; }
+            .sgc-ol .ol-sig { page-break-inside: avoid; margin-top: 14px; }
+            .sgc-ol table.ol-sig td { vertical-align: bottom; padding: 4px 8px; border: 0 !important; }
+            .sgc-ol .ol-line { border-top: 1px solid #1B2B3F; padding-top: 3px; }
+            .sgc-ol .ol-mut { color: #6E7784; font-size: 8.5px; line-height: 12px; }
+            .sgc-ol .ol-draft { color: #B42318; border: 1.5px solid #B42318; display: inline-block; padding: 2px 8px; font-weight: 700; letter-spacing: 2px; }
+        </style>
+        <div class="sgc-ol">
+            <p t-if="o.offer_state == 'draft'" style="text-align: right;"><span class="ol-draft">DRAFT: NOT YET ISSUED</span></p>
+
+            <table class="ol-t" style="margin-bottom: 10px;">
+                <tr><td class="k">Candidate</td><td><strong t-out="o.partner_name"/></td></tr>
+                <tr t-if="o.offer_nationality_id"><td class="k">Nationality</td><td t-out="o.offer_nationality_id.name"/></tr>
+                <tr t-if="o.offer_passport_masked"><td class="k">Passport No.</td><td t-out="o.offer_passport_masked"/></tr>
+                <tr t-if="o.email_from"><td class="k">Email</td><td t-out="o.email_from"/></tr>
+                <tr><td class="k">Offer date</td><td><span t-field="o.offer_date" t-options="{'format': 'dd MMMM yyyy'}"/></td></tr>
+                <tr><td class="k">Accept by</td><td><strong t-field="o.offer_valid_until" t-options="{'format': 'dd MMMM yyyy'}"/></td></tr>
+            </table>
+
+            <p>Dear <t t-out="first_name or o.partner_name"/>,</p>
+            <p>We are pleased to offer you employment with <strong t-out="company.name"/> ("the Company") as
+                <strong t-out="o.job_id.name"/><t t-if="o.department_id"> in the <t t-out="o.department_id.name"/> department</t>,
+                on the terms below. This offer is conditional on the requirements in section 3 and must be accepted by
+                <strong t-field="o.offer_valid_until" t-options="{'format': 'dd MMMM yyyy'}"/>.</p>
+
+            <div class="ol-h">1. Position and reporting</div>
+            <table class="ol-t">
+                <tr><td class="k">Job title</td><td t-out="o.job_id.name"/></tr>
+                <tr t-if="o.department_id"><td class="k">Department</td><td t-out="o.department_id.name"/></tr>
+                <tr t-if="o.offer_reporting_to_id"><td class="k">Reporting to</td>
+                    <td><t t-out="o.offer_reporting_to_id.name"/><t t-if="o.offer_reporting_to_id.job_title">, <t t-out="o.offer_reporting_to_id.job_title"/></t></td></tr>
+                <tr><td class="k">Commencement date</td><td><span t-field="o.offer_start_date" t-options="{'format': 'dd MMMM yyyy'}"/>, or another date agreed in writing once your work permit is issued</td></tr>
+                <tr><td class="k">Contract</td><td>Fixed-term employment contract<t t-if="o.offer_contract_years"> of <t t-out="o.offer_contract_years"/> year<t t-if="o.offer_contract_years != 1">s</t></t>, renewable by mutual agreement, registered with the Ministry of Human Resources and Emiratisation (MOHRE)</td></tr>
+                <tr t-if="o.offer_work_location"><td class="k">Place of work</td><td t-out="o.offer_work_location"/></tr>
+                <tr t-if="o.offer_working_hours"><td class="k">Working hours</td><td><t t-out="o.offer_working_hours"/>. The Company may change working days and hours within the limits of UAE Labour Law.</td></tr>
+            </table>
+
+            <div class="ol-h">2. Probation</div>
+            <p t-if="o.offer_probation_months">Your employment starts with a probation period of <strong><t t-out="o.offer_probation_months"/> month<t t-if="o.offer_probation_months != 1">s</t></strong>
+                from the commencement date. During probation the Company may end your employment with 14 days' written notice.
+                You may resign with 14 days' written notice if you are leaving the UAE, or one month's written notice if you are
+                moving to another employer in the UAE.</p>
+            <p t-else="">No probation period applies.</p>
+
+            <div class="ol-h">3. Conditions of this offer</div>
+            <p>This offer and your start date depend on:</p>
+            <ul>
+                <li>satisfactory references and background checks;</li>
+                <li>passing the UAE medical fitness test and obtaining your residence visa and Emirates ID;</li>
+                <li>the issue of a UAE work permit, or a no-objection letter where you hold another sponsor's visa;</li>
+                <li>original educational and professional certificates, attested where the authorities require it.</li>
+            </ul>
+            <p>The Company may withdraw this offer if any condition is not met, or if information you have given proves false or misleading.</p>
+
+            <div class="ol-h">4. Remuneration (monthly)</div>
+            <table class="ol-t">
+                <tr><td class="k">Basic salary</td><td class="n"><span t-field="o.offer_basic" t-options="cur"/></td></tr>
+                <tr t-if="o.offer_housing"><td class="k">Housing allowance</td><td class="n"><span t-field="o.offer_housing" t-options="cur"/></td></tr>
+                <tr t-if="o.offer_transport"><td class="k">Transport allowance</td><td class="n"><span t-field="o.offer_transport" t-options="cur"/></td></tr>
+                <tr t-if="o.offer_other"><td class="k">Other allowance</td><td class="n"><span t-field="o.offer_other" t-options="cur"/></td></tr>
+                <tr class="tot"><td class="k" style="color: #0D2A48;">Total monthly gross</td><td class="n"><span t-field="o.offer_total" t-options="cur"/></td></tr>
+                <tr><td class="k">Annual gross</td><td class="n"><span t-out="o.offer_total * 12" t-options="cur"/></td></tr>
+            </table>
+            <p style="margin-top: 6px;">Salary is paid monthly in arrears, in <t t-out="o.offer_currency_id.name"/>, by bank transfer through the
+                UAE Wage Protection System (WPS). Statutory deductions, if any, apply.</p>
+
+            <div class="ol-h">5. Leave and benefits</div>
+            <ul>
+                <li t-if="o.offer_annual_leave_days"><t t-out="o.offer_annual_leave_days"/> days of paid annual leave per year of service, accrued as set by UAE Labour Law.</li>
+                <li>UAE official public holidays, as announced by the government.</li>
+                <li t-if="o.offer_medical">Health insurance under the Company's policy and the requirements of the emirate of employment.</li>
+                <li t-if="o.offer_air_ticket_years">One economy-class return air ticket to your home country every <t t-out="o.offer_air_ticket_years"/> year<t t-if="o.offer_air_ticket_years != 1">s</t> of completed service.</li>
+                <li>End-of-service gratuity under UAE Labour Law, calculated on your last basic salary.</li>
+                <li t-if="o.offer_other_benefits" t-out="o.offer_other_benefits"/>
+            </ul>
+
+            <div class="ol-h">6. Notice period</div>
+            <p>After probation, either party may end the employment by giving <strong><t t-out="o.offer_notice_days or 30"/> days'</strong> written notice.
+                A party that does not serve the full notice pays the other the salary for the unserved part.</p>
+
+            <div class="ol-h">7. Outside work and conflicts of interest</div>
+            <p>While employed you will not take up any other paid or unpaid work, business or directorship, or hold any interest
+                that conflicts with the Company's business, including real estate brokerage or development, without the Company's
+                prior written approval.</p>
+
+            <div class="ol-h">8. Confidentiality and personal data</div>
+            <p>You will keep confidential all information about the Company, its clients, investors and properties, during and after
+                your employment, and you will sign the Company's Non-Disclosure Agreement before you start. You agree that the Company
+                may process your personal data, including passport and visa details, for recruitment, immigration, payroll and compliance,
+                in line with UAE Federal Decree-Law No. 45 of 2021 on the Protection of Personal Data.</p>
+
+            <div class="ol-h">9. General</div>
+            <p>This letter sets out the main terms of our offer. Your employment will be governed by the MOHRE employment contract,
+                the Company's policies and UAE Federal Decree-Law No. 33 of 2021 on the Regulation of Labour Relations. If this letter
+                and the MOHRE contract differ, the MOHRE contract prevails. This offer replaces any earlier discussion and lapses if it
+                is not accepted by <t t-out="o.offer_valid_until and o.offer_valid_until.strftime('%d %B %Y')"/>.</p>
+
+            <p style="margin-top: 10px;">We look forward to welcoming you to the team.</p>
+
+            <table class="ol-t ol-sig">
+                <tr>
+                    <td style="width: 50%; border: 0;">
+                        <div class="ol-mut" style="text-transform: uppercase; letter-spacing: .6px;">For <t t-out="company.name"/></div>
+                        <div style="height: 62px;">
+                            <!-- the signatory's signature image only goes on the final signed copy, never on the open link -->
+                            <img t-if="signed and 'sgc_signature' in o.offer_signatory_id._fields and o.offer_signatory_id.sudo().sgc_signature"
+                                 t-att-src="image_data_uri(o.offer_signatory_id.sudo().sgc_signature)" style="max-height: 58px; max-width: 220px;"/>
+                        </div>
+                        <div class="ol-line"><strong t-out="o.offer_signatory_id.name"/></div>
+                        <div class="ol-mut"><t t-out="o.offer_signatory_title"/></div>
+                        <div class="ol-mut">Issued <span t-field="o.offer_date" t-options="{'format': 'dd MMM yyyy'}"/></div>
+                    </td>
+                    <td style="width: 50%; border: 0;">
+                        <div class="ol-mut" style="text-transform: uppercase; letter-spacing: .6px;">Acceptance by the candidate</div>
+                        <div class="ol-mut" style="margin: 2px 0 4px 0;">I, <t t-out="o.offer_signed_by or o.partner_name"/>, have read and understood this offer and accept it on the terms above.</div>
+                        <div style="height: 46px;">
+                            <img t-if="signed and o.offer_signature" t-att-src="image_data_uri(o.offer_signature)" style="max-height: 44px; max-width: 220px;"/>
+                        </div>
+                        <div class="ol-line"><strong t-out="o.offer_signed_by or o.partner_name"/></div>
+                        <div class="ol-mut" t-if="signed">Signed <span t-field="o.offer_signed_on" t-options="{'tz_name': 'Asia/Dubai', 'format': 'dd MMM yyyy HH:mm'}"/> (Dubai time)</div>
+                        <div class="ol-mut" t-else="">Date: ____________________</div>
+                    </td>
+                </tr>
+            </table>
+            <p t-if="signed" class="ol-mut" style="margin-top: 8px;">Signed electronically through the Company's secure offer link.
+                Reference <t t-out="o.offer_ref"/>; signer <t t-out="o.offer_signed_by"/>; IP <t t-out="o.offer_signed_ip"/>.
+                The Company keeps the signed copy and its SHA-256 fingerprint as the record of acceptance.</p>
+        </div>
+    </template>
+
+    <template id="report_offer_letter">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="o" t-value="o.sudo()"/>
+                <t t-set="layout_document_title">Employment Offer Letter</t>
+                <t t-set="report_ref" t-value="o.offer_ref or 'DRAFT'"/>
+                <t t-set="report_date" t-value="o.offer_date and o.offer_date.strftime('%d %b %Y')"/>
+                <t t-call="sgc_brand.layout">
+                    <div class="page"><t t-call="sgc_hr_offer_letter.offer_letter_body"/></div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

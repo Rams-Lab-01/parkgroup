@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hr_applicant_view_form_offer" model="ir.ui.view">
+        <field name="name">hr.applicant.form.offer.letter</field>
+        <field name="model">hr.applicant</field>
+        <field name="inherit_id" ref="hr_recruitment.hr_applicant_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='create_employee_from_applicant']" position="before">
+                <button string="Send Offer" name="action_offer_send" type="object" class="btn-primary"
+                        groups="hr_recruitment.group_hr_recruitment_user"
+                        invisible="not active or employee_id or offer_state != 'draft'"/>
+                <button string="Resend Offer" name="action_offer_send" type="object"
+                        groups="hr_recruitment.group_hr_recruitment_user" invisible="offer_state != 'sent'"/>
+                <button string="Revise Offer" name="action_offer_revise" type="object"
+                        groups="hr_recruitment.group_hr_recruitment_user"
+                        invisible="offer_state == 'draft' or employee_id"
+                        confirm="The offer returns to draft and the link already sent stops working. Continue?"/>
+            </xpath>
+            <xpath expr="//notebook/page[@name='application_details']" position="after">
+                <page string="Offer Letter" name="sgc_offer_letter" groups="hr_recruitment.group_hr_recruitment_user">
+                    <field name="offer_missing" invisible="1"/>
+                    <div class="alert alert-warning mb-2" role="status" invisible="offer_state != 'draft' or not offer_missing">
+                        To send the offer, fill in: <strong><field name="offer_missing" class="oe_inline" readonly="1"/></strong>
+                    </div>
+                    <div class="alert alert-info mb-2" role="status" invisible="offer_state != 'sent'">
+                        Sent to the candidate, waiting for the signature.
+                        <button name="action_offer_preview" type="object" class="btn btn-link p-0 align-baseline" string="Open the candidate's page"/>
+                    </div>
+                    <div class="alert alert-success mb-2" role="status" invisible="offer_state != 'signed'">
+                        Signed online by <field name="offer_signed_by" class="oe_inline"/> on
+                        <field name="offer_signed_on" class="oe_inline"/>. The signed copy is <field name="offer_signed_pdf_id" class="oe_inline"/>.
+                    </div>
+                    <div class="alert alert-warning mb-2" role="status" invisible="offer_state != 'declined'">
+                        Declined by the candidate. <field name="offer_decline_reason" class="oe_inline"/>
+                    </div>
+                    <group>
+                        <group string="Offer">
+                            <field name="offer_state" widget="badge" decoration-info="offer_state == 'sent'"
+                                   decoration-success="offer_state == 'signed'" decoration-danger="offer_state == 'declined'"/>
+                            <field name="offer_ref" invisible="not offer_ref"/>
+                            <field name="offer_date" readonly="offer_state != 'draft'"/>
+                            <field name="offer_valid_until" readonly="offer_state != 'draft'" class="o_required_modifier"/>
+                            <field name="offer_signatory_id" readonly="offer_state != 'draft'" class="o_required_modifier"/>
+                            <field name="offer_signatory_title" readonly="offer_state != 'draft'" class="o_required_modifier" placeholder="e.g. Group CFO"/>
+                        </group>
+                        <group string="Candidate">
+                            <field name="offer_nationality_id" readonly="offer_state != 'draft'" class="o_required_modifier"/>
+                            <field name="offer_passport_no" readonly="offer_state != 'draft'" class="o_required_modifier"/>
+                        </group>
+                        <group string="Position">
+                            <field name="offer_start_date" readonly="offer_state != 'draft'" class="o_required_modifier"/>
+                            <field name="offer_contract_years" readonly="offer_state != 'draft'"/>
+                            <field name="offer_reporting_to_id" readonly="offer_state != 'draft'" class="o_required_modifier"/>
+                            <field name="offer_work_location" readonly="offer_state != 'draft'"/>
+                            <field name="offer_working_hours" readonly="offer_state != 'draft'"/>
+                            <field name="offer_probation_months" readonly="offer_state != 'draft'"/>
+                            <field name="offer_notice_days" readonly="offer_state != 'draft'"/>
+                        </group>
+                        <group string="Monthly Pay">
+                            <field name="offer_currency_id" invisible="1"/>
+                            <field name="offer_basic" readonly="offer_state != 'draft'" class="o_required_modifier"/>
+                            <field name="offer_housing" readonly="offer_state != 'draft'"/>
+                            <field name="offer_transport" readonly="offer_state != 'draft'"/>
+                            <field name="offer_other" readonly="offer_state != 'draft'"/>
+                            <field name="offer_total" class="fw-bold"/>
+                        </group>
+                        <group string="Benefits">
+                            <field name="offer_annual_leave_days" readonly="offer_state != 'draft'"/>
+                            <field name="offer_air_ticket_years" readonly="offer_state != 'draft'"/>
+                            <field name="offer_medical" readonly="offer_state != 'draft'"/>
+                            <field name="offer_other_benefits" readonly="offer_state != 'draft'"/>
+                        </group>
+                        <group string="Signature evidence" invisible="offer_state != 'signed'">
+                            <field name="offer_signature" widget="image" options="{'size': [220, 70]}"/>
+                            <field name="offer_signed_ip"/>
+                            <field name="offer_signed_agent"/>
+                            <field name="offer_signed_sha256"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

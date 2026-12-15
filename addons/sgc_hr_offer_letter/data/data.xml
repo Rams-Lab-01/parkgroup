@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="seq_offer" model="ir.sequence">
+        <field name="name">Offer Letter</field>
+        <field name="code">sgc.hr.offer</field>
+        <field name="prefix">OFFER/%(year)s/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
+
+    <data noupdate="1">
+        <!-- Sent from the applicant: the link reads, signs, declines and downloads. No salary in the
+             email body; the terms live behind the private link. -->
+        <record id="mail_template_offer" model="mail.template">
+            <field name="name">Recruitment: Offer letter (read and sign online)</field>
+            <field name="model_id" ref="hr_recruitment.model_hr_applicant"/>
+            <field name="subject">Your offer of employment from {{ object.company_id.name }} ({{ object.offer_ref }})</field>
+            <!-- the mail relay only accepts a few senders: send as no-reply, replies go to the recruiter -->
+            <field name="email_from">"{{ object.company_id.name }}" &lt;no-reply@parkgroup.ae&gt;</field>
+            <field name="reply_to">{{ object.user_id.email or object.company_id.email or '' }}</field>
+            <field name="email_to">{{ object.email_from }}</field>
+            <field name="auto_delete" eval="False"/>
+            <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px; line-height: 21px; color: #1B2B3F;">
+    <p>Dear <t t-out="object.partner_name or ''">Candidate</t>,</p>
+    <p>We are pleased to offer you the position of <strong t-out="object.job_id.name or ''">Job</strong>
+        at <strong t-out="object.company_id.name or ''">Company</strong>.</p>
+    <p>Your offer letter (reference <strong t-out="object.offer_ref or ''">OFFER/0001</strong>) is ready.
+        You can read it online, sign it from your phone or computer, or download a PDF copy.</p>
+    <div style="margin: 24px 0;">
+        <a t-attf-href="{{ object.get_base_url() }}{{ object.get_portal_url() }}"
+           style="border: 2px solid #0D2A48; color: #0D2A48; background-color: #ffffff; padding: 10px 20px; border-radius: 4px; text-decoration: none; font-weight: bold; display: inline-block;">
+            Read and sign your offer</a>
+        <a t-attf-href="{{ object.get_base_url() }}{{ object.get_portal_url(suffix='/pdf', download=True) }}"
+           style="color: #0D2A48; padding: 12px 16px; text-decoration: underline; display: inline-block;">
+            Download a copy (PDF)</a>
+    </div>
+    <p>Please reply by <strong t-out="format_date(object.offer_valid_until, date_format='dd MMMM yyyy') if object.offer_valid_until else ''">date</strong>.
+        After that date the link stops accepting signatures.</p>
+    <p style="font-size: 12px; color: #6E7784;">This link is personal to you. Please do not forward it.
+        If you have any questions about the offer, reply to this email.</p>
+    <p>Kind regards,<br/>
+        <t t-out="object.offer_signatory_id.name or user.name or ''">Name</t><br/>
+        <t t-out="object.offer_signatory_title or ''">Title</t><br/>
+        <t t-out="object.company_id.name or ''">Company</t></p>
+</div>
+            </field>
+        </record>
+
+        <!-- Sent automatically when the candidate signs; the frozen signed PDF is attached by the code. -->
+        <record id="mail_template_offer_signed" model="mail.template">
+            <field name="name">Recruitment: Signed offer letter (copy to candidate)</field>
+            <field name="model_id" ref="hr_recruitment.model_hr_applicant"/>
+            <field name="subject">Signed copy of your offer letter ({{ object.offer_ref }})</field>
+            <!-- the mail relay only accepts a few senders: send as no-reply, replies go to the recruiter -->
+            <field name="email_from">"{{ object.company_id.name }}" &lt;no-reply@parkgroup.ae&gt;</field>
+            <field name="reply_to">{{ object.user_id.email or object.company_id.email or '' }}</field>
+            <field name="email_to">{{ object.email_from }}</field>
+            <field name="auto_delete" eval="False"/>
+            <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px; line-height: 21px; color: #1B2B3F;">
+    <p>Dear <t t-out="object.offer_signed_by or object.partner_name or ''">Candidate</t>,</p>
+    <p>Thank you for accepting our offer for the position of <strong t-out="object.job_id.name or ''">Job</strong>.
+        Your signed offer letter is attached for your records.</p>
+    <p>You can also read it online at any time:
+        <a t-attf-href="{{ object.get_base_url() }}{{ object.get_portal_url() }}">view your signed offer</a>.</p>
+    <p>Our HR team will contact you about the next steps: documents, medical test and visa processing.</p>
+    <p>We look forward to welcoming you to the team.</p>
+    <p>Kind regards,<br/><t t-out="object.company_id.name or ''">Company</t></p>
+</div>
+            </field>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Candidate page: read the offer, download it, sign it or decline it. Reached only with the token link. -->
+    <template id="portal_offer" name="Offer letter (candidate page)">
+        <t t-call="portal.frontend_layout">
+            <t t-set="title" t-value="'Offer %s' % (o.offer_ref or '')"/>
+            <div class="container py-4" style="max-width: 920px;">
+                <t t-call="sgc_brand.styles"/>
+                <style>
+                    footer#bottom { display: none !important; } /* the site footer is still placeholder text */
+                    .n8n-chat, #n8n-chat, .chat-window-wrapper, [class*="n8n-chat"], .sgc-chat-teaser { display: none !important; } /* the sales chat bubble covered Accept &amp; Sign */
+                    .o_sgc_offer_card .sgc-ol { font-size: 14px; line-height: 21px; }
+                    .o_sgc_offer_card .sgc-ol .ol-h { font-size: 12.5px; }
+                    .o_sgc_offer_card .sgc-ol table.ol-t td.k { font-size: 11.5px; }
+                    .o_sgc_offer_card .sgc-ol .ol-mut { font-size: 12px; line-height: 17px; }
+                </style>
+                <div t-if="message == 'signed'" class="alert alert-success" role="status">
+                    Thank you. Your offer is signed and a copy has been emailed to you. You can download it below at any time.</div>
+                <div t-if="message == 'declined'" class="alert alert-info" role="status">
+                    You have declined this offer. Thank you for letting us know.</div>
+                <div t-if="message == 'closed'" class="alert alert-warning" role="status">
+                    This offer is no longer open for a reply.</div>
+                <div t-if="expired and o.offer_state == 'sent'" class="alert alert-warning" role="status">
+                    This offer expired on <t t-out="o.offer_valid_until.strftime('%d %B %Y')"/>. Please contact us if you are still interested.</div>
+                <div t-if="o.offer_state == 'declined' and message != 'declined'" class="alert alert-secondary" role="status">This offer was declined.</div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h1 class="h4 mb-0">Employment offer <t t-out="o.offer_ref"/></h1>
+                        <div class="text-muted small"><t t-out="o.company_id.name"/> · <t t-out="o.job_id.name"/></div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a class="btn btn-outline-secondary" target="_blank" t-att-href="o.get_portal_url(suffix='/pdf')">
+                            <i class="fa fa-eye me-1"/>Open PDF</a>
+                        <a class="btn btn-secondary" t-att-href="o.get_portal_url(suffix='/pdf', download=True)">
+                            <i class="fa fa-download me-1"/>Download copy</a>
+                        <a t-if="can_sign" class="btn btn-primary" href="#sign"><i class="fa fa-pencil me-1"/>Sign</a>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm o_sgc_offer_card">
+                    <div class="card-body p-3 p-md-4">
+                        <t t-call="sgc_hr_offer_letter.offer_letter_body"/>
+                    </div>
+                </div>
+
+                <t t-if="can_sign">
+                    <div class="card shadow-sm mt-3" id="sign">
+                        <div class="card-body">
+                            <h2 class="h5">Accept and sign</h2>
+                            <p class="text-muted small mb-3">Type your full name and draw or adopt your signature. By signing you
+                                confirm you have read the whole letter and accept it. Your name, the date and time, and your IP address are
+                                recorded with the signature, and the signed copy is emailed to you.</p>
+                            <t t-call="portal.signature_form">
+                                <t t-set="call_url" t-value="o.get_portal_url(suffix='/accept')"/>
+                                <t t-set="default_name" t-value="o.partner_name"/>
+                                <t t-set="send_label" t-value="'Accept &amp; Sign'"/>
+                            </t>
+                        </div>
+                    </div>
+                    <details class="mt-3">
+                        <summary class="text-muted small">I want to decline this offer</summary>
+                        <form method="post" t-att-action="o.get_portal_url(suffix='/decline')" class="mt-2">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <textarea name="reason" class="form-control mb-2" rows="2" maxlength="1000"
+                                      placeholder="Reason (optional)"/>
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Decline offer</button>
+                        </form>
+                    </details>
+                </t>
+            </div>
+        </t>
+    </template>
+</odoo>
