@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- Header Print dropdown: copy of the list view's Print button
+         (web.ActionMenus), plus the form's own print buttons on top. -->
+    <t t-name="sgc_ui_action_buttons.PrintMenus">
+        <div t-if="props.sgcPage or props.items.print?.length or props.slots?.extra" class="o_sgc_print_menu d-inline-block d-print-none">
+            <Dropdown beforeOpen.bind="loadPrintItems" menuClass="'o_sgc_print_dropdown'">
+                <button class="btn btn-secondary o_sgc_print_button" data-tooltip="Print a report" aria-label="Print">
+                    <i class="fa fa-print me-1"/>
+                    <span class="o_dropdown_title" t-out="props.printDropdownTitle"/>
+                    <i class="fa fa-caret-down ms-1"/>
+                </button>
+                <t t-set-slot="content">
+                    <div t-if="props.slots?.extra" class="o_sgc_print_extra d-flex flex-column">
+                        <t t-slot="extra"/>
+                    </div>
+                    <div t-if="props.slots?.extra and state.printItems.length" role="separator" class="dropdown-divider"/>
+                    <t t-foreach="state.printItems" t-as="item" t-key="item.key">
+                        <DropdownItem class="item.class" onSelected="() => this.onItemSelected(item)">
+                            <i class="fa fa-print me-1"/><t t-out="item.description"/>
+                        </DropdownItem>
+                    </t>
+                    <t t-if="props.sgcPage">
+                        <div t-if="props.slots?.extra or state.printItems.length" role="separator" class="dropdown-divider"/>
+                        <DropdownItem class="'o_sgc_print_page'" onSelected="() => this.printPage()">
+                            <i class="fa fa-file-text-o me-1"/>Print this page
+                        </DropdownItem>
+                    </t>
+                    <div t-if="props.sgcHint" class="dropdown-item-text text-muted small" t-out="props.sgcHint"/>
+                </t>
+            </Dropdown>
+        </div>
+    </t>
+
+    <!-- Forms without a header: same Print button, next to the gear menu -->
+    <t t-inherit="web.FormView" t-inherit-mode="extension">
+        <xpath expr="//CogMenu" position="before">
+            <t t-if="!env.sgcHeaderPrint" t-component="env.sgcPrintMenuClass" t-props="env.sgcPrintMenuProps()"/>
+        </xpath>
+    </t>
+
+    <!-- List and kanban with nothing ticked: Print button next to the gear
+         (with rows ticked Odoo shows its own Print button with the reports) -->
+    <t t-inherit="web.ListView" t-inherit-mode="extension">
+        <xpath expr="//CogMenu[@t-if='!hasSelectedRecords']" position="before">
+            <t t-if="!hasSelectedRecords" t-component="env.sgcPrintMenuClass" t-props="sgcListPrintProps"/>
+        </xpath>
+    </t>
+    <t t-inherit="web.KanbanView" t-inherit-mode="extension">
+        <xpath expr="//CogMenu[@t-if='!hasSelectedRecords']" position="before">
+            <t t-if="!hasSelectedRecords" t-component="env.sgcPrintMenuClass" t-props="sgcListPrintProps"/>
+        </xpath>
+    </t>
+
+    <!-- Every form shows Print as a button now, so the gear menu no longer repeats it -->
+    <t t-inherit="web.FormCogMenu" t-inherit-mode="extension">
+        <xpath expr="//t[@t-if='state.printItems.length']" position="attributes">
+            <attribute name="t-if">state.printItems.length and !env.sgcPrintMenuClass</attribute>
+        </xpath>
+    </t>
+
+    <!-- Save / Discard: labelled buttons instead of two small icons, always
+         shown (Odoo hides them until a field changes); Discard is greyed
+         out while there is nothing to discard -->
+    <t t-inherit="web.FormStatusIndicator" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_form_status_indicator_buttons')]" position="attributes">
+            <attribute name="t-att-class">''</attribute>
+        </xpath>
+        <xpath expr="//button[hasclass('o_form_button_cancel')]" position="attributes">
+            <attribute name="t-att-disabled">!displayButtons</attribute>
+        </xpath>
+        <xpath expr="//button[hasclass('o_form_button_save')]" position="attributes">
+            <attribute name="class">o_form_button_save btn btn-primary o_sgc_form_btn</attribute>
+        </xpath>
+        <xpath expr="//button[hasclass('o_form_button_save')]/i" position="after">
+            <span class="ms-1">Save</span>
+        </xpath>
+        <xpath expr="//button[hasclass('o_form_button_cancel')]" position="attributes">
+            <attribute name="class">o_form_button_cancel btn btn-outline-secondary o_sgc_form_btn</attribute>
+        </xpath>
+        <xpath expr="//button[hasclass('o_form_button_cancel')]/i" position="after">
+            <span class="ms-1">Discard</span>
+        </xpath>
+    </t>
+
+</templates>

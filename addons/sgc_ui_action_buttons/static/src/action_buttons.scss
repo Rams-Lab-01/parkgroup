@@ -1,0 +1,27 @@
+// Labelled Save / Discard, comfortable to hit
+.o_form_status_indicator_buttons {
+    gap: 0.5rem;
+    margin-left: 0.5rem;
+}
+.o_sgc_form_btn {
+    padding: 0.35rem 0.9rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+// Header Print dropdown: the form's own print buttons look like menu items
+.o_sgc_print_dropdown .o_sgc_print_extra .btn {
+    display: block;
+    width: 100%;
+    text-align: start;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    padding: 0.25rem 1rem;
+    font-weight: normal;
+    &:hover {
+        background: var(--dropdown-link-hover-bg, rgba(0, 0, 0, 0.06));
+    }
+}
