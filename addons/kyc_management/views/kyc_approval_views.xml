@@ -173,6 +173,14 @@
                                     <field name="document_verification_notes"/>
                                 </group>
 
+                                <!-- action_approve_kyc requires both checks; without these the form could never be approved -->
+                                <group string="PEP and Sanctions Screening">
+                                    <field name="pep_check_performed" widget="boolean"/>
+                                    <field name="pep_check_result"/>
+                                    <field name="sanctions_check_performed" widget="boolean"/>
+                                    <field name="sanctions_check_result"/>
+                                </group>
+
                                 <group string="Financial Source Verification">
                                     <field name="source_of_funds_verified" widget="boolean"/>
                                     <field name="source_of_wealth_verified" widget="boolean"/>
@@ -283,7 +291,7 @@
                                     </div>
                                     
                                     <div class="oe_kanban_footer_right o_kyc_kanban_footer_right">
-                                        <span t-if="record.pep_check_result.raw_value in ('potential', 'confirmed')" class="badge badge-danger">PEP</span>
+                                        <span t-if="['potential', 'confirmed'].includes(record.pep_check_result.raw_value)" class="badge badge-danger">PEP</span>
                                         <span class="badge badge-info"><field name="review_completion_percentage"/>%</span>
                                     </div>
                                 </div>

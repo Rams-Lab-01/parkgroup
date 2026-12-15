@@ -40,6 +40,7 @@ class KYCApplicationCompliance(models.Model):
         does not - it goes to the AML officer for review, which is what the
         AML module already schedules.
         """
+        screened = self.env['aml.screening.result']
         for rec in self.filtered(lambda r: r.partner_id):
             results = self.env['aml.screening.result'].screen_partner(
                 rec.partner_id,
@@ -51,8 +52,10 @@ class KYCApplicationCompliance(models.Model):
                     'KYC approval refused for %s: sanctions screening returned a confirmed match. '
                     'The match must be reviewed and cleared (or confirmed) before the KYC can be approved.'
                 ) % rec.partner_id.display_name)
+            screened |= results
 
-        res = super(KYCApplicationCompliance, self.with_context(skip_aml_screening=True)).action_approve()
+        # aml_compliance reuses these results instead of screening a second time
+        res = super(KYCApplicationCompliance, self.with_context(aml_screening_result_ids=screened.ids)).action_approve()
 
         for rec in self.filtered(lambda r: r.state == 'approved' and r.partner_id):
             rec.partner_id.sudo().write({'customer_rank': 1})

@@ -19,6 +19,7 @@
             'data/crm_data.xml',
             # Standard KYC source-of-funds / source-of-wealth dropdown catalog
             'data/kyc_source_data.xml',
+        'data/mail_templates.xml',
         # Reports (must load before views that reference them)
         'reports/kyc_report_common.xml',
         'reports/kyc_application_report.xml',

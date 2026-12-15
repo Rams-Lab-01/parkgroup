@@ -36,6 +36,7 @@ class KYCApplication(models.Model):
     _description = 'KYC Application'
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'create_date DESC'
+    _rec_name = 'kyc_id'  # no name field: records displayed as "kyc.application,<id>"
 
     _kyc_id_unique = models.Constraint(
         'UNIQUE(kyc_id)', 'KYC ID must be unique.',
@@ -924,6 +925,26 @@ class KYCApplication(models.Model):
             self._generate_approval_token()
         return f"{self._get_base_url()}/kyc/reject/{self.id}/{self.approval_token}"
     
+    @api.model
+    def kyc_mail_sender(self):
+        """From address for KYC mail (OTP + templates): one the SMTP relay may send as.
+
+        kyc.email_sender, then mail.default.from; parkgroup.ae is never used:
+        the relay refuses it with 553.
+        """
+        icp = self.env['ir.config_parameter'].sudo()
+        for value in (icp.get_param('kyc.email_sender'), icp.get_param('mail.default.from')):
+            address = (value or '').split('<')[-1].strip(' >')  # 'Name <a@b>' -> 'a@b'
+            if '@' not in address:
+                continue
+            domain = address.rsplit('@', 1)[-1].lower()
+            if domain in ('parkgroup.ae',):
+                _logger.warning('Refusing KYC sender %s: domain %s is not authorised for outbound mail.',
+                                address, domain)
+                continue
+            return address
+        return 'noreply@example.com'
+
     def _notify_submission(self):
         """Send notification to applicant on submission"""
         template = self.env.ref('kyc_management.email_template_kyc_submitted', raise_if_not_found=False)
@@ -1170,7 +1191,7 @@ class KYCApplication(models.Model):
         ])
 
         senior_group = self.env.ref('kyc_management.group_kyc_senior_officer', raise_if_not_found=False)
-        assignee = senior_group.users[:1] if senior_group and senior_group.users else self.env.user
+        assignee = senior_group.user_ids[:1] if senior_group and senior_group.user_ids else self.env.user
 
         created = 0
         for app in overdue:

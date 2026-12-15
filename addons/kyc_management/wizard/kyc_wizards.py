@@ -33,6 +33,7 @@ class KycRejectionWizard(models.TransientModel):
                 'rejection_reason': self.rejection_reason,
                 'rejection_suggestions': self.rejection_suggestions,
             })
+            kyc._notify_rejection()  # applicant email; was never sent
         return {'type': 'ir.actions.act_window_close'}
 
 

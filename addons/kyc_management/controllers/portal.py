@@ -132,41 +132,12 @@ class KYCPortalController(http.Controller):
             return 0
         return max(0, int(OTP_MIN_RESEND_SECONDS - elapsed))
 
-    #: Outbound addresses on these domains are never permitted: the relay does
-    #: not own them, and the tenant does not authorise PARK sending as them.
+    #: Outbound addresses on these domains are never permitted (see kyc.application.kyc_mail_sender).
     _forbidden_sender_domains = ('parkgroup.ae',)
 
     def _otp_sender_address(self):
-        """The From address for applicant mail.
-
-        It MUST be an address the SMTP relay is authorised to send as, and it
-        must never be on a domain we are not permitted to send from: several
-        companies carry a contact address (e.g. accounts@parkgroup.ae) that the
-        relay refuses with 553 anyway, so it is excluded outright rather than
-        used as a last-resort fallback.
-        """
-        icp = request.env['ir.config_parameter'].sudo()
-        candidates = [
-            icp.get_param('kyc.email_sender'),
-            icp.get_param('mail.default.from'),
-        ]
-        for value in candidates:
-            if not value:
-                continue
-            # 'PARK Group <parkgroup@sgctech.ai>' -> 'parkgroup@sgctech.ai'
-            address = value.split('<')[-1].strip().strip('>').strip() if '<' in value else value.strip()
-            if '@' not in address:
-                continue
-            domain = address.rsplit('@', 1)[-1].strip().lower()
-            if domain in self._forbidden_sender_domains:
-                _logger.warning(
-                    'Refusing KYC OTP sender %s: domain %s is not authorised for outbound mail.',
-                    address, domain)
-                continue
-            if address != value:
-                _logger.info("KYC OTP sender resolved to %s (from %r)", address, value)
-            return address
-        return 'noreply@example.com'
+        """The From address for applicant mail; shared with the KYC mail templates."""
+        return request.env['kyc.application'].sudo().kyc_mail_sender()
 
     # ─────────────────────────────────────────────────────────────
     # POST /contact/kyc/send-otp  — generate & email OTP (JSON)
@@ -695,7 +666,16 @@ class KYCPortalController(http.Controller):
                 _logger.info("CRM lead created: %d for KYC %s", crm_lead.id, application.kyc_id)
             except Exception as e:
                 _logger.warning("CRM lead creation failed for KYC %s: %s", application.kyc_id, e)
-            
+
+            # Same follow-up as a back-office action_submit: applicant receipt +
+            # officer checklist (kyc.approval). Never fail the saved submission over mail.
+            try:
+                with env.cr.savepoint():
+                    application._notify_submission()
+                    application._create_approval_and_notify_officer()
+            except Exception:
+                _logger.exception("KYC %s: submission notices / officer checklist failed", application.kyc_id)
+
             # Clear OTP session data
             for k in ('kyc_otp', 'kyc_otp_codes', 'kyc_otp_email', 'kyc_otp_expiry',
                       'kyc_email_verified', 'kyc_verified_email', 'kyc_verified_at'):

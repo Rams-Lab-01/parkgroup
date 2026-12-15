@@ -23,7 +23,8 @@ class KYCApproval(models.Model):
     _description = 'KYC Approval'
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'create_date DESC'
-    
+    _rec_name = 'kyc_application_id'  # no name field: breadcrumbs showed "kyc.approval,<id>"
+
     # ==================== RELATIONSHIPS ====================
     
     kyc_application_id = fields.Many2one(

@@ -104,14 +104,19 @@ class KYCApplicationAML(models.Model):
                     message_type='notification',
                 )
 
-            screening_results = self.env['aml.screening.result'].screen_partner(
-                rec.partner_id,
-                screening_type='onboarding',
-            )
+            Result = self.env['aml.screening.result']
+            gate_ids = self.env.context.get('aml_screening_result_ids')
+            if gate_ids is not None:
+                # sgc_sales_compliance_gate screened just before approving: reuse, don't screen twice
+                screening_results = Result.browse(gate_ids).filtered(lambda r: r.partner_id == rec.partner_id)
+            else:
+                screening_results = Result.screen_partner(rec.partner_id, screening_type='onboarding')
+            # screen_partner always returns a 'cleared' audit row; only pending rows need review
+            screening_results = screening_results.filtered(lambda r: r.state == 'pending')
 
             if screening_results:
                 aml_group = self.env.ref('aml_compliance.group_aml_officer', raise_if_not_found=False)
-                aml_user = aml_group.users[:1] if aml_group else self.env.user
+                aml_user = aml_group.user_ids[:1] if aml_group else self.env.user
                 rec.activity_schedule(
                     'mail.mail_activity_data_todo',
                     user_id=aml_user.id,

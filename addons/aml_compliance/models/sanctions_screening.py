@@ -1,3 +1,4 @@
+from markupsafe import Markup
 # -*- coding: utf-8 -*-
 """
 Sanctions Screening Engine
@@ -43,7 +44,9 @@ class SanctionsList(models.Model):
     listed_name = fields.Char(
         string='Listed Name',
         required=True,
-        index=True,
+        # GIN trigram: _local_fuzzy_sql's `listed_name % name` needs it, else
+        # every screening scans the whole list (~4 s at 1.3 M names)
+        index='trigram',
     )
 
     alias_names = fields.Text(
@@ -501,16 +504,17 @@ class ScreeningResult(models.Model):
 
         # Post chatter message on the partner for full audit visibility
         partner.sudo().message_post(
-            body=_(
+            body=Markup(_(  # markup kept, values escaped: a plain string is shown with its tags
                 '<b>Sanctions Screening Run</b><br/>'
-                'Type: %(type)s | Lists: %(lists)s | Result: %(result)s | By: %(user)s',
-                type=screening_type,
-                lists=lists_label,
-                result='MATCH FOUND' if any(
+                'Type: %(type)s | Lists: %(lists)s | Result: %(result)s | By: %(user)s'
+            )) % {
+                'type': screening_type,
+                'lists': lists_label,
+                'result': 'MATCH FOUND' if any(
                     r.state == 'pending' for r in results
                 ) else 'CLEARED',
-                user=self.env.user.name,
-            ),
+                'user': self.env.user.name,
+            },
             message_type='notification',
         )
 

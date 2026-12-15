@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KYC emails. The code always referenced these ids (env.ref, raise_if_not_found=False),
+     but they were never shipped, so no KYC mail went out except the OTP.
+     email_template_kyc_officer_notification is deliberately absent: each officer already
+     gets email_template_kyc_approval_notification for the same submission. -->
+<odoo>
+    <data noupdate="1">
+
+        <!-- ===================== To the applicant ===================== -->
+
+        <record id="email_template_kyc_submitted" model="mail.template">
+            <field name="name">KYC: Application received (applicant)</field>
+            <field name="model_id" ref="kyc_management.model_kyc_application"/>
+            <field name="subject">We received your KYC application {{ object.kyc_id }}</field>
+            <field name="email_from">"{{ object.company_id.name }}" &lt;{{ object.kyc_mail_sender() }}&gt;</field>
+            <field name="email_to">{{ object.email }}</field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+            <!-- Odoo 19 default True ignores email_to and mails the record default (the applicant) -->
+            <field name="use_default_to" eval="False"/>
+            <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px; color: #1f2937; max-width: 600px;">
+    <p>Dear <t t-out="object.first_name or 'Applicant'"/>,</p>
+    <p>Thank you for submitting your Know Your Customer (KYC) application to <t t-out="object.company_id.name"/>.</p>
+    <p>Your reference is <strong t-out="object.kyc_id"/>.</p>
+    <p>Our compliance team will now review your details and documents. We will email you when the review is complete. If we need anything else from you, we will ask by email.</p>
+    <p t-if="object.approval_token">
+        You can check the status of your application at any time:<br/>
+        <a t-attf-href="{{ object.get_base_url() }}/kyc/status/{{ object.approval_token }}" style="color: #203068;">View application status</a>
+    </p>
+    <p>Kind regards,<br/>Compliance Team<br/><t t-out="object.company_id.name"/></p>
+</div>
+            </field>
+        </record>
+
+        <record id="email_template_kyc_approved" model="mail.template">
+            <field name="name">KYC: Application approved (applicant)</field>
+            <field name="model_id" ref="kyc_management.model_kyc_application"/>
+            <field name="subject">Your KYC application {{ object.kyc_id }} is approved</field>
+            <field name="email_from">"{{ object.company_id.name }}" &lt;{{ object.kyc_mail_sender() }}&gt;</field>
+            <field name="email_to">{{ object.email }}</field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+            <!-- Odoo 19 default True ignores email_to and mails the record default (the applicant) -->
+            <field name="use_default_to" eval="False"/>
+            <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px; color: #1f2937; max-width: 600px;">
+    <p>Dear <t t-out="object.first_name or 'Applicant'"/>,</p>
+    <p>We are pleased to confirm that your KYC application <strong t-out="object.kyc_id"/> has been reviewed and approved.</p>
+    <p>You do not need to do anything else. Your relationship manager will contact you about the next steps.</p>
+    <p>If any of your details change, such as your address, passport or Emirates ID, please let us know so we can keep your records up to date.</p>
+    <p>Kind regards,<br/>Compliance Team<br/><t t-out="object.company_id.name"/></p>
+</div>
+            </field>
+        </record>
+
+        <!-- The internal rejection reason is NOT sent to the applicant: it may record a
+             sanctions or suspicion finding, and disclosing that is tipping-off under UAE
+             AML law. Only the "Suggestions for Resubmission" text is applicant-facing. -->
+        <record id="email_template_kyc_rejected" model="mail.template">
+            <field name="name">KYC: Application not approved (applicant)</field>
+            <field name="model_id" ref="kyc_management.model_kyc_application"/>
+            <field name="subject">Update on your KYC application {{ object.kyc_id }}</field>
+            <field name="email_from">"{{ object.company_id.name }}" &lt;{{ object.kyc_mail_sender() }}&gt;</field>
+            <field name="email_to">{{ object.email }}</field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+            <!-- Odoo 19 default True ignores email_to and mails the record default (the applicant) -->
+            <field name="use_default_to" eval="False"/>
+            <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px; color: #1f2937; max-width: 600px;">
+    <p>Dear <t t-out="object.first_name or 'Applicant'"/>,</p>
+    <p>Thank you for your KYC application <strong t-out="object.kyc_id"/>. After review, we are unable to approve it at this time.</p>
+    <t t-if="object.rejection_suggestions">
+        <p>To submit a new application, please note the following:</p>
+        <p style="padding: 10px 14px; background: #F2F4F8; border-left: 3px solid #203068; white-space: pre-line;" t-out="object.rejection_suggestions"/>
+    </t>
+    <p>If you have any questions, please contact your relationship manager.</p>
+    <p>Kind regards,<br/>Compliance Team<br/><t t-out="object.company_id.name"/></p>
+</div>
+            </field>
+        </record>
+
+        <record id="email_template_kyc_clarification_request" model="mail.template">
+            <field name="name">KYC: More information needed (applicant)</field>
+            <field name="model_id" ref="kyc_management.model_kyc_approval"/>
+            <field name="subject">More information needed for your KYC application {{ object.kyc_application_id.kyc_id }}</field>
+            <field name="email_from">"{{ object.kyc_application_id.company_id.name }}" &lt;{{ object.kyc_application_id.kyc_mail_sender() }}&gt;</field>
+            <field name="email_to">{{ object.kyc_application_id.email }}</field>
+            <!-- replies go to the officer's own mailbox, not the no-reply sender -->
+            <field name="reply_to">{{ object.approver_id.email or '' }}</field>
+            <field name="lang">{{ object.kyc_application_id.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+            <!-- Odoo 19 default True ignores email_to and mails the record default (the applicant) -->
+            <field name="use_default_to" eval="False"/>
+            <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px; color: #1f2937; max-width: 600px;">
+    <p>Dear <t t-out="object.kyc_application_id.first_name or 'Applicant'"/>,</p>
+    <p>We are reviewing your KYC application <strong t-out="object.kyc_application_id.kyc_id"/> and need a little more information before we can complete it:</p>
+    <p style="padding: 10px 14px; background: #F2F4F8; border-left: 3px solid #203068; white-space: pre-line;" t-out="object.clarification_details"/>
+    <p>Please reply to this email with the information or documents requested.</p>
+    <p>Kind regards,<br/><t t-out="object.approver_id.name or 'Compliance Team'"/><br/><t t-out="object.kyc_application_id.company_id.name"/></p>
+</div>
+            </field>
+        </record>
+
+        <!-- ===================== To the compliance officer ===================== -->
+
+        <!-- Sent twice in a checklist's life: when it is created (review needed) and
+             after approval (record of who approved). -->
+        <record id="email_template_kyc_approval_notification" model="mail.template">
+            <field name="name">KYC: Checklist to review / approved (officer)</field>
+            <field name="model_id" ref="kyc_management.model_kyc_approval"/>
+            <field name="subject">{{ 'KYC approved' if object.status == 'approved' else 'KYC to review' }}: {{ object.kyc_application_id.kyc_id }} - {{ object.partner_name or object.kyc_application_id.email }}</field>
+            <field name="email_from">"{{ object.kyc_application_id.company_id.name }}" &lt;{{ object.kyc_application_id.kyc_mail_sender() }}&gt;</field>
+            <field name="email_to">{{ object.approver_id.email or '' }}</field>
+            <field name="auto_delete" eval="True"/>
+            <!-- Odoo 19 default True ignores email_to and mails the record default (the applicant) -->
+            <field name="use_default_to" eval="False"/>
+            <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px; color: #1f2937; max-width: 600px;">
+    <p>Dear <t t-out="object.approver_id.name"/>,</p>
+    <t t-if="object.status == 'approved'">
+        <p>KYC application <strong t-out="object.kyc_application_id.kyc_id"/> for <t t-out="object.partner_name"/> was approved by <t t-out="object.approved_by_id.name"/>.</p>
+    </t>
+    <t t-else="">
+        <p>A new KYC application is waiting for your review.</p>
+        <table style="border-collapse: collapse; margin: 8px 0;">
+            <tr><td style="padding: 3px 12px 3px 0; color: #6b7280;">Reference</td><td t-out="object.kyc_application_id.kyc_id"/></tr>
+            <tr><td style="padding: 3px 12px 3px 0; color: #6b7280;">Applicant</td><td t-out="object.partner_name"/></tr>
+            <tr><td style="padding: 3px 12px 3px 0; color: #6b7280;">Email</td><td t-out="object.kyc_application_id.email"/></tr>
+            <tr><td style="padding: 3px 12px 3px 0; color: #6b7280;">Risk level</td><td t-out="(object.risk_level or '').capitalize()"/></tr>
+        </table>
+        <p>The application and its documents are attached.</p>
+    </t>
+    <p>
+        <a t-attf-href="{{ object.get_base_url() }}/odoo/kyc.approval/{{ object.id }}"
+           style="display: inline-block; padding: 8px 16px; background: #203068; color: #ffffff; text-decoration: none; border-radius: 4px;">Open the checklist</a>
+    </p>
+</div>
+            </field>
+        </record>
+
+        <record id="email_template_kyc_rejection_notification" model="mail.template">
+            <field name="name">KYC: Checklist rejected (officer)</field>
+            <field name="model_id" ref="kyc_management.model_kyc_approval"/>
+            <field name="subject">KYC rejected: {{ object.kyc_application_id.kyc_id }} - {{ object.partner_name or object.kyc_application_id.email }}</field>
+            <field name="email_from">"{{ object.kyc_application_id.company_id.name }}" &lt;{{ object.kyc_application_id.kyc_mail_sender() }}&gt;</field>
+            <field name="email_to">{{ object.approver_id.email or '' }}</field>
+            <field name="auto_delete" eval="True"/>
+            <!-- Odoo 19 default True ignores email_to and mails the record default (the applicant) -->
+            <field name="use_default_to" eval="False"/>
+            <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px; color: #1f2937; max-width: 600px;">
+    <p>Dear <t t-out="object.approver_id.name"/>,</p>
+    <p>KYC application <strong t-out="object.kyc_application_id.kyc_id"/> for <t t-out="object.partner_name"/> was rejected by <t t-out="object.rejected_by_id.name"/>.</p>
+    <p><strong>Reason (internal):</strong></p>
+    <p style="padding: 10px 14px; background: #F2F4F8; border-left: 3px solid #203068; white-space: pre-line;" t-out="object.rejection_reason"/>
+    <p>
+        <a t-attf-href="{{ object.get_base_url() }}/odoo/kyc.approval/{{ object.id }}"
+           style="display: inline-block; padding: 8px 16px; background: #203068; color: #ffffff; text-decoration: none; border-radius: 4px;">Open the checklist</a>
+    </p>
+</div>
+            </field>
+        </record>
+
+    </data>
+</odoo>
