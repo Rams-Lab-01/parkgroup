@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_flag_att_officer,sgc.attendance.flag attendance officer,model_sgc_attendance_flag,hr_attendance.group_hr_attendance_officer,1,1,1,1
+access_flag_payroll_user,sgc.attendance.flag payroll user,model_sgc_attendance_flag,hr_payroll_community.group_hr_payroll_community_user,1,1,1,1
