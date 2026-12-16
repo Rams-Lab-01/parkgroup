@@ -5,8 +5,8 @@ import pytz
 
 from odoo import api, fields, models
 
-GRACE_MINUTES = 15
 START_PARAM = "sgc_attendance_deduction.start_date"
+GRACE_PARAM = "sgc_attendance_deduction.grace_minutes"
 
 
 def _utc(dt):
@@ -59,6 +59,7 @@ class AttendanceFlag(models.Model):
         (old - waived).unlink()
         kept = {(f.employee_id.id, f.date, f.flag_type) for f in waived}
         now = fields.Datetime.now()
+        grace = int(self.env["ir.config_parameter"].sudo().get_param(GRACE_PARAM, 30))
         vals = []
         for emp in employees.filtered("resource_calendar_id"):
             cal = emp.resource_calendar_id
@@ -86,13 +87,13 @@ class AttendanceFlag(models.Model):
                     found["absent"] = (0, pending and "Time off request pending: %s" % pending.display_name or False)
                 else:
                     late = int((min(a.check_in for a in day_atts) - exp_in).total_seconds() // 60)
-                    if late > GRACE_MINUTES:
+                    if late > grace:
                         found["late"] = (late, False)
                     if any(not a.check_out for a in day_atts):
                         found["no_checkout"] = (0, "Checked in but never checked out")
                     else:
                         early = int((exp_out - max(a.check_out for a in day_atts)).total_seconds() // 60)
-                        if early > GRACE_MINUTES:
+                        if early > grace:
                             found["early"] = (early, False)
                 for flag_type, (minutes, note) in found.items():
                     if (emp.id, day, flag_type) not in kept:

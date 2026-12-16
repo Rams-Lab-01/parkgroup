@@ -6,6 +6,11 @@
             <field name="key">sgc_attendance_deduction.start_date</field>
             <field name="value">2026-12-17</field>
         </record>
+        <!-- HR policy: minutes late / early allowed before a day is flagged. -->
+        <record id="param_grace_minutes" model="ir.config_parameter">
+            <field name="key">sgc_attendance_deduction.grace_minutes</field>
+            <field name="value">30</field>
+        </record>
 
         <record id="rule_att_late" model="hr.salary.rule">
             <field name="name">Late arrival / early leave deduction</field>
@@ -16,7 +21,7 @@
             <field name="condition_select">none</field>
             <field name="amount_select">code</field>
             <field name="amount_python_compute">result = -((inputs.ATT_LATE_MIN.amount if inputs.ATT_LATE_MIN else 0.0) * contract.wage / 30.0 / (contract.resource_calendar_id.hours_per_day or 9.0) / 60.0)</field>
-            <field name="note">Gross / 30 / hours per day / 60 per minute late or early (past the 15-minute grace, every minute counts).</field>
+            <field name="note">Gross / 30 / hours per day / 60 per minute late or early (past the grace period, every minute counts).</field>
         </record>
         <record id="input_att_late_min" model="hr.rule.input">
             <field name="name">Late arrival / early leave (minutes)</field>

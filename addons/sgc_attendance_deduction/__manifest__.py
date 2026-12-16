@@ -1,6 +1,6 @@
 {
     "name": "SGC Attendance Deductions",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "category": "Human Resources/Payroll",
     "summary": "Flags late arrival, early leave and absence against the working schedule "
                "and deducts them on the payslip; approved time off is never flagged",
