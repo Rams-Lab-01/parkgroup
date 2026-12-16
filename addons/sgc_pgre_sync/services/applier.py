@@ -18,6 +18,7 @@ from .applier_base import (
 from .applier_crm import CrmMixin
 from .applier_move import MoveMixin
 from .applier_payment import PaymentMixin
+from .applier_reconcile import ReconcileMixin
 
 _logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ def _is_retryable(exc):
     return any(marker in text for marker in RETRYABLE_MARKERS)
 
 
-class PgreApplier(PgreApplierBase, MoveMixin, PaymentMixin, CrmMixin):
+class PgreApplier(PgreApplierBase, MoveMixin, PaymentMixin, ReconcileMixin, CrmMixin):
     """Composite applier combining move, payment, CRM and inventory logic."""
 
     def apply_records(self, model, records):

@@ -273,9 +273,9 @@ class PgreSyncCommon(common.TransactionCase):
             cls._params.search([('key', '=', key)]).unlink()
         super().tearDownClass()
 
-    def _applier(self, fake, dry_run=False):
+    def _applier(self, fake, dry_run=False, bound_only=True):
         from odoo.addons.sgc_pgre_sync.services.applier import PgreApplier
-        return PgreApplier(self.env, fake, dry_run=dry_run)
+        return PgreApplier(self.env, fake, dry_run=dry_run, bound_only=bound_only)
 
     @classmethod
     def unique_pgre_id(cls, model):

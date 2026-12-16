@@ -8,10 +8,27 @@ pgre_property_id and a difference is logged as a conflict for review.
 import logging
 
 from .applier import PgreApplier
+from .specs import get_config
 
 _logger = logging.getLogger(__name__)
 
 MODELS = ('account.payment', 'account.move')
+
+#: Local ids deliberately removed from a unit by a data repair. The fill-only
+#: backfill must never put them back; configure comma/space separated ids in
+#: ``pgre_sync.backfill_exclude_vps_ids``.
+EXCLUDE_PARAM = 'pgre_sync.backfill_exclude_vps_ids'
+
+
+def _excluded_vps_ids(env):
+    raw = get_config(env, EXCLUDE_PARAM, '') or ''
+    ids = set()
+    for token in raw.replace(',', ' ').split():
+        try:
+            ids.add(int(token))
+        except ValueError:
+            continue
+    return ids
 
 
 def backfill_units(env, remote=None, dry_run=True):
@@ -21,14 +38,19 @@ def backfill_units(env, remote=None, dry_run=True):
         remote.authenticate()
     applier = PgreApplier(env, remote, dry_run=dry_run)
     binding_model = env['pgre.sync.binding']
+    excluded = _excluded_vps_ids(env)
     totals = {}
     for model in MODELS:
-        counts = totals[model] = {'checked': 0, 'filled': 0, 'same': 0, 'differs': 0, 'unmapped': 0}
+        counts = totals[model] = {'checked': 0, 'filled': 0, 'same': 0, 'differs': 0,
+                                  'unmapped': 0, 'excluded': 0}
         rows = remote.search_read(model, [['property_id', '!=', False]], ['property_id'], batch=1000)
         unit_of = {row['id']: row['property_id'] for row in rows}
         for binding in binding_model.search([('model', '=', model), ('pgre_id', 'in', list(unit_of))]):
             record = env[model].browse(binding.vps_id)
             if not record.exists():
+                continue
+            if record.id in excluded:
+                counts['excluded'] += 1
                 continue
             counts['checked'] += 1
             unit = applier.resolve_unit(unit_of[binding.pgre_id])

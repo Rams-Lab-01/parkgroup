@@ -24,6 +24,10 @@ class PgreSyncBinding(models.Model):
     last_applied = fields.Datetime(string='Last Applied')
     last_error = fields.Text(string='Last Error')
     note = fields.Char(string='Note')
+    mirror_snapshot = fields.Text(
+        string='Mirror Snapshot',
+        help='JSON of the mirrored business fields as the last apply left them. '
+             'A conflict is raised only when the local record no longer matches it.')
 
     _pgre_id_unique = models.Constraint(
         'UNIQUE(model, pgre_id)', 'Binding for this model and PGRE ID already exists.')
@@ -56,3 +60,21 @@ class PgreSyncBinding(models.Model):
     def for_vps(self, model, vps_id):
         """Return binding record for model+vps_id or empty recordset."""
         return self.search([('model', '=', model), ('vps_id', '=', vps_id)], limit=1)
+
+    def action_resolve_review(self):
+        """Clear needs_review on the selected bindings after a human looked.
+
+        needs_review is sticky (guardrail A3): no successful apply downgrades it,
+        only this action does.
+        """
+        bindings = self.filtered(lambda b: b.state == 'needs_review')
+        if not bindings:
+            return False
+        log = self.env['pgre.sync.log']
+        for binding in bindings:
+            binding.write({'state': 'synced', 'last_error': False})
+            log.log(model=binding.model, pgre_id=binding.pgre_id,
+                    vps_id=binding.vps_id, action='write', dry_run=False,
+                    summary='needs_review cleared by hand on %s pgre #%s (vps #%s).'
+                            % (binding.model, binding.pgre_id, binding.vps_id))
+        return True

@@ -268,6 +268,61 @@ class PgreSyncRunner(models.Model):
             'view_mode': 'list,form',
         }
 
+    @api.model
+    def run_match_allocations(self, dry_run=True, pgre_ids=None, bound_only=True):
+        """Copy PGRE's payment allocations (Phase B). Dry run by default.
+
+        bound_only=True copies only the highest-confidence tier (the local
+        document is the bound mirror of the PGRE document); False also
+        evaluates the contract + amount inference, for diagnosis only.
+        """
+        if not self._engine_enabled():
+            self._log_info('Sync engine is disabled (pgre_sync.enabled != True).')
+            return None
+        try:
+            remote = self._build_remote()
+            remote.authenticate()
+        except Exception as exc:
+            self.env['pgre.sync.log'].log_error(
+                model='account.payment', pgre_id=0, vps_id=0, dry_run=dry_run,
+                summary='Allocation match aborted: cannot reach PGRE source.', error=exc)
+            return None
+        from ..services.applier import PgreApplier
+        applier = PgreApplier(self.env, remote, dry_run=dry_run, bound_only=bound_only)
+        totals = applier.match_all_allocations(pgre_ids=pgre_ids)
+        self.env['pgre.sync.log'].log_info(
+            model='account.payment', pgre_id=0, vps_id=0, dry_run=dry_run,
+            summary='Allocation match%s: %s payment(s) checked, %s allocation(s) %s.'
+                    % (' (dry run)' if dry_run else '', totals['payments'],
+                       totals['applied'], 'would apply' if dry_run else 'applied'),
+            payload=totals)
+        return totals
+
+    @api.model
+    def action_resolve_review(self):
+        """Clear needs_review on the bindings selected in the list view."""
+        ids = self.env.context.get('active_ids') or []
+        bindings = self.env['pgre.sync.binding'].browse(ids)
+        if not bindings.action_resolve_review():
+            self._log_info('No needs_review binding among the selected rows.')
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'PGRE Sync Bindings',
+            'res_model': 'pgre.sync.binding',
+            'view_mode': 'list,form',
+            'domain': [('id', 'in', ids)],
+        }
+
+    def action_match_allocations(self):
+        self.ensure_one()
+        self.run_match_allocations(dry_run=True)
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'PGRE Sync Log',
+            'res_model': 'pgre.sync.log',
+            'view_mode': 'list,form',
+        }
+
     def action_run_reconcile(self):
         self.ensure_one()
         self.run_reconcile()

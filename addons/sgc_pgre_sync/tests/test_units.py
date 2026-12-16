@@ -112,3 +112,17 @@ class TestLegacyUnit(PgreSyncCommon):
         again = backfill_units(self.env, remote, dry_run=False)
         self.assertEqual(again['models'][PAYMENT]['differs'], 1)
         self.assertEqual(payment.property_id, self.other_unit)
+
+    def test_backfill_respects_exclusion_parameter(self):
+        """A unit removed by a data repair is never refilled by the backfill."""
+        self._applier(FakeClient()).apply_records(PAYMENT, [self._payment(template=False)])
+        payment = self._mirror_payment()
+        self.assertFalse(payment.property_id)
+        self.env['ir.config_parameter'].sudo().set_param(
+            'pgre_sync.backfill_exclude_vps_ids', str(payment.id))
+        remote = FakeClient(payments=[{'id': SRC_PAYMENT_ID, 'property_id': [901, 'unit']}],
+                            templates=TEMPLATES)
+        res = backfill_units(self.env, remote, dry_run=False)
+        self.assertEqual(res['models'][PAYMENT]['excluded'], 1)
+        self.assertEqual(res['models'][PAYMENT]['filled'], 0)
+        self.assertFalse(payment.property_id)

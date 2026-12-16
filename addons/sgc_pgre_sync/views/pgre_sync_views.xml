@@ -7,6 +7,11 @@
         <field name="arch" type="xml">
             <list decoration-danger="state in ('needs_review', 'conflict', 'deleted_source')"
                   decoration-muted="state == 'deleted_source'">
+                <header>
+                    <button name="action_resolve_review" type="object" string="Resolve Review"
+                            class="btn-secondary"
+                            confirm="Clear needs_review on the selected bindings?"/>
+                </header>
                 <field name="model"/>
                 <field name="pgre_id"/>
                 <field name="vps_id"/>
@@ -24,6 +29,10 @@
         <field name="model">pgre.sync.binding</field>
         <field name="arch" type="xml">
             <form>
+                <header>
+                    <button name="action_resolve_review" type="object" string="Resolve Review"
+                            class="btn-secondary" invisible="state != 'needs_review'"/>
+                </header>
                 <sheet>
                     <group>
                         <group>
@@ -118,6 +127,8 @@
                             class="btn-primary"/>
                     <button name="action_run_reconcile" type="object" string="Run Reconcile Now"/>
                     <button name="action_dry_run_diff" type="object" string="Dry-run Diff"/>
+                    <button name="action_match_allocations" type="object"
+                            string="Match Allocations (dry run)"/>
                 </header>
                 <sheet>
                     <group>

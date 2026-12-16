@@ -1,5 +1,6 @@
 """PGRE Sync applier: account.move paths."""
 
+import json
 import logging
 
 from odoo import fields
@@ -164,6 +165,16 @@ class MoveMixin:
                 binding.unlink()
             return self.apply_move(record, None)
         self.conflict_guard(binding, move)
+        if source_state == 'draft' and move.state == 'posted':
+            # A2: the source went back to draft. Nothing at all may be written to
+            # the posted mirror (ref/partner included) - flag it and stop.
+            if not self.dry_run and binding.state != 'conflict':
+                binding.state = 'needs_review'
+            self._log('conflict', 'Source move pgre #%s went back to draft while the '
+                      'VPS copy %s is posted - nothing written, needs review.'
+                      % (pgre_id, move.name or move.id),
+                      model='account.move', pgre_id=pgre_id, vps_id=move.id)
+            return 'parked'
         self.fill_blank_unit(move, header_vals)
 
         if self.dry_run:
@@ -427,11 +438,25 @@ class MoveMixin:
             'source_write_date': source_write_date_str(record),
             'last_applied': fields.Datetime.now(),
             'last_error': False,
+            'mirror_snapshot': json.dumps(self.mirror_snapshot(move)),
         }
-        if binding.state != 'conflict':
+        if binding.state not in ('conflict', 'needs_review'):
             vals['state'] = 'synced'
         binding.write(vals)
         return mutated
+
+    def cancelled_binding_vals(self, record, binding, move):
+        """Binding values for a mirror cancelled with its source.
+
+        needs_review stays sticky (A3): only action_resolve_review clears it.
+        """
+        vals = {'last_error': False,
+                'source_write_date': source_write_date_str(record),
+                'last_applied': fields.Datetime.now(),
+                'mirror_snapshot': json.dumps(self.mirror_snapshot(move))}
+        if binding.state not in ('conflict', 'needs_review'):
+            vals['state'] = 'synced'
+        return vals
 
     def handle_cancel(self, record, binding, move, pgre_id):
         if move.state == 'draft':
@@ -443,9 +468,7 @@ class MoveMixin:
             self._log('delete', 'Source move pgre #%s is cancelled; draft mirror removed.'
                       % pgre_id, model='account.move', pgre_id=pgre_id, vps_id=move.id)
         elif move.state == 'cancel':
-            binding.write({'state': 'synced', 'last_error': False,
-                           'source_write_date': source_write_date_str(record),
-                           'last_applied': fields.Datetime.now()})
+            binding.write(self.cancelled_binding_vals(record, binding, move))
             self._log('skip', 'Source move pgre #%s is cancelled and so is the VPS copy %s.'
                       % (pgre_id, move.name),
                       model='account.move', pgre_id=pgre_id, vps_id=move.id)
@@ -454,9 +477,7 @@ class MoveMixin:
             if not self.dry_run:
                 move.button_draft()
                 move.button_cancel()
-                binding.write({'state': 'synced', 'last_error': False,
-                               'source_write_date': source_write_date_str(record),
-                               'last_applied': fields.Datetime.now()})
+                binding.write(self.cancelled_binding_vals(record, binding, move))
             self._log('write', 'Source move pgre #%s is cancelled; the VPS copy %s had '
                       'nothing applied to it and was cancelled too.' % (pgre_id, move.name),
                       model='account.move', pgre_id=pgre_id, vps_id=move.id)

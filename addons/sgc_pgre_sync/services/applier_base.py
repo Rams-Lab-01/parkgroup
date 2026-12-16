@@ -7,6 +7,7 @@ and the field-diff helper. Model-specific behaviour lives in
 """
 
 import datetime
+import json
 import logging
 import re
 import traceback
@@ -22,6 +23,19 @@ COMMIT_EVERY = 25
 
 #: pgre emirate tags -> the local UAE chart's ('5% DB' is the local '5% DU').
 TAX_EMIRATE_ALIASES = {'DB': 'DU', 'AD': 'AZ'}
+
+#: The business fields the sync mirrors. A conflict means "a human changed one
+#: of these after the last apply" - never "the row was touched" (reconciling a
+#: payment writes is_reconciled/is_matched and bumps write_date).
+#: 'state' is deliberately NOT mirrored for payments: reconciling a receipt
+#: moves it in_process -> paid without anyone editing it, and A1 must not read
+#: that as a local edit. A source that went back to draft is A2's own guard.
+MIRROR_FIELDS = {
+    'account.payment': ('partner_id', 'amount', 'date', 'journal_id',
+                        'company_id', 'memo'),
+    'account.move': ('partner_id', 'amount_total', 'date', 'journal_id',
+                     'company_id', 'ref', 'state'),
+}
 
 
 def norm_name(name):
@@ -142,10 +156,13 @@ def _split_code(label):
 class PgreApplierBase:
     """Construction, logging, dependency resolution and shared diff helpers."""
 
-    def __init__(self, env, remote, dry_run=True, capture=None):
+    def __init__(self, env, remote, dry_run=True, capture=None, bound_only=True):
         self.env = env
         self.remote = remote
         self.dry_run = dry_run
+        # Phase B confidence gate (owner, 8 Dec): an allocation is copied only
+        # when the local document is the bound mirror of the PGRE document.
+        self.bound_only = bound_only
         self.binding_model = env['pgre.sync.binding']
         self.log_model = env['pgre.sync.log']
         # When capture is a list, log rows are buffered in memory instead of
@@ -631,19 +648,57 @@ class PgreApplierBase:
             return move
         return Move.browse()
 
+    def mirror_snapshot(self, vps_record):
+        """The mirrored business fields of a local record, JSON-safe."""
+        values = {}
+        for name in MIRROR_FIELDS.get(vps_record._name, ()):
+            if name not in vps_record._fields:
+                continue
+            value = vps_record[name]
+            if hasattr(value, 'id'):
+                value = value.id
+            elif isinstance(value, float):
+                value = round(value, 2)
+            elif value is not None and not isinstance(value, (int, bool, str)):
+                value = str(value)
+            values[name] = value or False
+        return values
+
+    def mirror_drift(self, binding, vps_record):
+        """Mirrored business fields whose local value no longer matches the last
+        apply. None when the binding has no snapshot yet (bound before
+        19.0.2.0.0), so the caller can fall back to the old rule."""
+        if not binding.mirror_snapshot:
+            return None
+        try:
+            snapshot = json.loads(binding.mirror_snapshot)
+        except ValueError:
+            return None
+        current = self.mirror_snapshot(vps_record)
+        return [name for name, value in snapshot.items() if current.get(name) != value]
+
     def conflict_guard(self, binding, vps_record):
         """Detect local edits made after the last sync apply. Source wins; the
-        overwrite is recorded as a conflict so nothing forks silently."""
+        overwrite is recorded as a conflict so nothing forks silently.
+
+        A conflict is a human changing a field the sync mirrors, not a row that
+        was merely written (reconciling a payment bumps write_date through the
+        stored is_reconciled/is_matched computes)."""
         if not binding.last_applied or not vps_record.write_date:
             return
-        if vps_record.write_date > binding.last_applied:
-            binding.state = 'conflict'
-            self._log('conflict',
-                      'Local edit detected on %s (pgre #%s, vps #%s); source wins and '
-                      'the local change will be overwritten.'
-                      % (vps_record._name, binding.pgre_id, vps_record.id),
-                      model=vps_record._name, pgre_id=binding.pgre_id,
-                      vps_id=vps_record.id)
+        if vps_record.write_date <= binding.last_applied:
+            return
+        drift = self.mirror_drift(binding, vps_record)
+        if drift is not None and not drift:
+            return
+        detail = ' (%s)' % ', '.join(drift) if drift else ''
+        binding.state = 'conflict'
+        self._log('conflict',
+                  'Local edit detected on %s (pgre #%s, vps #%s)%s; source wins and '
+                  'the local change will be overwritten.'
+                  % (vps_record._name, binding.pgre_id, vps_record.id, detail),
+                  model=vps_record._name, pgre_id=binding.pgre_id,
+                  vps_id=vps_record.id)
 
     def changed_fields(self, vps_record, vals):
         """Names of vals keys whose value differs on the VPS record.

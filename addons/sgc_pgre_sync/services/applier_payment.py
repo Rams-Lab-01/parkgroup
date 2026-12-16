@@ -1,5 +1,7 @@
 """PGRE Sync applier: account.payment paths."""
 
+import json
+
 from .applier_base import DependencyMissing, m2o, source_write_date_str
 
 #: Odoo 19 dropped account.payment's 'posted' state in favour of 'in_process'
@@ -15,6 +17,14 @@ class PaymentMixin:
 
     # -- entry point -------------------------------------------------------
     def apply_payment(self, record, binding):
+        outcome = self._apply_payment(record, binding)
+        if outcome in ('created', 'updated'):
+            # PGRE knows which document this receipt settles; copy that
+            # allocation instead of guessing locally (Phase B).
+            self.match_allocations(record.get('id'))
+        return outcome
+
+    def _apply_payment(self, record, binding):
         tag = self.company_tag(record.get('company_id'))
         vals = self.payment_vals(record, tag)
         source_state = record.get('state') or 'draft'
@@ -25,6 +35,9 @@ class PaymentMixin:
             existing = self.find_equivalent_payment(record, vals)
             if existing:
                 return self.bind_existing_payment(record, existing)
+            twin = self.find_recreated_twin(record, vals)
+            if twin:
+                return self.park_recreated_twin(record, twin)
             self.create_payment(record, vals, tag, source_state)
             return 'created'
         # A binding whose vps_id is not a live account.payment (deleted, or
@@ -38,7 +51,58 @@ class PaymentMixin:
             existing = self.find_equivalent_payment(record, vals)
             if existing:
                 return self.bind_existing_payment(record, existing)
+            twin = self.find_recreated_twin(record, vals)
+            if twin:
+                return self.park_recreated_twin(record, twin)
         return self.update_payment(record, binding, vals, source_state)
+
+    # -- cancel-then-recreate guard (A4) -----------------------------------
+    def find_recreated_twin(self, record, vals):
+        """A local payment for the same cash whose own PGRE twin was cancelled.
+
+        PGRE cancels a payment and issues a new one (new id, new number), so the
+        legacy name no longer matches and every duplicate guard passes: the poll
+        then books the same cash twice. Same company + partner + amount + date +
+        type, and the local row is cancelled or its binding is
+        deleted_source/needs_review.
+        """
+        Payment = self.env['account.payment'].sudo()
+        amount = vals.get('amount') or 0.0
+        if amount <= 0:
+            return Payment.browse()
+        domain = [
+            ('company_id', '=', vals.get('company_id')),
+            ('payment_type', '=', vals.get('payment_type') or 'inbound'),
+            ('amount', '=', amount),
+        ]
+        if vals.get('partner_id'):
+            domain.append(('partner_id', '=', vals['partner_id']))
+        if vals.get('date'):
+            domain.append(('date', '=', vals['date']))
+        for payment in Payment.search(domain, limit=50):
+            if payment.state in CANCELLED_SOURCE_STATES:
+                return payment
+            binding = self.binding_model.for_vps('account.payment', payment.id)
+            if binding and binding.state in ('deleted_source', 'needs_review'):
+                return payment
+        return Payment.browse()
+
+    def park_recreated_twin(self, record, twin):
+        """Park a cancel-then-recreate instead of booking the cash twice.
+
+        Deliberately creates no binding: a binding anchored on the cancelled
+        twin would make the engine adopt it as the mirror of the new source and
+        overwrite/cancel it on the next poll. The park is logged as 'Parked %',
+        which the poll retries every cycle until a human resolves it.
+        """
+        self._log('conflict',
+                  'Parked account.payment pgre #%s (%s %s %s): the same cash is already '
+                  'booked locally as %s (vps #%s, state=%s) whose PGRE twin was '
+                  'cancelled - decide by hand which one is real.'
+                  % (record.get('id'), record.get('payment_type'), record.get('amount'),
+                     record.get('date'), twin.name or twin.id, twin.id, twin.state),
+                  model='account.payment', pgre_id=record.get('id'), vps_id=twin.id)
+        return 'parked'
 
     # -- duplicate guard ---------------------------------------------------
     def find_equivalent_move(self, record, vals):
@@ -118,9 +182,10 @@ class PaymentMixin:
 
     def bind_existing_payment(self, record, payment):
         """Bind the source receipt to the local payment and skip creation."""
-        self.binding_model.bind(
+        binding = self.binding_model.bind(
             'account.payment', record.get('id'), payment.id,
             source_write_date_str(record))
+        binding.write({'mirror_snapshot': json.dumps(self.mirror_snapshot(payment))})
         self._log(
             'skip',
             'account.payment (pgre #%s, %s %s %s) already exists as %s; '
@@ -217,6 +282,16 @@ class PaymentMixin:
                                 source_state)
             return 'created'
         self.conflict_guard(binding, payment)
+        if source_state == 'draft' and payment.state in POSTED_LOCAL_STATES:
+            # A2: the source went back to draft. Nothing at all may be written to
+            # the posted mirror (header fields included) - flag it and stop.
+            if not self.dry_run and binding.state != 'conflict':
+                binding.state = 'needs_review'
+            self._log('conflict', 'Source payment pgre #%s went back to draft while '
+                      'VPS copy %s is posted - nothing written, needs review.'
+                      % (pgre_id, payment.name or payment.id),
+                      model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
+            return 'parked'
         self.fill_blank_unit(payment, vals)
         if payment.state != 'draft':
             # Odoo refuses to re-point the journal items of a posted payment.
@@ -269,9 +344,12 @@ class PaymentMixin:
                           'removed.' % pgre_id,
                           model='account.payment', pgre_id=pgre_id, vps_id=payment.id)
                 return True
-            done = {'state': 'synced', 'last_error': False,
+            done = {'last_error': False,
                     'source_write_date': source_write_date_str(record),
-                    'last_applied': fields.Datetime.now()}
+                    'last_applied': fields.Datetime.now(),
+                    'mirror_snapshot': json.dumps(self.mirror_snapshot(payment))}
+            if binding.state not in ('conflict', 'needs_review'):
+                done['state'] = 'synced'
             if payment.state in ('canceled', 'cancel', 'cancelled', 'rejected'):
                 binding.write(done)
                 self._log('skip', 'Source payment pgre #%s is cancelled and so is the VPS '
@@ -311,8 +389,9 @@ class PaymentMixin:
             'source_write_date': source_write_date_str(record),
             'last_applied': fields.Datetime.now(),
             'last_error': False,
+            'mirror_snapshot': json.dumps(self.mirror_snapshot(payment)),
         }
-        if binding.state != 'conflict':
+        if binding.state not in ('conflict', 'needs_review'):
             vals['state'] = 'synced'
         binding.write(vals)
         return mutated

@@ -17,6 +17,57 @@ from . import specs
 
 _logger = logging.getLogger(__name__)
 
+#: Owner rule (A6): cash/bank is never reconciled against a bank/cash-book line.
+LIQUIDITY_TYPES = ('asset_cash', 'asset_bank', 'liability_credit_card')
+#: A5 worklist cap per model; the sweep reports, it never cancels or unlinks.
+SAME_KEY_LOG_LIMIT = 200
+
+
+def liquidity_refusal(lines):
+    """Reason these account.move.line rows may not be reconciled, else ''."""
+    for line in lines:
+        if line.account_id.account_type in LIQUIDITY_TYPES:
+            return 'a cash/bank account is involved (%s)' % line.account_id.display_name
+    return ''
+
+
+def same_key_groups(env, model, limit=SAME_KEY_LOG_LIMIT):
+    """Groups of live rows sharing company + partner + amount + date."""
+    if model == 'account.payment':
+        table, amount = 'account_payment', 'amount'
+        where = "state NOT IN ('cancel', 'cancelled')"
+    else:
+        table, amount = 'account_move', 'amount_total'
+        where = "state = 'posted' AND move_type = 'entry'"
+    env.cr.execute(
+        'SELECT company_id, partner_id, date, %(a)s AS amount, '
+        'array_agg(id ORDER BY id) AS ids FROM %(t)s '
+        'WHERE %(w)s AND partner_id IS NOT NULL '
+        'GROUP BY company_id, partner_id, date, %(a)s '
+        'HAVING count(*) > 1 ORDER BY count(*) DESC, date DESC LIMIT %(l)s'
+        % {'a': amount, 't': table, 'w': where, 'l': int(limit)})
+    return env.cr.dictfetchall()
+
+
+def report_same_key(env, log_model):
+    """A5: log the look-alike groups as a worklist for a human. Returns groups."""
+    total = 0
+    for model in ('account.payment', 'account.move'):
+        groups = same_key_groups(env, model)
+        total += len(groups)
+        log_model.log(model=model, pgre_id=0, vps_id=0, action='conflict', dry_run=False,
+                      summary='Same-key worklist %s: %d group(s) share company+partner+'
+                              'amount+date; nothing cancelled, review by hand.'
+                              % (model, len(groups)))
+        for group in groups:
+            log_model.log(model=model, pgre_id=0, vps_id=0, action='info', dry_run=False,
+                          summary='Same-key group %s company=%s partner=%s date=%s '
+                                  'amount=%s: vps ids %s.'
+                                  % (model, group['company_id'], group['partner_id'],
+                                     group['date'], group['amount'],
+                                     ', '.join(str(i) for i in group['ids'])))
+    return total
+
 
 def _source_ids(remote, model):
     """Every source id still present, honouring the model's read options.
@@ -208,8 +259,15 @@ def run_reconcile(env, remote=None):
             _logger.exception('PGRE verify failed for %s', model)
             log_model.log_error(model=model, pgre_id=0, vps_id=0, dry_run=False,
                                 summary='Verify failed for %s' % model, error=exc)
+    try:
+        totals['same_key'] = report_same_key(env, log_model)
+    except Exception as exc:
+        _logger.exception('PGRE same-key sweep failed')
+        log_model.log_error(model=None, pgre_id=0, vps_id=0, dry_run=False,
+                            summary='Same-key sweep failed', error=exc)
     summary = ('bindings=%(bindings)d deleted=%(deleted)d flagged=%(flagged)d '
-               'dropped=%(dropped)d' % totals) + ' drift=%d' % totals.get('drift', 0)
+               'dropped=%(dropped)d' % totals) + ' drift=%d' % totals.get('drift', 0) \
+        + ' same_key=%d' % totals.get('same_key', 0)
     _logger.info('PGRE reconcile: %s', summary)
     cursor_model = env['pgre.sync.cursor']
     for model in specs.WATCHED:
