@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sale_contract_form_view" model="ir.ui.view">
+        <field name="name">sale.contract.form.hr.commission</field>
+        <field name="model">sale.contract</field>
+        <field name="inherit_id" ref="sgc_property_lead_journey.sale_contract_form_view_journey"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='lead_id']" position="after">
+                <field name="closed_by_id" options="{'no_create': True, 'no_open': True}"/>
+            </xpath>
+            <xpath expr="//page[@name='commission']//button[@name='action_generate_commission_bills']" position="after">
+                <button name="action_fill_commission_from_hr" type="object" string="Fill from HR Contracts"
+                        class="btn btn-secondary ms-1"
+                        invisible="state not in ('spa_signed', 'certificate_issued', 'in_progress', 'handover')"/>
+            </xpath>
+            <!-- the notebook is nowrap: without this the reason runs off the page and cannot be read -->
+            <xpath expr="//div[field[@name='commission_ineligible_reason']]" position="attributes">
+                <attribute name="class" add="text-wrap" separator=" "/>
+            </xpath>
+            <xpath expr="//page[@name='commission']/field[@name='commission_line_ids']" position="before">
+                <div class="alert alert-info text-wrap" role="status" invisible="not hr_commission_notice">
+                    <field name="hr_commission_notice" nolabel="1" readonly="1"/>
+                </div>
+            </xpath>
+            <xpath expr="//field[@name='commission_line_ids']/list/field[@name='partner_id']" position="attributes">
+                <attribute name="readonly">from_hr and id and not can_override_hr</attribute>
+            </xpath>
+            <xpath expr="//field[@name='commission_line_ids']/list/field[@name='computation_type']" position="attributes">
+                <attribute name="readonly">from_hr and not (can_override_hr and hr_override_reason)</attribute>
+            </xpath>
+            <xpath expr="//field[@name='commission_line_ids']/list/field[@name='commission_percentage']" position="attributes">
+                <attribute name="readonly">from_hr and not (can_override_hr and hr_override_reason)</attribute>
+            </xpath>
+            <xpath expr="//field[@name='commission_line_ids']/list/field[@name='commission_fixed_amount']" position="attributes">
+                <attribute name="readonly">from_hr and not (can_override_hr and hr_override_reason)</attribute>
+            </xpath>
+            <xpath expr="//field[@name='commission_line_ids']/list/field[@name='commission_fixed_amount']" position="after">
+                <field name="can_override_hr" column_invisible="1"/>
+                <field name="from_hr" string="HR" optional="show" width="45px"/>
+                <field name="hr_override_reason" optional="show" readonly="not from_hr or not can_override_hr"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_commission_line_form" model="ir.ui.view">
+        <field name="name">property.commission.line.form.hr.commission</field>
+        <field name="model">property.commission.line</field>
+        <field name="inherit_id" ref="sgc_sales_compliance_gate.view_commission_line_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='sgc_commission_main']" position="inside">
+                <field name="can_override_hr" invisible="1"/>
+                <field name="from_hr"/>
+                <field name="hr_version_id" invisible="not from_hr" groups="hr.group_hr_user"/>
+                <field name="hr_override_reason" invisible="not from_hr" readonly="not can_override_hr"/>
+            </xpath>
+            <xpath expr="//field[@name='partner_id']" position="attributes">
+                <attribute name="readonly">from_hr and id and not can_override_hr</attribute>
+            </xpath>
+            <xpath expr="//field[@name='computation_type']" position="attributes">
+                <attribute name="readonly">from_hr and not (can_override_hr and hr_override_reason)</attribute>
+            </xpath>
+            <xpath expr="//field[@name='commission_percentage']" position="attributes">
+                <attribute name="readonly">from_hr and not (can_override_hr and hr_override_reason)</attribute>
+            </xpath>
+            <xpath expr="//field[@name='commission_fixed_amount']" position="attributes">
+                <attribute name="readonly">from_hr and not (can_override_hr and hr_override_reason)</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

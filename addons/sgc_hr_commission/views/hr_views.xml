@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_employee_form" model="ir.ui.view">
+        <field name="name">hr.employee.form.commission</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='payroll_information']//separator[@name='schedule']" position="before">
+                <separator name="commission" string="Commission"/>
+                <field name="commission_eligible"/>
+                <label for="commission_rate" invisible="not commission_eligible"/>
+                <div class="o_row" name="commission_rate" invisible="not commission_eligible">
+                    <field name="commission_rate" class="oe_inline o_hr_narrow_field" nolabel="1"/>
+                    <span>% of the sale price</span>
+                </div>
+                <label for="commission_team_rate" invisible="not commission_eligible"/>
+                <div class="o_row" name="commission_team_rate" invisible="not commission_eligible">
+                    <field name="commission_team_rate" class="oe_inline o_hr_narrow_field" nolabel="1"/>
+                    <span>% of the sale price</span>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="hr_contract_template_form_view" model="ir.ui.view">
+        <field name="name">hr.contract.template.form.commission</field>
+        <field name="model">hr.version</field>
+        <field name="inherit_id" ref="hr.hr_contract_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='salary_info']/group[@name='contract']" position="after">
+                <group name="commission" string="Commission">
+                    <field name="commission_eligible"/>
+                    <field name="commission_rate" invisible="not commission_eligible"/>
+                    <field name="commission_team_rate" invisible="not commission_eligible"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>
