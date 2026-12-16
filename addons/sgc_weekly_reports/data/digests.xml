@@ -18,9 +18,18 @@
         <field name="kpi_sgc_spa_value" eval="True"/>
         <field name="kpi_sgc_collected" eval="True"/>
         <field name="kpi_sgc_overdue" eval="True"/>
-        <field name="kpi_sgc_cash" eval="True"/>
         <field name="kpi_sgc_leads_waiting" eval="True"/>
-        <field name="kpi_sgc_active_users" eval="True"/>
+        <field name="kpi_sgc_leads_lost" eval="True"/>
+        <field name="kpi_sgc_invoiced" eval="True"/>
+        <field name="kpi_sgc_cheques_bounced" eval="True"/>
+        <field name="kpi_sgc_unallocated" eval="True"/>
+        <field name="kpi_sgc_ready_cash" eval="True"/>
+        <field name="kpi_sgc_escrow" eval="True"/>
+        <field name="kpi_sgc_commitments" eval="True"/>
+        <field name="kpi_sgc_forecast" eval="True"/>
+        <field name="kpi_sgc_negotiation" eval="True"/>
+        <field name="kpi_sgc_negotiation_value" eval="True"/>
+        <field name="kpi_sgc_paid_out" eval="True"/>
     </record>
     <record id="digest_finance" model="digest.digest">
         <field name="name">Weekly Finance Digest</field>
@@ -32,10 +41,17 @@
         <field name="kpi_sgc_collected" eval="True"/>
         <field name="kpi_sgc_invoiced" eval="True"/>
         <field name="kpi_sgc_overdue" eval="True"/>
-        <field name="kpi_sgc_cash" eval="True"/>
         <field name="kpi_sgc_bills_due" eval="True"/>
         <field name="kpi_sgc_cheques_due" eval="True"/>
         <field name="kpi_sgc_unmatched" eval="True"/>
+        <field name="kpi_sgc_paid_out" eval="True"/>
+        <field name="kpi_sgc_cheques_bounced" eval="True"/>
+        <field name="kpi_sgc_unallocated" eval="True"/>
+        <field name="kpi_sgc_drafts" eval="True"/>
+        <field name="kpi_sgc_ready_cash" eval="True"/>
+        <field name="kpi_sgc_escrow" eval="True"/>
+        <field name="kpi_sgc_commitments" eval="True"/>
+        <field name="kpi_sgc_forecast" eval="True"/>
     </record>
     <record id="digest_sales" model="digest.digest">
         <field name="name">Weekly Sales Digest</field>
@@ -52,6 +68,12 @@
         <field name="kpi_sgc_leads_waiting" eval="True"/>
         <field name="kpi_sgc_followups_overdue" eval="True"/>
         <field name="kpi_sgc_visitors" eval="True"/>
+        <field name="kpi_sgc_leads_lost" eval="True"/>
+        <field name="kpi_sgc_pipeline" eval="True"/>
+        <field name="kpi_sgc_units_available" eval="True"/>
+        <field name="kpi_sgc_walkin_leads" eval="True"/>
+        <field name="kpi_sgc_negotiation" eval="True"/>
+        <field name="kpi_sgc_negotiation_value" eval="True"/>
     </record>
     <record id="digest_marketing" model="digest.digest">
         <field name="name">Weekly Marketing Digest</field>
@@ -66,6 +88,9 @@
         <field name="kpi_sgc_visitors" eval="True"/>
         <field name="kpi_sgc_eois" eval="True"/>
         <field name="kpi_sgc_spa_signed" eval="True"/>
+        <field name="kpi_sgc_walkin_leads" eval="True"/>
+        <field name="kpi_sgc_leads_lost" eval="True"/>
+        <field name="kpi_sgc_bookings" eval="True"/>
     </record>
     <record id="digest_hr" model="digest.digest">
         <field name="name">Weekly People Digest</field>
@@ -79,6 +104,8 @@
         <field name="kpi_sgc_on_leave" eval="True"/>
         <field name="kpi_sgc_expiring" eval="True"/>
         <field name="kpi_sgc_active_users" eval="True"/>
+        <field name="kpi_sgc_leavers" eval="True"/>
+        <field name="kpi_sgc_leave_pending" eval="True"/>
     </record>
     <record id="digest_tips_sales" model="digest.digest">
         <field name="name">Weekly Tips: Sales</field>

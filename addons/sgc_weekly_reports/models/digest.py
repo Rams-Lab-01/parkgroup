@@ -1,11 +1,10 @@
-"""Park Group weekly digests: the native digest.digest, with Park Group KPIs, a branded email and an AI line per KPI.
+"""Park Group weekly digests: the native digest.digest, with Park Group KPIs, a branded email with a small week-on-week comparison per KPI.
 
 Each digest record (Settings > Technical > Digest Emails, or Employees > Weekly Digests) picks its KPIs with the
 native checkboxes and its recipients with the native Recipients field. Park Group digests (sgc_kind set) render
 their own template, compare last week (Monday to Sunday, Dubai time) with the week before, and send through the
 configured mail server directly, only when the master switch is on and only to users who have logged in.
 """
-import json
 import logging
 import re
 from datetime import datetime, time, timedelta
@@ -13,51 +12,84 @@ from datetime import datetime, time, timedelta
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
-from .figures import numbers_in, supported
 
 _logger = logging.getLogger(__name__)
 
 PARAM_ENABLED = "sgc_weekly_reports.enabled"
 PARAM_SERVER = "sgc_weekly_reports.mail_server_id"
-AGENT_NAME = "PARK Weekly Report Writer"
 DUBAI = timedelta(hours=4)
 DEPARTMENTS = [("all", "Everyone"), ("sales", "Sales"), ("finance", "Finance"), ("marketing", "Marketing"),
                ("hr", "HR"), ("admin", "Admin and reception"), ("management", "Management")]
 
-# field -> (money, snapshot, up_is_good). Snapshot KPIs are a position today (no week-on-week change).
+# Areas in the order the email shows them.
+AREAS = [("money", "Money position"), ("sales", "Sales pipeline"), ("finance", "Money in and out last week"),
+         ("marketing", "Marketing and front desk"), ("people", "People")]
+# field -> (area, money, snapshot, up_is_good). Snapshot KPIs are a position today (no week-on-week change).
+# up_is_good None: the move is neither good nor bad, the indicator stays neutral.
+# Balances (ready cash, escrow) are not snapshots: the value is the balance at the end of last week, compared with
+# the balance a week earlier.
 KPIS = {
-    "kpi_sgc_new_leads": (False, False, True),
-    "kpi_sgc_eois": (False, False, True),
-    "kpi_sgc_bookings": (False, False, True),
-    "kpi_sgc_spa_signed": (False, False, True),
-    "kpi_sgc_spa_value": (True, False, True),
-    "kpi_sgc_leads_waiting": (False, True, False),
-    "kpi_sgc_followups_overdue": (False, True, False),
-    "kpi_sgc_visitors": (False, False, True),
-    "kpi_sgc_leads_no_source": (False, False, False),
-    "kpi_sgc_web_inquiries": (False, False, True),
-    "kpi_sgc_collected": (True, False, True),
-    "kpi_sgc_invoiced": (True, False, True),
-    "kpi_sgc_overdue": (True, True, False),
-    "kpi_sgc_cash": (True, True, True),
-    "kpi_sgc_bills_due": (True, True, False),
-    "kpi_sgc_cheques_due": (True, True, True),
-    "kpi_sgc_unmatched": (False, True, False),
-    "kpi_sgc_headcount": (False, True, True),
-    "kpi_sgc_joiners": (False, False, True),
-    "kpi_sgc_on_leave": (False, False, False),
-    "kpi_sgc_expiring": (False, True, False),
-    "kpi_sgc_active_users": (False, False, True),
+    "kpi_sgc_ready_cash": ("money", True, False, True),
+    "kpi_sgc_escrow": ("money", True, False, True),
+    "kpi_sgc_commitments": ("money", True, True, False),
+    "kpi_sgc_forecast": ("money", True, True, True),
+    "kpi_sgc_new_leads": ("sales", False, False, True),
+    "kpi_sgc_negotiation": ("sales", False, True, True),
+    "kpi_sgc_negotiation_value": ("sales", True, True, True),
+    "kpi_sgc_spa_signed": ("sales", False, False, True),
+    "kpi_sgc_spa_value": ("sales", True, False, True),
+    "kpi_sgc_leads_lost": ("sales", False, False, False),
+    "kpi_sgc_eois": ("sales", False, False, True),
+    "kpi_sgc_bookings": ("sales", False, False, True),
+    "kpi_sgc_leads_waiting": ("sales", False, True, False),
+    "kpi_sgc_followups_overdue": ("sales", False, True, False),
+    "kpi_sgc_pipeline": ("sales", False, True, True),
+    "kpi_sgc_units_available": ("sales", False, True, None),
+    "kpi_sgc_web_inquiries": ("marketing", False, False, True),
+    "kpi_sgc_visitors": ("marketing", False, False, True),
+    "kpi_sgc_walkin_leads": ("marketing", False, False, True),
+    "kpi_sgc_leads_no_source": ("marketing", False, False, False),
+    "kpi_sgc_collected": ("finance", True, False, True),
+    "kpi_sgc_invoiced": ("finance", True, False, True),
+    "kpi_sgc_paid_out": ("finance", True, False, None),
+    "kpi_sgc_cheques_bounced": ("finance", True, False, False),
+    "kpi_sgc_overdue": ("finance", True, True, False),
+    "kpi_sgc_cash": ("finance", True, True, True),
+    "kpi_sgc_bills_due": ("finance", True, True, False),
+    "kpi_sgc_cheques_due": ("finance", True, True, True),
+    "kpi_sgc_unallocated": ("finance", True, True, False),
+    "kpi_sgc_drafts": ("finance", False, True, False),
+    "kpi_sgc_unmatched": ("finance", False, True, False),
+    "kpi_sgc_joiners": ("people", False, False, True),
+    "kpi_sgc_leavers": ("people", False, False, False),
+    "kpi_sgc_on_leave": ("people", False, False, None),
+    "kpi_sgc_active_users": ("people", False, False, True),
+    "kpi_sgc_headcount": ("people", False, True, True),
+    "kpi_sgc_leave_pending": ("people", False, True, False),
+    "kpi_sgc_expiring": ("people", False, True, False),
 }
-NOTES = {  # the small line under a snapshot KPI
+# Positions today shown as scorecards (with their note) instead of in the Current position list.
+CARD_SNAPSHOTS = {"kpi_sgc_commitments", "kpi_sgc_forecast", "kpi_sgc_negotiation", "kpi_sgc_negotiation_value"}
+ESCROW = re.compile(r"escrow|retention", re.I)  # bank journals holding restricted (escrow) money
+HERO = ["kpi_sgc_collected", "kpi_sgc_spa_value", "kpi_sgc_new_leads", "kpi_sgc_web_inquiries", "kpi_sgc_joiners"]
+NOTES = {  # the small line under a position-today KPI
+    "kpi_sgc_commitments": "issued cheques not yet cleared and supplier bills due in 30 days",
+    "kpi_sgc_forecast": "customer instalments due in the next 30 days",
+    "kpi_sgc_negotiation": "deals at EOI, booked or SPA issued, not yet signed",
+    "kpi_sgc_negotiation_value": "sale value of the deals in negotiation",
     "kpi_sgc_leads_waiting": "new leads not called after 24 hours",
     "kpi_sgc_followups_overdue": "follow-ups past their date",
+    "kpi_sgc_pipeline": "opportunities still open",
+    "kpi_sgc_units_available": "units on the market",
     "kpi_sgc_overdue": "customer invoices past due",
     "kpi_sgc_cash": "bank accounts with statements loaded",
     "kpi_sgc_bills_due": "supplier bills due in the next 7 days",
     "kpi_sgc_cheques_due": "customer cheques maturing in the next 7 days",
+    "kpi_sgc_unallocated": "customer receipts not matched to an invoice",
+    "kpi_sgc_drafts": "invoices and bills still in draft",
     "kpi_sgc_unmatched": "bank statement lines not yet matched",
     "kpi_sgc_headcount": "employees today",
+    "kpi_sgc_leave_pending": "leave requests waiting for approval",
     "kpi_sgc_expiring": "visas, permits and contracts ending within 60 days",
 }
 
@@ -75,7 +107,7 @@ class DigestDigest(models.Model):
     _inherit = "digest.digest"
 
     sgc_kind = fields.Selection([("report", "Management digest"), ("tips", "Tips only")], string="Park Group digest",
-                                help="Set: rendered with the Park Group email, weekly figures and AI lines. "
+                                help="Set: rendered with the Park Group email, weekly figures and tips. "
                                      "Empty: the standard digest.")
     sgc_department = fields.Selection(DEPARTMENTS, string="Tips for", default="all",
                                       help="Which department's tips go in this digest (plus the tips for everyone).")
@@ -88,9 +120,9 @@ class DigestDigest(models.Model):
     kpi_sgc_eois_value = fields.Integer(compute="_compute_sgc_values")
     kpi_sgc_bookings = fields.Boolean("Bookings")
     kpi_sgc_bookings_value = fields.Integer(compute="_compute_sgc_values")
-    kpi_sgc_spa_signed = fields.Boolean("SPAs signed")
+    kpi_sgc_spa_signed = fields.Boolean("Deals closed (SPA signed)")
     kpi_sgc_spa_signed_value = fields.Integer(compute="_compute_sgc_values")
-    kpi_sgc_spa_value = fields.Boolean("SPA value")
+    kpi_sgc_spa_value = fields.Boolean("Value closed")
     kpi_sgc_spa_value_value = fields.Monetary(compute="_compute_sgc_values")
     kpi_sgc_leads_waiting = fields.Boolean("Leads waiting for a first call")
     kpi_sgc_leads_waiting_value = fields.Integer(compute="_compute_sgc_values")
@@ -102,6 +134,38 @@ class DigestDigest(models.Model):
     kpi_sgc_leads_no_source_value = fields.Integer(compute="_compute_sgc_values")
     kpi_sgc_web_inquiries = fields.Boolean("Website inquiries")
     kpi_sgc_web_inquiries_value = fields.Integer(compute="_compute_sgc_values")
+    kpi_sgc_leads_lost = fields.Boolean("Leads lost")
+    kpi_sgc_leads_lost_value = fields.Integer(compute="_compute_sgc_values")
+    kpi_sgc_pipeline = fields.Boolean("Open opportunities")
+    kpi_sgc_pipeline_value = fields.Integer(compute="_compute_sgc_values")
+    kpi_sgc_units_available = fields.Boolean("Units available")
+    kpi_sgc_units_available_value = fields.Integer(compute="_compute_sgc_values")
+    kpi_sgc_walkin_leads = fields.Boolean("Walk-in leads")
+    kpi_sgc_walkin_leads_value = fields.Integer(compute="_compute_sgc_values")
+    kpi_sgc_paid_out = fields.Boolean("Paid to suppliers")
+    kpi_sgc_paid_out_value = fields.Monetary(compute="_compute_sgc_values")
+    kpi_sgc_cheques_bounced = fields.Boolean("Cheques bounced")
+    kpi_sgc_cheques_bounced_value = fields.Monetary(compute="_compute_sgc_values")
+    kpi_sgc_unallocated = fields.Boolean("Receipts not allocated")
+    kpi_sgc_unallocated_value = fields.Monetary(compute="_compute_sgc_values")
+    kpi_sgc_drafts = fields.Boolean("Drafts waiting")
+    kpi_sgc_drafts_value = fields.Integer(compute="_compute_sgc_values")
+    kpi_sgc_leavers = fields.Boolean("Leavers")
+    kpi_sgc_leavers_value = fields.Integer(compute="_compute_sgc_values")
+    kpi_sgc_leave_pending = fields.Boolean("Leave to approve")
+    kpi_sgc_leave_pending_value = fields.Integer(compute="_compute_sgc_values")
+    kpi_sgc_ready_cash = fields.Boolean("Ready cash")
+    kpi_sgc_ready_cash_value = fields.Monetary(compute="_compute_sgc_values")
+    kpi_sgc_escrow = fields.Boolean("Held in escrow")
+    kpi_sgc_escrow_value = fields.Monetary(compute="_compute_sgc_values")
+    kpi_sgc_commitments = fields.Boolean("Bank commitments")
+    kpi_sgc_commitments_value = fields.Monetary(compute="_compute_sgc_values")
+    kpi_sgc_forecast = fields.Boolean("Forecast receivable")
+    kpi_sgc_forecast_value = fields.Monetary(compute="_compute_sgc_values")
+    kpi_sgc_negotiation = fields.Boolean("Deals in negotiation")
+    kpi_sgc_negotiation_value = fields.Integer(compute="_compute_sgc_values")
+    kpi_sgc_negotiation_value = fields.Boolean("Value in negotiation")
+    kpi_sgc_negotiation_value_value = fields.Monetary(compute="_compute_sgc_values")
     kpi_sgc_collected = fields.Boolean("Collected from customers")
     kpi_sgc_collected_value = fields.Monetary(compute="_compute_sgc_values")
     kpi_sgc_invoiced = fields.Boolean("Invoiced to customers")
@@ -180,6 +244,64 @@ class DigestDigest(models.Model):
         if want("kpi_sgc_web_inquiries") and "property.website.inquiry" in env:
             out["kpi_sgc_web_inquiries"] = env["property.website.inquiry"].search_count(
                 [("create_date", ">=", D0), ("create_date", "<", D1)])
+        if want("kpi_sgc_leads_lost"):
+            out["kpi_sgc_leads_lost"] = Lead.search_count([("active", "=", False), ("probability", "=", 0),
+                                                           ("date_closed", ">=", D0), ("date_closed", "<", D1)])
+        if want("kpi_sgc_pipeline"):
+            out["kpi_sgc_pipeline"] = Lead.search_count([("active", "=", True), ("type", "=", "opportunity"),
+                                                         ("stage_id.is_won", "=", False)])
+        if want("kpi_sgc_units_available"):
+            out["kpi_sgc_units_available"] = env["property.details"].search_count([("state", "=", "available")])
+        if want("kpi_sgc_walkin_leads"):
+            out["kpi_sgc_walkin_leads"] = env["reception.visit"].search_count(
+                [("lead_id", "!=", False), ("check_in", ">=", D0), ("check_in", "<", D1)])
+        if want("kpi_sgc_paid_out"):
+            out["kpi_sgc_paid_out"] = sum(env["account.payment"].search([
+                ("payment_type", "=", "outbound"), ("partner_type", "=", "supplier"), ("state", "in", ("in_process", "paid")),
+                ("company_id", "in", cids), ("date", ">=", d0), ("date", "<", d1)]).mapped("amount"))
+        if want("kpi_sgc_cheques_bounced"):
+            out["kpi_sgc_cheques_bounced"] = sum(env["sgc.pdc.cheque"].search([
+                ("direction", "=", "inbound"), ("state", "=", "bounced"), ("company_id", "in", cids),
+                ("bounce_date", ">=", d0), ("bounce_date", "<", d1)]).mapped("amount"))
+        if want("kpi_sgc_unallocated"):
+            out["kpi_sgc_unallocated"] = sum(env["account.payment"].search([
+                ("payment_type", "=", "inbound"), ("partner_type", "=", "customer"), ("state", "in", ("in_process", "paid")),
+                ("company_id", "in", cids), ("is_reconciled", "=", False)]).mapped("amount"))
+        if want("kpi_sgc_drafts"):
+            out["kpi_sgc_drafts"] = Move.search_count([("move_type", "in", ("out_invoice", "in_invoice")),
+                                                       ("state", "=", "draft"), ("company_id", "in", cids)])
+        if want("kpi_sgc_leavers"):
+            out["kpi_sgc_leavers"] = env["hr.employee"].with_context(active_test=False).search_count(
+                [("departure_date", ">=", d0), ("departure_date", "<", d1)])
+        if want("kpi_sgc_leave_pending"):
+            out["kpi_sgc_leave_pending"] = env["hr.leave"].search_count([("state", "in", ("confirm", "validate1"))])
+        if want("kpi_sgc_ready_cash", "kpi_sgc_escrow"):
+            # Balance at the end of the window, bank accounts with statements loaded, split by escrow or not.
+            AML, ready, escrow = env["account.move.line"], 0.0, 0.0
+            for journal, __ in env["account.bank.statement.line"]._read_group(
+                    [("company_id", "in", cids)], ["journal_id"], ["date:max"]):
+                bal = sum(AML.search([("account_id", "=", journal.default_account_id.id), ("parent_state", "=", "posted"),
+                                      ("company_id", "=", journal.company_id.id), ("date", "<", d1)]).mapped("balance"))
+                if ESCROW.search(journal.name or ""):
+                    escrow += bal
+                else:
+                    ready += bal
+            out["kpi_sgc_ready_cash"], out["kpi_sgc_escrow"] = ready, escrow
+        if want("kpi_sgc_commitments"):
+            out["kpi_sgc_commitments"] = sum(env["sgc.pdc.cheque"].search([
+                ("direction", "=", "outbound"), ("state", "in", ("registered", "deposited")),
+                ("company_id", "in", cids)]).mapped("amount")) + sum(Move.search([
+                    ("move_type", "=", "in_invoice"), ("state", "=", "posted"), ("amount_residual", ">", 0),
+                    ("company_id", "in", cids), ("invoice_date_due", ">=", today),
+                    ("invoice_date_due", "<", today + timedelta(days=30))]).mapped("amount_residual"))
+        if want("kpi_sgc_forecast"):
+            inst = env["sale.contract.installment"].search([
+                ("due_date", ">=", today), ("due_date", "<", today + timedelta(days=30)),
+                ("state", "not in", ("paid", "cancelled")), ("contract_id.state", "not in", ("cancelled", "refunded"))])
+            out["kpi_sgc_forecast"] = sum(i.invoice_id.amount_residual if i.invoice_id else i.amount for i in inst)
+        if want("kpi_sgc_negotiation", "kpi_sgc_negotiation_value"):
+            deals = Contract.search([("state", "in", ("eoi", "booked", "confirmed", "spa_issued"))])
+            out["kpi_sgc_negotiation"], out["kpi_sgc_negotiation_value"] = len(deals), sum(deals.mapped("sale_price"))
         if want("kpi_sgc_collected"):
             out["kpi_sgc_collected"] = sum(env["account.payment"].search([
                 ("payment_type", "=", "inbound"), ("partner_type", "=", "customer"), ("state", "in", ("in_process", "paid")),
@@ -239,78 +361,42 @@ class DigestDigest(models.Model):
         D1, P0 = D0 + timedelta(days=7), D0 - timedelta(days=7)
         d1 = d0 + timedelta(days=6)
         label = "%s to %s" % (d0.strftime("%-d %b") if d0.month != d1.month else d0.day, d1.strftime("%-d %b %Y"))
-        return {"D0": D0, "D1": D1, "P0": P0, "week": d0.isocalendar()[1], "label": label}
+        p0, p1 = d0 - timedelta(days=7), d0 - timedelta(days=1)
+        prev_label = "%s to %s" % (p0.strftime("%-d %b") if p0.month != p1.month else p0.day, p1.strftime("%-d %b"))
+        return {"D0": D0, "D1": D1, "P0": P0, "week": d0.isocalendar()[1], "label": label,
+                "prev_week": p0.isocalendar()[1], "prev_label": prev_label, "today": today.strftime("%-d %b %Y")}
 
     def _sgc_kpis(self, w):
         """[{name, label, value, prev, change, good, note}] for the KPIs ticked on this digest."""
         self.ensure_one()
         fields_on = [f for f in KPIS if self[f]]
         cur = self._sgc_values(w["D0"], w["D1"], fields_on)
-        flows = [f for f in fields_on if not KPIS[f][1]]
+        flows = [f for f in fields_on if not KPIS[f][2]]
         prev = self._sgc_values(w["P0"], w["D0"], flows) if flows else {}
         out = []
         for f in fields_on:
-            money, snapshot, up_good = KPIS[f]
+            area, money, snapshot, up_good = KPIS[f]
             v = cur.get(f, 0)
-            row = {"name": f, "label": self._fields[f].string, "value": short(v, money), "raw": v,
-                   "note": NOTES.get(f, ""), "change": "", "good": None, "summary": ""}
+            row = {"name": f, "area": area, "label": self._fields[f].string, "value": short(v, money), "raw": v,
+                   "note": NOTES.get(f, ""), "change": "", "good": None, "snapshot": snapshot,
+                   "badge": "", "arrow": "", "card": not snapshot or f in CARD_SNAPSHOTS, "up_good": up_good, "attention": snapshot and up_good is False and v > 0, "prev": "", "w_cur": 0, "w_prev": 0}
             if not snapshot:
                 p = prev.get(f, 0)
                 row["prev"] = short(p, money)
+                top = max(abs(v), abs(p)) or 1
+                row["w_cur"], row["w_prev"] = (max(round(100 * abs(x) / top), 2 if x else 0) for x in (v, p))
                 if v == p:
-                    row["change"] = "same as last week"
+                    row["change"], row["badge"] = "same as last week", "No change"
                 else:
                     pct = " (%+.0f%%)" % ((v - p) / p * 100) if p else ""
                     row["change"] = "%s from %s last week%s" % ("up" if v > p else "down", short(p, money), pct)
-                    row["good"] = (v > p) == up_good
+                    row["arrow"] = "▲" if v > p else "▼"
+                    pc = abs((v - p) / p * 100) if p else 0
+                    row["badge"] = ("%.0f%%" if pc >= 10 else "%.1f%%") % pc if p else "+" + short(v, money)
+                    row["good"] = None if up_good is None else (v > p) == up_good
             out.append(row)
         return out
 
-    # ------------------------------------------------------------------ AI
-    @api.model
-    def _sgc_writer(self):
-        Agent = self.env["eh.ai.agent"].sudo().with_context(active_test=False)
-        agent = Agent.search([("name", "=", AGENT_NAME)], limit=1)
-        if agent:
-            return agent if agent.active else None
-        model = Agent.search([("name", "=", "PARK Reports & KPIs")], limit=1).chat_model_id or \
-            self.env["eh.ai.model"].sudo().search([("kind", "=", "chat")], limit=1)
-        if not model:
-            return None
-        return Agent.create({
-            "name": AGENT_NAME, "chat_model_id": model.id, "response_style": "precise", "max_output_tokens": 1500,
-            "subtitle": "Writes the one-line KPI summaries of the weekly digests",
-            "system_prompt": "You write one-line summaries of business KPIs for Park Group's weekly digests. Use only "
-                             "the figures given, copied exactly with the same unit, in digits. Never calculate, "
-                             "estimate or invent a figure, a name or a date. Short plain sentences, no jargon, no "
-                             "emojis, no exclamation marks. Reply with JSON only."})
-
-    def _sgc_summaries(self, kpis, w):
-        """One checked sentence per KPI: {name: sentence}. A sentence with a figure not in the KPI lines is dropped."""
-        agent = self._sgc_writer()
-        if not agent or not kpis:
-            return {}
-        lines = ["%s: %s" % (k["label"], ", ".join(x for x in (k["value"], k["change"], k["note"]) if x)) for k in kpis]
-        allowed = set(numbers_in("\n".join(lines))) | {float(w["week"])}
-        for k in kpis:
-            allowed.add(float(k["raw"]))
-        prompt = ("Weekly digest for Park Group, a Dubai real estate developer, week %s (%s). For each KPI below write "
-                  "one sentence of at most 16 words saying what it means for the business this week and, where it "
-                  "helps, what to do next. 'up/down from X last week' means X was last week's figure. Reply as JSON "
-                  "{\"<key>\": \"sentence\"} using these keys: %s.\n\n%s"
-                  % (w["week"], w["label"], ", ".join(k["name"] for k in kpis),
-                     "\n".join("%s = %s" % (k["name"], line) for k, line in zip(kpis, lines))))
-        for attempt in (1, 2):
-            try:
-                data = json.loads(re.search(r"\{.*\}", agent.generate_response(prompt)["text"], re.S).group(0))
-                break
-            except Exception:  # after a retry the digest goes out with the figures only
-                _logger.warning("Weekly digest: AI summary failed (attempt %s)", attempt, exc_info=True)
-        else:
-            return {}
-        return {k: str(s).strip() for k, s in data.items() if s and supported(str(s), allowed)}
-
-    # ------------------------------------------------------------------ tips
     def _sgc_tips(self, user):
         """Next tips for this user: this digest's department plus the tips for everyone; nobody sees a tip twice
         until they have seen them all, then the cycle restarts."""
@@ -329,14 +415,19 @@ class DigestDigest(models.Model):
         self.ensure_one()
         w = w or self._sgc_window()
         kpis = self._sgc_kpis(w) if self.sgc_kind == "report" else []
-        ai = self._sgc_summaries(kpis, w) if kpis else {}
-        for k in kpis:
-            k["summary"] = ai.get(k["name"], "")
+        flows = [k for k in kpis if not k["snapshot"]]
+        # The headline figure: the first of HERO this digest shows, else its first weekly KPI.
+        hero = next((k for f in HERO for k in flows if k["name"] == f), flows[0] if flows else None)
+        sections = [{"title": title, "cards": [k for k in kpis if k["card"] and k["area"] == area and k is not hero]}
+                    for area, title in AREAS]
+        sections = [sc for sc in sections if sc["cards"]]
+        # Position today: what needs attention first, then the rest, each in area order.
+        positions = sorted((k for k in kpis if not k["card"]), key=lambda k: not k["attention"])
         tips = self._sgc_tips(user)
         subject = "%s · week %s (%s)" % (self.name, w["week"], w["label"])
         body = self.env["ir.qweb"]._render("sgc_weekly_reports.digest_email", {
-            "digest": self, "user": user, "w": w, "kpis": kpis, "tips": tips, "subject": subject,
-            "ai_used": bool(ai), "base_url": self.get_base_url()})
+            "digest": self, "user": user, "w": w, "kpis": kpis, "hero": hero, "sections": sections, "positions": positions, "tips": tips, "subject": subject,
+            "base_url": self.get_base_url()})
         return subject, str(body), tips
 
     @api.model

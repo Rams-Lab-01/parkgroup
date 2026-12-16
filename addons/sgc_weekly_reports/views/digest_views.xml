@@ -15,7 +15,15 @@
                 <field name="sgc_tips_count" invisible="not sgc_kind"/>
             </field>
             <xpath expr="//group[@name='kpis']" position="inside">
+                <group name="kpi_park_money" string="Park Group: money position">
+                    <field name="kpi_sgc_ready_cash"/>
+                    <field name="kpi_sgc_escrow"/>
+                    <field name="kpi_sgc_commitments"/>
+                    <field name="kpi_sgc_forecast"/>
+                </group>
                 <group name="kpi_park_sales" string="Park Group: sales and marketing">
+                    <field name="kpi_sgc_negotiation"/>
+                    <field name="kpi_sgc_negotiation_value"/>
                     <field name="kpi_sgc_new_leads"/>
                     <field name="kpi_sgc_eois"/>
                     <field name="kpi_sgc_bookings"/>
@@ -26,6 +34,10 @@
                     <field name="kpi_sgc_visitors"/>
                     <field name="kpi_sgc_leads_no_source"/>
                     <field name="kpi_sgc_web_inquiries"/>
+                    <field name="kpi_sgc_leads_lost"/>
+                    <field name="kpi_sgc_pipeline"/>
+                    <field name="kpi_sgc_units_available"/>
+                    <field name="kpi_sgc_walkin_leads"/>
                 </group>
                 <group name="kpi_park_finance" string="Park Group: finance">
                     <field name="kpi_sgc_collected"/>
@@ -35,6 +47,10 @@
                     <field name="kpi_sgc_bills_due"/>
                     <field name="kpi_sgc_cheques_due"/>
                     <field name="kpi_sgc_unmatched"/>
+                    <field name="kpi_sgc_paid_out"/>
+                    <field name="kpi_sgc_cheques_bounced"/>
+                    <field name="kpi_sgc_unallocated"/>
+                    <field name="kpi_sgc_drafts"/>
                 </group>
                 <group name="kpi_park_hr" string="Park Group: people">
                     <field name="kpi_sgc_headcount"/>
@@ -42,6 +58,8 @@
                     <field name="kpi_sgc_on_leave"/>
                     <field name="kpi_sgc_expiring"/>
                     <field name="kpi_sgc_active_users"/>
+                    <field name="kpi_sgc_leavers"/>
+                    <field name="kpi_sgc_leave_pending"/>
                 </group>
             </xpath>
             <xpath expr="//notebook" position="inside">

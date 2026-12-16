@@ -1,81 +1,239 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Park Group weekly digest email. Email-safe: tables and inline styles only. No product branding. -->
+    <!-- Park Group weekly digest: a contained executive dashboard.
+         Header band, one headline KPI with a two-bar week comparison, weekly scorecards grouped by area (tinted by
+         whether the move is good for the business), the position today with what needs attention first, tips,
+         one action, footer band.
+
+         Email-safe: inline styles, and every filled shape (band, panel, card, bar, button) also carries a bgcolor
+         attribute so clients and print views that drop CSS backgrounds still draw it.
+         Light/dark: light by default; the <style> block switches palettes where supported (prefers-color-scheme:
+         Apple Mail, iOS, Outlook for Mac; data-ogsc/ogsb: Outlook.com). Gmail apps apply their own inversion.
+         Colour carries direction or attention only; every figure and change is also printed as text. -->
     <template id="digest_email">
-        <t t-set="navy" t-value="'#203068'"/>
-        <t t-set="cyan" t-value="'#38BDF8'"/>
-        <t t-set="ink" t-value="'#1E293B'"/>
-        <t t-set="mute" t-value="'#64748B'"/>
-        <t t-set="font" t-value="'font-family:Segoe UI,Helvetica,Arial,sans-serif;'"/>
-        <div t-attf-style="background:#EEF1F6;padding:28px 0;{{font}}">
-        <table align="center" cellpadding="0" cellspacing="0" width="640"
-               style="width:640px;max-width:100%;background:#FFFFFF;border-radius:14px;overflow:hidden;border-collapse:separate;">
-            <!-- header -->
-            <tr><td t-attf-style="background:{{navy}};padding:30px 36px 26px 36px;border-bottom:4px solid {{cyan}};">
-                <div t-attf-style="color:{{cyan}};font-size:12px;font-weight:700;letter-spacing:3px;">PARK GROUP</div>
-                <div style="color:#FFFFFF;font-size:26px;font-weight:700;line-height:1.25;margin-top:8px;" t-esc="digest.name"/>
-                <div style="color:#C7D2FE;font-size:14px;margin-top:6px;">
-                    Week <t t-esc="w['week']"/> · <t t-esc="w['label']"/>
-                </div>
-            </td></tr>
-            <!-- greeting -->
-            <tr><td t-attf-style="padding:26px 36px 6px 36px;color:{{ink}};font-size:15px;line-height:1.55;">
-                Good morning <t t-esc="user.name.split(' ')[0]"/>,<br/>
-                <t t-if="kpis">here are last week's key figures, each with a one-line read.</t>
-                <t t-else="">here <t t-esc="'is a short tip' if len(tips) == 1 else 'are %s short tips' % len(tips)"/> to make your week easier.</t>
-            </td></tr>
-            <!-- KPI cards, two per row -->
-            <tr t-if="kpis"><td style="padding:14px 26px 4px 26px;">
-                <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:10px;">
-                    <t t-foreach="range(0, len(kpis), 2)" t-as="i">
-                        <tr>
-                            <t t-foreach="kpis[i:i + 2]" t-as="k">
-                                <t t-set="tone" t-value="'#0F766E' if k['good'] is True else ('#B91C1C' if k['good'] is False else cyan)"/>
-                                <td width="50%" valign="top" t-attf-style="background:#F8FAFC;border:1px solid #E2E8F0;border-top:4px solid {{tone}};border-radius:10px;padding:16px 18px;">
-                                    <div t-attf-style="color:{{mute}};font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;" t-esc="k['label']"/>
-                                    <div t-attf-style="color:{{navy}};font-size:28px;font-weight:800;line-height:1.2;margin-top:6px;" t-esc="k['value']"/>
-                                    <div t-if="k['change']" t-attf-style="color:{{tone if k['good'] is not None else mute}};font-size:12.5px;font-weight:600;margin-top:2px;">
-                                        <t t-if="k['good'] is not None" t-esc="'▲ ' if k['change'].startswith('up') else '▼ '"/><t t-esc="k['change']"/>
-                                    </div>
-                                    <div t-else="" t-attf-style="color:{{mute}};font-size:12.5px;margin-top:2px;">
-                                        Today<t t-if="k['note']">: <t t-esc="k['note']"/></t>
-                                    </div>
-                                    <div t-if="k['summary']" t-attf-style="color:{{ink}};font-size:13.5px;line-height:1.45;margin-top:10px;padding-top:10px;border-top:1px solid #E2E8F0;" t-esc="k['summary']"/>
-                                </td>
+        <t t-set="font" t-value="'font-family:Inter,Segoe UI,Roboto,Helvetica Neue,Arial,Helvetica,sans-serif;'"/>
+        <t t-set="flows" t-value="[k for k in kpis if not k['snapshot']]"/>
+        <!-- tone -> (card tint, accent/border, text, chip) -->
+        <t t-set="tones" t-value="{'good': ('#EDF7F4', '#0F766E', '#0F766E', '#E3F4EF'), 'bad': ('#FDF1F0', '#B91C1C', '#B91C1C', '#FDE9E7'), 'flat': ('#F8FAFC', '#94A3B8', '#475569', '#EEF1F5')}"/>
+        <html lang="en">
+        <head>
+            <meta charset="utf-8"/>
+            <meta name="viewport" content="width=device-width, initial-scale=1"/>
+            <meta name="color-scheme" content="light dark"/>
+            <meta name="supported-color-schemes" content="light dark"/>
+            <title t-esc="subject"/>
+            <style>
+                :root { color-scheme: light dark; supported-color-schemes: light dark; }
+                @media (max-width: 600px) {
+                    .pg-outer { padding: 0 !important; }
+                    .pg-sec { padding-left: 16px !important; padding-right: 16px !important; }
+                    .pg-row { table-layout: auto !important; }
+                    .pg-col { display: block !important; width: 100% !important; box-sizing: border-box; }
+                    .pg-col2 { margin-top: 10px !important; }
+                    .pg-gap, .pg-fill { display: none !important; }
+                    .pg-hero-v { font-size: 30px !important; }
+                }
+                @media (prefers-color-scheme: dark) {
+                    .pg-canvas { background: #070B14 !important; }
+                    .pg-card { background: #0F1626 !important; border-color: #1F2A40 !important; }
+                    .pg-panel { background: #162036 !important; border-color: #24304A !important; }
+                    .pg-good-c { background: #0D2A27 !important; }
+                    .pg-bad-c { background: #2C1517 !important; }
+                    .pg-attn { background: #2C1517 !important; border-color: #3B1F22 !important; }
+                    .pg-t1 { color: #F1F5F9 !important; }
+                    .pg-t2 { color: #CBD5E1 !important; }
+                    .pg-t3 { color: #94A3B8 !important; }
+                    .pg-gt { color: #5EEAD4 !important; }
+                    .pg-bt { color: #FCA5A5 !important; }
+                    .pg-at { color: #FCA5A5 !important; }
+                    .pg-chip-good { background: #0B3B34 !important; color: #5EEAD4 !important; }
+                    .pg-chip-bad { background: #3B1518 !important; color: #FCA5A5 !important; }
+                    .pg-chip-flat { background: #1E293B !important; color: #CBD5E1 !important; }
+                    .pg-rule { border-color: #24304A !important; }
+                    .pg-track { background: #22304A !important; }
+                    .pg-cur { background: #38BDF8 !important; }
+                    .pg-prev { background: #64748B !important; }
+                    .pg-btn { background: #38BDF8 !important; }
+                    .pg-btn a { color: #0B1533 !important; }
+                }
+                [data-ogsb] .pg-canvas { background: #070B14 !important; }
+                [data-ogsb] .pg-card { background: #0F1626 !important; }
+                [data-ogsb] .pg-panel { background: #162036 !important; }
+                [data-ogsc] .pg-t1 { color: #F1F5F9 !important; }
+                [data-ogsc] .pg-t2 { color: #CBD5E1 !important; }
+                [data-ogsc] .pg-t3 { color: #94A3B8 !important; }
+            </style>
+        </head>
+        <body class="pg-canvas" t-attf-style="margin:0;padding:0;background:#F2F4F8;{{font}}">
+        <div class="pg-canvas" t-attf-style="margin:0;padding:0;background:#F2F4F8;{{font}}">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F2F4F8" class="pg-canvas" style="width:100%;background:#F2F4F8;">
+            <tr><td align="center" class="pg-outer" style="padding:28px 12px;">
+                <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" class="pg-card"
+                       style="width:100%;max-width:640px;background:#FFFFFF;border:1px solid #E3E8EF;border-radius:12px;overflow:hidden;color:#0B1533;">
+
+                    <!-- header -->
+                    <tr><td bgcolor="#203068" class="pg-sec" style="background:#203068;border-top:5px solid #38BDF8;padding:28px 28px 26px 28px;">
+                        <div style="color:#38BDF8;font-size:11px;font-weight:700;letter-spacing:2px;line-height:1;">PARK GROUP &#160;/&#160; WEEK <t t-esc="w['week']"/></div>
+                        <div style="color:#FFFFFF;font-size:28px;font-weight:700;line-height:1.2;letter-spacing:-0.3px;margin-top:12px;" t-esc="digest.name"/>
+                        <div style="color:#CBD5E1;font-size:13px;line-height:1.5;margin-top:8px;">
+                            <t t-esc="w['label']"/> &#183; Prepared for <t t-esc="user.name"/>
+                        </div>
+                    </td></tr>
+
+                    <!-- headline KPI with a two-bar comparison -->
+                    <tr t-if="hero"><td class="pg-sec" style="padding:24px 28px 0 28px;">
+                        <t t-set="k" t-value="hero"/>
+                        <t t-set="tone" t-value="'good' if k['good'] is True else ('bad' if k['good'] is False else 'flat')"/>
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F8FAFC" class="pg-panel"
+                               style="background:#F8FAFC;border:1px solid #E3E8EF;border-radius:10px;">
+                            <tr><td style="padding:20px 20px 18px 20px;">
+                                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+                                    <td valign="top">
+                                        <div class="pg-t1" style="color:#0B1533;font-size:14px;font-weight:700;line-height:1.35;" t-esc="k['label']"/>
+                                        <div class="pg-t1 pg-hero-v" style="color:#0B1533;font-size:34px;font-weight:700;line-height:1.15;letter-spacing:-0.5px;margin-top:6px;white-space:nowrap;" t-esc="k['value']"/>
+                                    </td>
+                                    <td valign="top" align="right">
+                                        <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="right"><tr>
+                                            <td t-att-bgcolor="tones[tone][3]" t-att-class="'pg-chip-' + tone"
+                                                t-attf-style="background:{{tones[tone][3]}};color:{{tones[tone][2]}};border-radius:12px;padding:6px 10px;font-size:12px;font-weight:700;line-height:1;white-space:nowrap;">
+                                                <t t-if="k['arrow']"><t t-esc="k['arrow']"/>&#160;<t t-esc="k['badge']"/></t>
+                                                <t t-else="">&#8212;&#160;No change</t>
+                                            </td>
+                                        </tr></table>
+                                    </td>
+                                </tr></table>
+                                <div class="pg-t3" style="color:#475569;font-size:12px;line-height:1.5;margin:6px 0 14px 0;">
+                                    <t t-if="k['arrow']"><t t-esc="'Up' if k['arrow'] == '&#9650;' else 'Down'"/> from <t t-esc="k['prev']"/> in the week before</t>
+                                    <t t-else="">Same as the week before</t>
+                                </div>
+                                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:12px;line-height:1;">
+                                    <t t-foreach="[('W%s' % w['week'], k['w_cur'], k['value'], '#203068', 'pg-cur', True), ('W%s' % w['prev_week'], k['w_prev'], k['prev'], '#94A3B8', 'pg-prev', False)]" t-as="bar">
+                                        <tr>
+                                            <td width="44" class="pg-t2" style="width:44px;color:#0B1533;font-weight:700;padding:6px 6px 6px 0;white-space:nowrap;" t-esc="bar[0]"/>
+                                            <td style="padding:6px 0;">
+                                                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;"><tr>
+                                                    <td t-if="bar[1]" t-attf-width="{{bar[1]}}%" height="10" t-att-bgcolor="bar[3]" t-att-class="bar[4]"
+                                                        t-attf-style="width:{{bar[1]}}%;height:10px;line-height:10px;font-size:0;background:{{bar[3]}};border-radius:{{'5px' if bar[1] == 100 else '5px 0 0 5px'}};">&#160;</td>
+                                                    <td t-if="bar[1] &lt; 100" height="10" bgcolor="#E3E8EF" class="pg-track"
+                                                        t-attf-style="height:10px;line-height:10px;font-size:0;background:#E3E8EF;border-radius:{{'0 5px 5px 0' if bar[1] else '5px'}};">&#160;</td>
+                                                </tr></table>
+                                            </td>
+                                            <td width="84" align="right" class="pg-t1" t-attf-style="width:84px;color:#0B1533;padding:6px 0 6px 10px;white-space:nowrap;{{'font-weight:700;' if bar[5] else ''}}" t-esc="bar[2]"/>
+                                        </tr>
+                                    </t>
+                                </table>
+                            </td></tr>
+                        </table>
+                    </td></tr>
+
+                    <!-- weekly scorecards, grouped by area -->
+                    <t t-if="sections">
+                        <tr><td class="pg-sec" style="padding:28px 28px 0 28px;">
+                            <div class="pg-t1" style="color:#0B1533;font-size:19px;font-weight:700;line-height:1.25;">Weekly scorecards</div>
+                            <div class="pg-t3" style="color:#475569;font-size:12px;line-height:1.5;margin-top:4px;">
+                                <t t-esc="w['label']"/> vs <t t-esc="w['prev_label']"/> &#183; Dubai time &#183;
+                                <span class="pg-gt" style="color:#0F766E;font-weight:700;">&#9650;&#160;<t t-esc="len([k for k in flows if k['good'] is True])"/> better</span> &#160;
+                                <span class="pg-bt" style="color:#B91C1C;font-weight:700;">&#9660;&#160;<t t-esc="len([k for k in flows if k['good'] is False])"/> worse</span>
+                            </div>
+                        </td></tr>
+                        <t t-foreach="sections" t-as="sec">
+                            <tr><td class="pg-sec pg-t3" t-attf-style="padding:{{'16px' if sec_first else '22px'}} 28px 0 28px;color:#475569;font-size:11px;font-weight:700;letter-spacing:1.5px;line-height:1;" t-esc="sec['title'].upper()"/></tr>
+                            <t t-foreach="range(0, len(sec['cards']), 2)" t-as="i">
+                                <tr><td class="pg-sec" style="padding:10px 28px 0 28px;">
+                                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="pg-row" style="width:100%;table-layout:fixed;"><tr>
+                                        <t t-foreach="sec['cards'][i:i + 2]" t-as="k">
+                                            <t t-set="tone" t-value="'good' if k['good'] is True else ('bad' if k['good'] is False else 'flat')"/>
+                                            <td t-if="k_index" width="10" class="pg-gap" style="width:10px;font-size:0;">&#160;</td>
+                                            <!-- a position today as a card: navy edge, money in / money out tag, what it counts -->
+                                            <td t-if="k['snapshot']" width="50%" valign="top" bgcolor="#F8FAFC"
+                                                t-att-class="'pg-col pg-col2 pg-panel' if k_index else 'pg-col pg-panel'"
+                                                style="width:50%;background:#F8FAFC;border-top:3px solid #203068;border-radius:6px;padding:14px 16px;">
+                                                <div class="pg-t1" style="color:#0B1533;font-size:13px;font-weight:700;line-height:1.35;" t-esc="k['label']"/>
+                                                <div class="pg-t1" style="color:#0B1533;font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-0.3px;margin-top:6px;white-space:nowrap;" t-esc="k['value']"/>
+                                                <div t-att-class="'pg-gt' if k['up_good'] else 'pg-bt'" t-attf-style="color:{{'#0F766E' if k['up_good'] else '#B91C1C'}};font-size:12px;font-weight:700;line-height:1.35;margin-top:4px;"
+                                                     t-esc="'&#9650; Money in' if k['up_good'] else '&#9660; Money out'"/>
+                                                <div class="pg-t3" style="color:#475569;font-size:11px;line-height:1.45;margin-top:2px;" t-esc="k['note'][:1].upper() + k['note'][1:]"/>
+                                            </td>
+                                            <td t-else="" width="50%" valign="top" t-att-bgcolor="tones[tone][0]"
+                                                t-att-class="('pg-col pg-col2 ' if k_index else 'pg-col ') + {'good': 'pg-good-c', 'bad': 'pg-bad-c', 'flat': 'pg-panel'}[tone]"
+                                                t-attf-style="width:50%;background:{{tones[tone][0]}};border-top:3px solid {{tones[tone][1]}};border-radius:6px;padding:14px 16px;">
+                                                <div class="pg-t1" style="color:#0B1533;font-size:13px;font-weight:700;line-height:1.35;" t-esc="k['label']"/>
+                                                <div class="pg-t1" style="color:#0B1533;font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-0.3px;margin-top:6px;white-space:nowrap;" t-esc="k['value']"/>
+                                                <div t-att-class="{'good': 'pg-gt', 'bad': 'pg-bt', 'flat': 'pg-t3'}[tone]" t-attf-style="color:{{tones[tone][2]}};font-size:12px;font-weight:700;line-height:1.35;margin-top:4px;">
+                                                    <t t-if="k['arrow']"><t t-esc="k['arrow']"/>&#160;<t t-esc="k['badge']"/></t>
+                                                    <t t-else="">&#8212;&#160;No change</t>
+                                                </div>
+                                                <div class="pg-t3" style="color:#475569;font-size:11px;line-height:1.45;margin-top:2px;"><t t-esc="'Week before' if k['area'] != 'money' else 'A week earlier'"/>: <t t-esc="k['prev']"/></div>
+                                            </td>
+                                        </t>
+                                        <t t-if="len(sec['cards'][i:i + 2]) == 1">
+                                            <td width="10" class="pg-gap" style="width:10px;font-size:0;">&#160;</td>
+                                            <td width="50%" class="pg-fill" style="width:50%;padding:0 16px;">&#160;</td>
+                                        </t>
+                                    </tr></table>
+                                </td></tr>
                             </t>
-                            <td t-if="len(kpis[i:i + 2]) == 1" width="50%"/>
-                        </tr>
+                        </t>
                     </t>
+
+                    <!-- position today: attention first, no trend arrows -->
+                    <t t-if="positions">
+                        <tr><td class="pg-sec" style="padding:30px 28px 0 28px;">
+                            <div class="pg-t1" style="color:#0B1533;font-size:19px;font-weight:700;line-height:1.25;">Current position</div>
+                            <div class="pg-t3" style="color:#475569;font-size:12px;line-height:1.5;margin-top:4px;">
+                                As of the morning of <t t-esc="w['today']"/> &#183; Dubai time<t t-if="any(k['attention'] for k in positions)"> &#183; red needs attention</t>
+                            </div>
+                        </td></tr>
+                        <tr><td class="pg-sec" style="padding:12px 28px 0 28px;">
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="pg-rule" style="width:100%;border:1px solid #E3E8EF;">
+                                <t t-foreach="positions" t-as="k">
+                                    <t t-set="bg" t-value="'#FDF1F0' if k['attention'] else '#F8FAFC'"/>
+                                    <t t-set="sep" t-value="'' if k_last else ('border-bottom:1px solid #F5D5D2;' if k['attention'] else 'border-bottom:1px solid #E3E8EF;')"/>
+                                    <tr>
+                                        <td t-att-bgcolor="bg" t-att-class="'pg-attn pg-rule' if k['attention'] else 'pg-panel pg-rule'"
+                                            t-attf-style="background:{{bg}};border-left:4px solid {{'#B91C1C' if k['attention'] else '#203068'}};padding:13px 12px 13px 14px;{{sep}}">
+                                            <div class="pg-t1" style="color:#0B1533;font-size:13px;font-weight:700;line-height:1.35;" t-esc="k['label']"/>
+                                            <div t-if="k['note']" class="pg-t3" style="color:#475569;font-size:11px;line-height:1.45;margin-top:2px;" t-esc="k['note'][:1].upper() + k['note'][1:]"/>
+                                        </td>
+                                        <td align="right" valign="middle" t-att-bgcolor="bg" t-att-class="'pg-attn pg-at pg-rule' if k['attention'] else 'pg-panel pg-t1 pg-rule'"
+                                            t-attf-style="background:{{bg}};color:{{'#B91C1C' if k['attention'] else '#0B1533'}};padding:13px 14px 13px 8px;font-size:17px;font-weight:700;white-space:nowrap;{{sep}}" t-esc="k['value']"/>
+                                    </tr>
+                                </t>
+                            </table>
+                        </td></tr>
+                    </t>
+
+                    <!-- tips -->
+                    <tr t-if="tips"><td class="pg-sec" style="padding:28px 28px 0 28px;">
+                        <div class="pg-t1" style="color:#0B1533;font-size:15px;font-weight:700;line-height:1.3;" t-esc="'Tip of the week' if len(tips) == 1 else 'Tips of the week'"/>
+                        <t t-foreach="tips" t-as="tip">
+                            <div t-att-class="None if tip_first else 'pg-rule'" t-attf-style="padding:{{'10px' if tip_first else '14px'}} 0 0 0;margin-top:{{'0' if tip_first else '14px'}};{{'' if tip_first else 'border-top:1px solid #E3E8EF;'}}">
+                                <div class="pg-t1" style="color:#0B1533;font-size:13px;font-weight:700;line-height:1.4;" t-esc="tip.name"/>
+                                <div class="pg-t3" style="color:#475569;font-size:13px;line-height:1.6;" t-out="tip.tip_description"/>
+                            </div>
+                        </t>
+                    </td></tr>
+
+                    <!-- action: a filled cell, so the button survives clients that drop CSS backgrounds -->
+                    <tr><td class="pg-sec" style="padding:26px 28px 30px 28px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                            <td align="center" bgcolor="#203068" class="pg-btn" style="background:#203068;border-radius:6px;">
+                                <a t-att-href="base_url" style="display:inline-block;padding:12px 20px;color:#FFFFFF;font-size:13px;font-weight:700;line-height:1;text-decoration:none;">Open Park Group &#8594;</a>
+                            </td>
+                        </tr></table>
+                    </td></tr>
+
+                    <!-- footer -->
+                    <tr><td bgcolor="#F8FAFC" class="pg-panel pg-sec pg-t3 pg-rule" style="background:#F8FAFC;border-top:1px solid #E3E8EF;padding:16px 28px;color:#475569;font-size:11px;line-height:1.6;">
+                        <strong class="pg-t2" style="color:#0B1533;">Park Group &#183; Internal management reporting</strong><br/>
+                        <t t-if="kpis">Reporting weeks run Monday to Sunday, Dubai time. Green is good for the business, red is not, grey is neither.<br/></t>
+                        Sent to <t t-esc="user.name"/> as part of the <t t-esc="digest.name"/>.
+                    </td></tr>
                 </table>
-            </td></tr>
-            <!-- tips -->
-            <tr t-if="tips"><td style="padding:14px 36px 6px 36px;">
-                <div t-attf-style="color:{{navy}};font-size:12px;font-weight:700;letter-spacing:2px;margin-bottom:10px;">
-                    <t t-esc="'TIP OF THE WEEK' if len(tips) == 1 else 'TIPS OF THE WEEK'"/>
-                </div>
-                <t t-foreach="tips" t-as="tip">
-                    <div t-attf-style="background:#F0F9FF;border-left:4px solid {{cyan}};border-radius:8px;padding:14px 18px;margin-bottom:12px;">
-                        <div t-attf-style="color:{{navy}};font-size:15px;font-weight:700;" t-esc="tip.name"/>
-                        <div t-attf-style="color:{{ink}};font-size:13.5px;line-height:1.5;margin-top:4px;" t-out="tip.tip_description"/>
-                    </div>
-                </t>
-            </td></tr>
-            <!-- button -->
-            <tr><td align="center" style="padding:14px 36px 26px 36px;">
-                <a t-att-href="base_url" t-attf-style="display:inline-block;background:{{navy}};color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:700;padding:12px 28px;border-radius:8px;">Open Park Group</a>
-            </td></tr>
-            <!-- footer -->
-            <tr><td t-attf-style="background:#F2F4F8;padding:18px 36px;color:{{mute}};font-size:11.5px;line-height:1.55;">
-                <t t-if="kpis">
-                    Figures are for last week, Monday to Sunday (Dubai time), compared with the week before. Figures
-                    marked "Today" are positions on the morning this email was prepared.
-                    <t t-if="ai_used">The one-line reads are written by AI and kept only when every number in them matches the figures.</t>
-                    <t t-else="">The one-line reads were not available this week, so this email shows the figures only.</t>
-                    <br/>
-                </t>
-                Park Group · sent to <t t-esc="user.name"/> as part of the <t t-esc="digest.name"/>.
             </td></tr>
         </table>
         </div>
+        </body>
+        </html>
     </template>
 </odoo>
