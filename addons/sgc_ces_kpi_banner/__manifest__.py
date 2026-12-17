@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "SGC - Salesperson KPI & Gates",
-    "version": "19.0.2.0.1",
+    "version": "19.0.2.3.0",
     "category": "CRM",
     "summary": "Monthly KPI targets and gates per salesperson (RM), with a floating KPI banner",
     "description": """
@@ -26,6 +26,7 @@ module is installed, and read 0 otherwise.
         "security/ir.model.access.csv",
         "data/data.xml",
         "views/scorecard_views.xml",
+        "views/crm_lead_views.xml",
         "views/res_config_settings_views.xml",
         "views/menu.xml",
     ],

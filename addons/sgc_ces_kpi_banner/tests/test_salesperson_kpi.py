@@ -7,7 +7,7 @@ from odoo import fields
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
-from ..models.salesperson_kpi import status_for
+from ..models.salesperson_kpi import METRICS, status_for
 from ..models.scorecard import DEFAULT_GATES, DEFAULT_TARGETS, month_bounds
 
 USER = "base.group_user,sgc_ces_kpi_banner.group_ces_kpi_user"
@@ -38,6 +38,41 @@ class TestSalespersonKpi(TransactionCase):
         card = self.Card.create({"user_id": self.rm.id})
         self.assertEqual(set(card.target_ids.mapped("metric_code")), set(DEFAULT_TARGETS))
         self.assertEqual(len(card.gate_ids), len(DEFAULT_GATES))
+
+    def test_every_kpi_has_a_default_target(self):
+        self.assertEqual(list(DEFAULT_TARGETS), list(METRICS))
+
+    def test_origin_kpis_count_nothing_without_deals(self):
+        for code in ("brokers_onboarded", "broker_spa_count", "referral_spa_count"):
+            self.assertEqual(self.measure(code), 0, code)
+
+    def test_won_deals_count_by_deal_source(self):
+        won = self.env["crm.stage"].search([("is_won", "=", True)], limit=1)
+        broker = self.env["res.partner"].create({"name": "KPI test brokerage", "is_company": True})
+        Lead = self.env["crm.lead"]
+        deals = Lead.create([
+            {"name": "via broker", "type": "opportunity", "user_id": self.rm.id, "broker_partner_id": broker.id},
+            {"name": "via referral", "type": "opportunity", "user_id": self.rm.id, "referred": "A buyer"},
+            {"name": "direct", "type": "opportunity", "user_id": self.rm.id},
+        ])
+        self.assertEqual(deals.mapped("deal_origin"), ["broker", "referral", "direct"])
+        self.assertEqual(self.measure("broker_spa_count"), 0)   # not won yet
+        deals.write({"stage_id": won.id})
+        self.assertEqual(self.measure("broker_spa_count"), 1)
+        self.assertEqual(self.measure("referral_spa_count"), 1)
+        self.assertEqual(self.measure("broker_spa_count", self.other_rm), 0)
+
+    def test_referred_by_follows_the_broker(self):
+        Partner = self.env["res.partner"]
+        first, second = Partner.create([{"name": "Broker One", "is_company": True},
+                                        {"name": "Broker Two", "is_company": True}])
+        deal = self.env["crm.lead"].create({"name": "d", "type": "opportunity", "broker_partner_id": first.id})
+        self.assertEqual(deal.referred, "Broker One")
+        deal.broker_partner_id = second
+        self.assertEqual(deal.referred, "Broker Two", "an untouched Referred By follows the broker")
+        deal.referred = "A friend"
+        deal.broker_partner_id = first
+        self.assertEqual(deal.referred, "A friend", "a typed name is kept")
 
     def test_scorecard_from_the_form_gets_the_defaults(self):
         # The web client sends empty x2many lists for an untouched one2many.
@@ -134,13 +169,15 @@ class TestSalespersonKpi(TransactionCase):
 
     def test_rm_sees_only_own_scorecard_and_cannot_decide(self):
         own = self.Card.create({"user_id": self.rm.id})
-        self.Card.create({"user_id": self.other_rm.id})
+        other = self.Card.create({"user_id": self.other_rm.id})
         self.assertEqual(self.Card.with_user(self.rm).search([]), own)
         with self.assertRaises(AccessError):
             own.gate_ids[0].with_user(self.rm).action_pass()
         own.gate_ids[0].with_user(self.manager).action_pass()
         self.assertEqual(own.gate_ids[0].state, "passed")
-        self.assertEqual(len(self.Card.with_user(self.manager).search([])), 2)
+        # Only the two cards made here: the database may hold real scorecards.
+        both = own | other
+        self.assertEqual(self.Card.with_user(self.manager).search([("id", "in", both.ids)]), both)
 
     def test_banner(self):
         self.Card.create({"user_id": self.rm.id})

@@ -18,9 +18,12 @@ METRICS = {
     "meetings_held": ("Meetings held", "count", True),
     "site_visits": ("Site visits", "count", True),
     "brokerage_presentations": ("Presentations to the brokerage", "count", True),
+    "brokers_onboarded": ("Brokers onboarded", "count", True),
     "eoi_count": ("EOIs", "count", True),
     "booking_count": ("Reservations (bookings)", "count", True),
     "spa_signed_count": ("SPAs signed", "count", True),
+    "broker_spa_count": ("SPAs signed through brokers", "count", True),
+    "referral_spa_count": ("SPAs signed from referrals", "count", True),
     "weighted_pipeline": ("Weighted pipeline", "currency", True),
     "stale_leads": ("Stale leads", "count", False),
     "collections": ("Collections", "currency", True),
@@ -41,6 +44,10 @@ CONTRACT_KPIS = {
     "booking_count": ("booking_date", [("state", "not in", ("cancelled", "refunded"))]),
     "spa_signed_count": ("spa_signed_date", [("state", "not in", ("cancelled", "refunded"))]),
 }
+# Signed SPAs split by where the deal came from: an outside broker on the
+# contract's commission lines, or a lead marked as a referral.
+DEAL_ORIGIN_KPIS = {"broker_spa_count": "broker", "referral_spa_count": "referral"}
+REFERRAL_SOURCE = "referral"   # matched in the lead's Source name
 # A logged touch: a done activity, or a message sent from the chatter.
 TOUCH_SQL = """(m.mail_activity_type_id IS NOT NULL
                 OR (m.message_type = 'comment' AND m.subtype_id = %(comment)s))"""
@@ -70,6 +77,10 @@ class SalespersonKpi(models.AbstractModel):
             raise ValueError("Unknown salesperson KPI %r" % metric_code)
         if metric_code in CONTRACT_KPIS:
             return self._contracts(user, metric_code, date_from, date_to)
+        if metric_code in DEAL_ORIGIN_KPIS:
+            return self._won_deals(user, DEAL_ORIGIN_KPIS[metric_code], date_from, date_to)
+        if metric_code == "brokers_onboarded":
+            return self._kpi_brokers_onboarded(user, date_from, date_to)
         if metric_code == "collections":
             return self._kpi_collections(user, date_from, date_to)
         start, end = self._utc_bounds(user, date_from, date_to)
@@ -126,7 +137,33 @@ class SalespersonKpi(models.AbstractModel):
             (date_field, "<=", date_to),
         ] + extra)
 
+    def _won_deals(self, user, origin, date_from, date_to):
+        """Won CRM deals (Won = SPA signed) of this RM closed in the period
+        with the given Deal source; read from the deal, so a deal counts
+        even when no contract is linked to it."""
+        start, end = self._utc_bounds(user, date_from, date_to)
+        return self.env["crm.lead"].sudo().search_count([
+            ("user_id", "=", user.id),
+            ("stage_id.is_won", "=", True),
+            ("deal_origin", "=", origin),
+            ("date_closed", ">=", start),
+            ("date_closed", "<", end),
+        ])
+
     # -- KPIs ----------------------------------------------------------------
+    def _kpi_brokers_onboarded(self, user, date_from, date_to):
+        """Brokers registered in the period with this RM as their onboarding
+        salesperson (the agreement starts on the day of approval)."""
+        App = self.env.get("sgc.broker.application")
+        if App is None or not all(f in App._fields for f in ("onboarding_user_id", "agreement_start")):
+            return 0
+        return App.sudo().search_count([
+            ("onboarding_user_id", "=", user.id),
+            ("state", "=", "approved"),
+            ("agreement_start", ">=", date_from),
+            ("agreement_start", "<=", date_to),
+        ])
+
     def _kpi_first_contact_24h(self, user, start, end):
         """Share of the leads given to the RM in the period (assignment date,
         else creation) that got a logged touch within 24 hours of that."""

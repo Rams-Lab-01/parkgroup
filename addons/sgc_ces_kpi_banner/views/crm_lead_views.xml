@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Deal source on the opportunity form, next to the Salesperson -->
+    <record id="crm_lead_view_form_deal_source" model="ir.ui.view">
+        <field name="name">crm.lead.form.deal.source</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[field[@name='date_deadline']]" position="after">
+                <field name="deal_origin"/>
+                <field name="broker_partner_id" invisible="deal_origin != 'broker'"
+                       options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="crm_lead_view_list_deal_source" model="ir.ui.view">
+        <field name="name">crm.lead.list.deal.source</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_oppor"/>
+        <field name="arch" type="xml">
+            <field name="user_id" position="after">
+                <field name="deal_origin" optional="show"/>
+                <field name="broker_partner_id" optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="crm_lead_view_search_deal_source" model="ir.ui.view">
+        <field name="name">crm.lead.search.deal.source</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.view_crm_case_opportunities_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[1]" position="before">
+                <filter string="Broker deals" name="deal_origin_broker" domain="[('deal_origin', '=', 'broker')]"/>
+                <filter string="Referral deals" name="deal_origin_referral" domain="[('deal_origin', '=', 'referral')]"/>
+                <separator/>
+            </xpath>
+            <field name="user_id" position="after">
+                <field name="broker_partner_id"/>
+            </field>
+            <filter name="salesperson" position="after">
+                <filter string="Deal source" name="group_deal_origin" context="{'group_by': 'deal_origin'}"/>
+                <filter string="Broker" name="group_broker" context="{'group_by': 'broker_partner_id'}"/>
+            </filter>
+        </field>
+    </record>
+</odoo>

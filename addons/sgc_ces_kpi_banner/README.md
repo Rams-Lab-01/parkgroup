@@ -31,8 +31,11 @@ that name); everything users see says Salesperson KPI.
 | Meetings held | Done *Meeting* activities on the RM's leads |
 | Site visits | Done *Site Visit* activities |
 | Presentations to the brokerage | Done *Brokerage Presentation* activities |
+| Brokers onboarded | Broker applications registered in the month (agreement start) with the RM as onboarding salesperson; 0 without the broker registration module |
 | EOIs | `sale.contract` on the RM's lead with an EOI amount, by `eoi_date` (that date defaults to the creation day, so the amount is required); cancelled excluded, refunded EOIs still count |
 | Reservations / SPAs signed | Same contracts by `booking_date` / `spa_signed_date`; cancelled and refunded excluded |
+| SPAs signed through brokers | Won CRM deals closed in the month with *Deal source* = Broker (set automatically when a Broker is picked on the deal) |
+| SPAs signed from referrals | Won CRM deals closed in the month with *Deal source* = Referral (set automatically from *Referred By* or a Source containing "Referral") |
 | Weighted pipeline | Expected revenue x probability of open opportunities, on the day measured |
 | Stale leads | Open leads with no stage move and nothing logged for N days (Settings, default 14); the target is a ceiling |
 | Collections | Money settled in the month on the price invoices of the RM's contracts by a payment or a bank statement line; fee invoices (DLD, Oqood, admin) and journal entries are left out |
