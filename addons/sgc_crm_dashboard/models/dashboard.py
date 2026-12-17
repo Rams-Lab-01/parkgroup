@@ -416,11 +416,7 @@ class CRMDashboard(models.AbstractModel):
         cr.execute(f"""
             SELECT s.id, s.name->>%s AS name,
                    COUNT(l.id) FILTER (WHERE l.active = true) AS funnel_count,
-                   COUNT(l.id) FILTER (WHERE l.active = true) AS stage_count,
-                   -- a stage that never held a lead (e.g. Odoo's default stages
-                   -- left in the database) is not part of the real pipeline
-                   (COALESCE(s.is_won, false)
-                    OR EXISTS (SELECT 1 FROM crm_lead x WHERE x.stage_id = s.id)) AS used
+                   COUNT(l.id) FILTER (WHERE l.active = true) AS stage_count
             FROM crm_stage s
             LEFT JOIN crm_lead l ON l.stage_id = s.id
                  -- companies ticked in the switcher, like Odoo's own pipeline
@@ -429,7 +425,7 @@ class CRMDashboard(models.AbstractModel):
             ORDER BY s.sequence, s.id
         """, (lang, tuple(self.env.companies.ids)) + tuple(stage_params))
         funnel_rows = cr.dictfetchall()
-        funnel_stages = [{"id": r["id"], "name": r["name"], "count": r["funnel_count"], "used": r["used"]}
+        funnel_stages = [{"id": r["id"], "name": r["name"], "count": r["funnel_count"]}
                          for r in funnel_rows]
         stages = [{"name": r["name"], "count": r["stage_count"]} for r in funnel_rows if r["stage_count"] > 0]
 

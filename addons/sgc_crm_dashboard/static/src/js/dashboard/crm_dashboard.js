@@ -346,9 +346,10 @@ export class CrmDashboard extends Component {
      * each stage".
      */
     get funnelLayers() {
-        // Leads currently in each stage (same number as Odoo's pipeline), only
-        // stages the pipeline has actually used. Share = % of all funnel leads.
-        const f = (this.state.funnel || []).filter((s) => s.used !== false);
+        // Leads currently in each stage (same number as Odoo's pipeline). Every
+        // stage is shown, empty ones as 0, so the funnel is the whole pipeline.
+        // Share = % of all funnel leads.
+        const f = this.state.funnel || [];
         const n = f.length;
         if (!n) return [];
         const total = f.reduce((a, s) => a + (s.count || 0), 0);
