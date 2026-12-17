@@ -110,7 +110,7 @@
                         <div t-att-style="pad">
                 <p t-att-style="p">This Memorandum of Understanding ("MOU") is made and entered into as of
                     <strong t-out="agreement_date"/>, by and between:</p>
-                <p t-att-style="p"><strong>Park Group LLC</strong>, a real estate development and project owning
+                <p t-att-style="p"><strong t-esc="doc.company_id.name"/>, a real estate development and project owning
                     company, duly registered in Dubai, United Arab Emirates, having its address at Sultan Business
                     Centre, Dubai, UAE, P.O. Box 31654, hereinafter referred to as the <strong>"Developer"</strong>,</p>
                 <p t-att-style="p">AND</p>
@@ -206,7 +206,7 @@
                         written, and the project-wise commission is attached as Annexures which are a part of the
                         contract.</p>
                     <t t-call="sgc_broker_registration.report_broker_signatures">
-                        <t t-set="left_title" t-value="'For Park Group :'"/>
+                        <t t-set="left_title" t-value="'For %s :' % doc.company_id.name"/>
                         <t t-set="right_title" t-value="'For %s' % (broker_name or '')"/>
                     </t>
                 </div>
@@ -233,7 +233,7 @@
                         regulations.</p>
                     <div style="margin-top: 26px;">
                         <t t-call="sgc_broker_registration.report_broker_signatures">
-                            <t t-set="left_title" t-value="'For Park Group LLC'"/>
+                            <t t-set="left_title" t-value="'For %s' % doc.company_id.name"/>
                             <t t-set="right_title" t-value="'For the Broker'"/>
                         </t>
                     </div>
@@ -286,7 +286,7 @@
                         <p t-if="doc.brn" t-att-style="li">•      Broker No. (BRN): <t t-out="doc.brn"/></p>
                         <p style="margin: 10px 0 10px 0;"><t t-out="company.name"/> hereby authorizes the above-mentioned
                             brokerage company to market, advertise, promote, and introduce prospective purchasers for
-                            the real estate projects developed by Park Group, subject to the terms and conditions set
+                            the real estate projects developed by <t t-esc="doc.company_id.name"/>, subject to the terms and conditions set
                             out below:</p>
                         <p style="margin: 0 0 8px 0;"><strong>Terms and Conditions:</strong></p>
                         <p t-att-style="li">1.     The brokerage company shall maintain a valid Trade License and all
@@ -344,11 +344,11 @@
       <tr><td style="background-color:#0D2A48; padding:18px 28px;">
         <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"><tr>
           <td style="vertical-align:middle;">
-            <span style="color:#ffffff; font-size:22px; font-weight:bold; letter-spacing:1px;">PARK GROUP</span>
+            <span style="color:#ffffff; font-size:22px; font-weight:bold; letter-spacing:1px;" t-out="(object.company_id.name or '').upper()"/>
             <div style="color:#B4945C; font-size:10px; font-weight:bold; letter-spacing:2px; margin-top:2px;">REAL ESTATE DEVELOPMENT</div>
           </td>
           <td style="vertical-align:middle; text-align:right;">
-            <img t-att-src="image_data_uri(object.company_id.logo)" alt="Park Group" style="height:36px; width:auto; border:0;"/>
+            <img t-if="object.company_id.logo" t-att-src="image_data_uri(object.company_id.logo)" t-att-alt="object.company_id.name" style="height:36px; width:auto; border:0;"/>
           </td>
         </tr></table>
       </td></tr>
@@ -363,6 +363,7 @@
               <tr><td style="padding:2px 12px 2px 0; color:#7E8895;">Email</td><td><t t-out="object.email or ''"/></td></tr>
               <tr><td style="padding:2px 12px 2px 0; color:#7E8895;">Phone</td><td><t t-out="object.phone or ''"/></td></tr>
               <tr><td style="padding:2px 12px 2px 0; color:#7E8895;">Licence / ORN / BRN</td><td><t t-out="' / '.join([object.trade_license_no or '-', object.orn or '-', object.brn or '-'])"/></td></tr>
+              <tr><td style="padding:2px 12px 2px 0; color:#7E8895;">Assigned salesperson</td><td><t t-out="' / '.join(filter(None, [object.onboarding_user_id.name, object.onboarding_user_id.phone, object.onboarding_user_id.email])) or '-'"/></td></tr>
               <tr><td style="padding:2px 12px 2px 0; color:#7E8895;">Agreement valid</td><td><t t-out="object.agreement_start or ''"/> to <t t-out="object.agreement_expiry or ''"/></td></tr>
             </table>
           </td></tr>
@@ -371,7 +372,7 @@
       <tr><td style="padding:18px 28px 24px 28px;">
         <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"><tr>
           <td style="border-top:1px solid #B4945C; padding-top:14px; font-size:12px; color:#6b7280; line-height:1.6;">
-            <strong style="color:#0D2A48; font-size:13px;">Park Group</strong><br/>
+            <strong style="color:#0D2A48; font-size:13px;" t-esc="object.company_id.name"/><br/>
             <t t-out="object.company_id.partner_id.street or ''"/><br/>
             <t t-out="object.company_id.city or ''"/>, <t t-out="object.company_id.country_id.name or ''"/><br/>
             Tel: <t t-out="object.company_id.phone or ''"/> | Email: <t t-out="object.company_id.email or ''"/> | <t t-out="object.company_id.website or ''"/>

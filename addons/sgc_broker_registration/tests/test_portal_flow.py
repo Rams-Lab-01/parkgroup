@@ -31,6 +31,9 @@ class TestBrokerPortalFlow(HttpCase):
         self.officer = self.env['res.users'].create({
             'name': 'Compliance Officer', 'login': 'officer1', 'email': 'officer@example.com',
             'group_ids': [(6, 0, [self.env.ref('sgc_broker_registration.group_broker_manager').id])]})
+        self.sales = self.env['res.users'].create({
+            'name': 'Sam Sales', 'login': 'sam1', 'email': 'sam@example.com', 'phone': '+971 50 111 2222',
+            'group_ids': [(6, 0, [self.env.ref('sgc_broker_registration.group_broker_onboarding').id])]})
 
     # -- helpers --------------------------------------------------------
     def _csrf(self, url='/broker/register'):
@@ -266,6 +269,7 @@ class TestBrokerPortalFlow(HttpCase):
         app.action_approve()
         self.assertEqual(app.state, 'approved')
         partner = app.partner_id
+        self.assertEqual(app.onboarding_user_id, self.sales)
         self.assertTrue(partner.is_company)
         self.assertEqual(partner.name, 'Acme Brokers LLC')
         self.assertEqual(partner.email, 'jane@acme.test')
@@ -285,7 +289,10 @@ class TestBrokerPortalFlow(HttpCase):
         self.assertTrue(partner.bank_ids.filtered(lambda b: b.sanitized_acc_number == GOOD_IBAN))
         self.assertEqual(len(self.env['ir.attachment'].search([
             ('res_model', '=', 'res.partner'), ('res_id', '=', partner.id)])), len(app.document_ids))
-        self.assertEqual(len(self._mail_for('approved', app.email)), 1, 'exactly one approval mail expected')
+        mail = self._mail_for('approved', app.email)
+        self.assertEqual(len(mail), 1, 'exactly one approval mail expected')
+        for text in ('Your assigned salesperson', 'Sam Sales', '+971 50 111 2222', 'sam@example.com', 'reset_password'):
+            self.assertIn(text, mail.body_html)
 
     def test_review_gated_until_complete_then_success_page(self):
         app = self._verified_app()

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="mail_activity_broker_onboarding" model="mail.activity.type">
+            <field name="name">Broker Onboarding</field>
+            <field name="summary">Onboard the new broker</field>
+            <field name="icon">fa-handshake-o</field>
+            <field name="res_model">res.partner</field>
+            <field name="delay_count">2</field>
+            <field name="delay_unit">days</field>
+            <field name="default_note" type="html">
+                <p>The broker registration is approved. Onboard this broker:</p>
+                <ol>
+                    <li>Call and introduce yourself as their contact person.</li>
+                    <li>Check that they can sign in to the broker portal.</li>
+                    <li>Share the current projects, price lists and brochures.</li>
+                    <li>Explain how to register clients and how commission is paid.</li>
+                    <li>Agree the next meeting or site visit.</li>
+                </ol>
+                <p>Mark this as done when the broker is ready to work.</p>
+            </field>
+        </record>
+    </data>
+
+    <record id="mail_template_approved_broker" model="mail.template">
+        <field name="name">Broker registration: approved - portal account and assigned salesperson (to broker)</field>
+        <field name="model_id" ref="model_sgc_broker_application"/>
+        <field name="subject">Application {{ object.name }} approved - set up your portal account</field>
+        <field name="email_from">"PARK GROUP" &lt;parkgroup@sgctech.ai&gt;</field>
+        <field name="email_to">{{ object.email }}</field>
+        <field name="use_default_to" eval="False"/>
+        <field name="reply_to">{{ object.onboarding_user_id.email_formatted }}</field>
+        <!-- holds the personal password link -->
+        <field name="auto_delete" eval="True"/>
+        <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>Dear <t t-out="object.full_name"/>,</p>
+    <p>Your broker registration <b t-out="object.name"/> has been <b>approved</b>.
+       We have created a portal account for you (login: <b t-out="object.email"/>).</p>
+    <p><a t-att-href="ctx.get('signup_link')">Set your password and sign in</a></p>
+    <p>The link is personal and expires after a limited time. If it has expired, use "Reset password" on the login page.</p>
+    <t t-set="sales" t-value="object.onboarding_user_id"/>
+    <div t-if="sales" style="background-color: #F1F5F8; border-left: 4px solid #0D2A48; padding: 12px 16px; margin: 16px 0;">
+        <p style="margin: 0 0 8px 0;"><b>Your assigned salesperson</b></p>
+        <table style="font-size: 14px;">
+            <tr><td style="padding-right: 16px;">Name</td><td><b t-out="sales.name"/></td></tr>
+            <tr t-if="sales.phone"><td style="padding-right: 16px;">Phone</td><td><a t-att-href="'tel:%s' % sales.phone.replace(' ', '')" t-out="sales.phone"/></td></tr>
+            <tr t-if="sales.email"><td style="padding-right: 16px;">Email</td><td><a t-att-href="'mailto:%s' % sales.email" t-out="sales.email"/></td></tr>
+        </table>
+        <p style="margin: 8px 0 0 0;"><t t-out="sales.name"/> will contact you shortly to guide you through the onboarding.</p>
+    </div>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_onboarding" model="mail.template">
+        <field name="name">Broker registration: onboarding assigned to salesperson</field>
+        <field name="model_id" ref="model_sgc_broker_application"/>
+        <field name="subject">New broker to onboard: {{ object.partner_id.name }}</field>
+        <field name="email_from">"{{ object.company_id.name }}" &lt;parkgroup@sgctech.ai&gt;</field>
+        <field name="email_to">{{ object.onboarding_user_id.email_formatted }}</field>
+        <!-- without this Odoo 19 ignores email_to and writes to the applicant -->
+        <field name="use_default_to" eval="False"/>
+        <field name="auto_delete" eval="False"/>
+        <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>Hello <t t-out="object.onboarding_user_id.name"/>,</p>
+    <p>The registration of <b t-out="object.partner_id.name"/> is approved, and you are the assigned salesperson
+       responsible for their onboarding. The broker has received your contact details.</p>
+    <table style="font-size: 14px;">
+        <tr><td style="padding-right: 16px;">Application</td><td t-out="object.name"/></tr>
+        <tr><td style="padding-right: 16px;">Contact person</td><td t-out="object.signatory_name or object.full_name or '-'"/></tr>
+        <tr><td style="padding-right: 16px;">Phone</td><td t-out="object.phone or '-'"/></tr>
+        <tr><td style="padding-right: 16px;">Email</td><td t-out="object.email or '-'"/></tr>
+        <tr><td style="padding-right: 16px;">Agreement valid until</td><td t-out="object.agreement_expiry"/></tr>
+    </table>
+    <p>The onboarding steps are in your Odoo to-do on the broker's contact. Please contact the broker within two days
+       and mark the to-do as done when they are ready to work.</p>
+    <p><a t-att-href="'%s/mail/view?model=res.partner&amp;res_id=%s' % (object.get_base_url(), object.partner_id.id)">Open the broker in Odoo</a></p>
+</div>
+        </field>
+    </record>
+</odoo>

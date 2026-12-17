@@ -1,6 +1,6 @@
 {
     "name": "SGC Broker Registration & Compliance (UAE)",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Real Estate/Compliance",
     "summary": "Public portal onboarding for UAE real estate brokers: email-verified "
                "application, compliance document checklist, signed brokerage agreement, "
@@ -16,6 +16,7 @@
         "data/partner_category.xml",
         "data/document_types.xml",
         "data/mail_templates.xml",
+        "data/onboarding.xml",
         "data/ir_cron.xml",
         "report/agreement_report.xml",
         "views/document_type_views.xml",

@@ -25,6 +25,8 @@ PARAM_AGREEMENT_MONTHS = 'sgc_broker.agreement_validity_months'
 PARAM_PRE_DAYS = 'sgc_broker.expiry_pre_days'
 PARAM_REPEAT_DAYS = 'sgc_broker.expiry_repeat_days'
 PARAM_EXTRA_EMAILS = 'sgc_broker.extra_notify_emails'
+PARAM_ONBOARDING_LAST = 'sgc_broker.onboarding_last_user_id'
+ONBOARDING_ACTIVITY = 'sgc_broker_registration.mail_activity_broker_onboarding'
 DEFAULT_AGREEMENT_MONTHS = 12
 DEFAULT_PRE_DAYS = 5
 DEFAULT_REPEAT_DAYS = 15
@@ -186,6 +188,11 @@ class SgcBrokerApplication(models.Model):
     agreement_expiry = fields.Date(string='Agreement Expiry', copy=False, tracking=True,
                                    help='Set to one year after approval; extended on renewal.')
     expiry_tracker_ids = fields.One2many('sgc.broker.expiry.tracker', 'application_id', string='Expiry Monitor')
+
+    # --- Onboarding ---
+    onboarding_user_id = fields.Many2one(
+        'res.users', string='Assigned Salesperson', copy=False, tracking=True, domain=[('share', '=', False)],
+        help='Leave empty to let Odoo pick the next salesperson in turn on approval.')
 
     _one_open_per_email = models.UniqueIndex(
         "(email) WHERE state != 'rejected'", 'An application for this email address is already in progress.')
@@ -455,12 +462,13 @@ class SgcBrokerApplication(models.Model):
             accepted_types = rec.document_ids.filtered(lambda d: d.state == 'accepted').type_id
             if not rec._required_types() <= accepted_types:
                 raise UserError(_('Accept every required document before approving %s.', rec.name))
+            salesperson = rec.onboarding_user_id or rec._next_onboarding_user()
             today = fields.Date.context_today(rec)
             rec.write({'agreement_start': today,
                        'agreement_expiry': today + relativedelta(months=rec._agreement_months())})
             partner = rec._map_to_partner()
             rec.write({'state': 'approved', 'partner_id': partner.id, 'reviewer_id': self.env.user.id,
-                       'reviewed_at': fields.Datetime.now()})
+                       'reviewed_at': fields.Datetime.now(), 'onboarding_user_id': salesperson.id})
             rec.sudo()._grant_portal_access()
             rec.sudo()._sync_expiry_trackers()
             rec.sudo()._refresh_broker_status()
@@ -469,6 +477,38 @@ class SgcBrokerApplication(models.Model):
             rec.activity_unlink(['mail.mail_activity_data_todo'])
             # hand the filled agreement and NOC to the coordinator for final sending
             self.env.ref('sgc_broker_registration.mail_template_approved_internal').sudo().send_mail(
+                rec.id, force_send=True, raise_exception=False)
+
+    # ------------------------------------------------------------------
+    # Onboarding hand-over
+    # ------------------------------------------------------------------
+    def _next_onboarding_user(self):
+        """Round robin: the group member after the last one picked this way, then back to the top of the list."""
+        self.ensure_one()
+        pool = self.env.ref('sgc_broker_registration.group_broker_onboarding').sudo().all_user_ids.filtered(
+            lambda u: u.active and not u.share and self.company_id in u.company_ids).sorted('id')
+        if not pool:
+            raise UserError(_('Choose an assigned salesperson before approving %s: nobody is in the '
+                              '"Onboarding Salesperson (round robin)" group yet.', self.name))
+        Param = self.env['ir.config_parameter'].sudo()
+        # read the row, not the cached get_param: two officers approving at once then conflict and one retries
+        last = int(Param.search([('key', '=', PARAM_ONBOARDING_LAST)]).value or 0)
+        user = pool.filtered(lambda u: u.id > last)[:1] or pool[:1]
+        Param.set_param(PARAM_ONBOARDING_LAST, user.id)
+        self.message_post(body=_('Salesperson assigned by round robin: %s.', user.name))
+        return user
+
+    def _start_onboarding(self):
+        """Make the salesperson responsible for the broker contact, with a to-do and an email."""
+        for rec in self:
+            user = rec.onboarding_user_id
+            # our own email replaces Odoo's two standard ones, which go out from the officer's address
+            partner = rec.partner_id.with_context(mail_auto_subscribe_no_notify=True, mail_activity_quick_update=True)
+            partner.user_id = user
+            partner.activity_unlink([ONBOARDING_ACTIVITY])
+            partner.activity_schedule(ONBOARDING_ACTIVITY, user_id=user.id,
+                                      date_deadline=self.env.ref(ONBOARDING_ACTIVITY)._get_date_deadline())
+            self.env.ref('sgc_broker_registration.mail_template_onboarding').send_mail(
                 rec.id, force_send=True, raise_exception=False)
 
     def _grant_portal_access(self):
@@ -488,7 +528,8 @@ class SgcBrokerApplication(models.Model):
             if user.partner_id != self.partner_id:
                 user.write({'partner_id': self.partner_id.id})
         else:
-            user = User.create({
+            # No invitation email (no_reset_password), the approval email below carries the link, Odoo's own invitation would be a second one
+            user = User.with_context(no_reset_password=True).create({
                 'name': self.partner_id.name,
                 'login': self.email,
                 'email': self.email,
@@ -502,19 +543,8 @@ class SgcBrokerApplication(models.Model):
         partner = user.partner_id
         partner.signup_prepare(signup_type='reset')
         link = partner._get_signup_url()
-        self.env['mail.mail'].sudo().create({
-            'subject': _('Application %s approved - set up your portal account', self.name),
-            'body_html': '<p>Dear %s,</p>'
-                         '<p>Your broker registration <b>%s</b> has been <b>approved</b>. '
-                         'We have created a portal account for you (login: <b>%s</b>).</p>'
-                         '<p><a href="%s">Set your password and sign in</a></p>'
-                         '<p>The link is personal and expires after a limited time. If it has expired, use '
-                         '"Reset password" on the login page.</p>' % (
-                             self.full_name, self.name, self.email, link),
-            'email_to': self.email,
-            'email_from': '"PARK GROUP" <parkgroup@sgctech.ai>',
-            'auto_delete': True,
-        }).send()
+        self.env.ref('sgc_broker_registration.mail_template_approved_broker').sudo().with_context(
+            signup_link=link).send_mail(self.id, force_send=True, raise_exception=False)
         return user
 
     def action_open_reject_wizard(self):
@@ -721,7 +751,12 @@ class SgcBrokerApplication(models.Model):
                 partner.sgc_agreement_expiry = rec.agreement_expiry
 
     def write(self, vals):
+        handover = {'state', 'onboarding_user_id'} & set(vals)
+        before = {r.id: (r.state, r.onboarding_user_id) for r in self} if handover else {}
         res = super().write(vals)
+        if handover:    # approved now, or given to somebody else later
+            self.filtered(lambda r: r.state == 'approved' and r.onboarding_user_id and
+                          before[r.id] != (r.state, r.onboarding_user_id)).sudo()._start_onboarding()
         if {'agreement_expiry', 'trade_license_expiry', 'regulator_expiry'} & set(vals):
             approved = self.filtered(lambda r: r.state == 'approved')
             approved.sudo()._sync_expiry_trackers()
